@@ -38,9 +38,14 @@ internal static class Menus
 
     private static WidgetWindow? anchor;
 
-    public static ContextMenu Open(params IEnumerable<object?> items)
+    public static ContextMenu Open(params IEnumerable<object?> items) => Open(new ContextMenu { Placement = PlacementMode.MousePoint }, items);
+
+    /// <summary>Open right above a part of a window, so that the menu does not cover it.</summary>
+    public static ContextMenu OpenAbove(UIElement target, Rect part, IEnumerable<object?> items) =>
+        Open(new ContextMenu { Placement = PlacementMode.Top, PlacementTarget = target, PlacementRectangle = part }, items);
+
+    private static ContextMenu Open(ContextMenu menu, IEnumerable<object?> items)
     {
-        var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
         foreach (var i in items) if (i is not null) menu.Items.Add(i);
 #if DESKKITTY_TESTS
         Checks.Suite.Menu = menu;

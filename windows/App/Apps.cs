@@ -14,6 +14,8 @@ namespace DeskKitty;
 internal static class Apps
 {
     public const string Folder = @"shell:AppsFolder\";
+    /// <summary>The taskbar and the Start menu name File Explorer by this instead of by its program.</summary>
+    private const string ExplorerName = "Microsoft.Windows.Explorer";
     public static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
     private static readonly Dictionary<nint, (uint Process, DockTarget App)> Known = [];
     private static readonly Dictionary<string, DockTarget> Targets = new(StringComparer.OrdinalIgnoreCase);
@@ -63,7 +65,7 @@ internal static class Apps
         // One system process draws the frames of all older Store apps.
         var frame = Path.GetFileName(path).Equals("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase);
         var iid = typeof(Native.IPropertyStore).GUID;
-        if (Native.SHGetPropertyStoreForWindow(h, ref iid, out var store) == 0 && Identity(store) is { } own) package = own;
+        if (Native.SHGetPropertyStoreForWindow(h, ref iid, out var store) == 0 && Identity(store) is { } own && own != ExplorerName) package = own;
         else if (frame) return null;
         if (path.Equals(Explorer, StringComparison.OrdinalIgnoreCase) && Class(h) != "CabinetWClass") return null;
         var app = new DockTarget(package, path);
@@ -80,7 +82,7 @@ internal static class Apps
             if (store.GetValue(ref key, out var value) != 0) return null;
             var text = value.vt == 31 ? Marshal.PtrToStringUni(value.pointer) : null;
             Native.PropVariantClear(ref value);
-            return text?.Contains('!') == true ? text : null;
+            return text == ExplorerName || text?.Contains('!') == true ? text : null;
         }
         finally { Marshal.ReleaseComObject(store); }
     }
@@ -112,7 +114,7 @@ internal static class Apps
         if (Targets.TryGetValue(item, out var known)) return known;
         DockTarget target;
         if (item.StartsWith(Folder, StringComparison.OrdinalIgnoreCase))
-            target = new(item.Contains('!') ? item[Folder.Length..] : null, null);
+            target = item[Folder.Length..] == ExplorerName ? new(null, Explorer) : new(item.Contains('!') ? item[Folder.Length..] : null, null);
         else if (item.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) target = Shortcut(item);
         else target = new(null, item);
         return Targets[item] = target;
@@ -121,7 +123,8 @@ internal static class Apps
     private static DockTarget Shortcut(string path)
     {
         var iid = typeof(Native.IPropertyStore).GUID;
-        if (Native.SHGetPropertyStoreFromParsingName(path, 0, 0, ref iid, out var store) == 0 && Identity(store) is { } package) return new(package, null);
+        if (Native.SHGetPropertyStoreFromParsingName(path, 0, 0, ref iid, out var store) == 0 && Identity(store) is { } package)
+            return package == ExplorerName ? new(null, Explorer) : new(package, null);
         var link = (Native.IShellLinkW)new Native.ShellLink();
         try
         {
@@ -176,7 +179,8 @@ internal static class Apps
     {
         var target = Target(item);
         if (target.Package is { } package) return Folder + package;
-        if (target.Path is null || target.Path.Equals(Explorer, StringComparison.OrdinalIgnoreCase)) return item;
+        if (target.Path is null) return item;
+        if (target.Path.Equals(Explorer, StringComparison.OrdinalIgnoreCase)) return Explorer;
         var links = Links().Where(l => Target(l).Runs(target)).ToList();
         var name = Path.GetFileNameWithoutExtension(item);
         return links.FirstOrDefault(l => Path.GetFileNameWithoutExtension(l).Equals(name, StringComparison.OrdinalIgnoreCase))

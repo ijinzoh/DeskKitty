@@ -881,12 +881,40 @@ internal static class Suite
         var d = Displays.Primary;
         Say($"  taskbar {before.State} -> {Taskbar.State}, work {before.Work} -> {d.Work}, dock {dock.Window.Frame}");
         Check(!TaskbarShown && Taskbar.Away && File.Exists(Store.At("taskbar.json")), "the taskbar is away and its state is noted");
-        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - 92)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
+        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - 92 * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
         Placed(kitty);
         Say("  items: " + string.Join(", ", dock.Items.Where(i => i.Name.Length > 0).Select(i => i.Name + (i.Windows.Count > 0 ? $" ({i.Windows.Count})" : ""))));
+        Check(dock.Items.Count(i => i.App?.Path == Apps.Explorer) == 1, "File Explorer is there once");
         foreach (var item in dock.Items.Where(i => i.Icon.Length > 0)) Check(Shell.Icon(item.Icon, 192) is not null, $"icon of {item.Name}");
         Screen("16-dock");
 
+        // A program with one window that the Dock does not keep.
+        using var program = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
+        Wait(8, () => { program.Refresh(); return program.MainWindowHandle != 0; });
+        window = program.MainWindowHandle;
+        Native.SetWindowPos(window, 0, 200, 200, 0, 0, 1 | 0x40);
+        try { UseDock(kitty, dock, window); }
+        finally { program.Kill(); }
+
+        var picker = AppPicker.Open(dock, d);
+        Wait(1);
+        Say($"  {picker.Count} installed applications");
+        Check(picker.Count > 3 && picker.Rows.Count > 3);
+        Screen("21-dock-applications");
+        picker.Search.Text = "deskkitty-none";
+        Check(picker.Rows.Count == 0);
+        picker.Close();
+        var sure = 0;
+        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { sure++; Wait(0.3); Screen("22-dock-turn-off"); s.Close(); });
+        MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
+        Wait(1.5, () => sure > 0);
+        OnSheet = null;
+        Check(sure == 1, "turning the PC off asks first");
+        HidesByItself(kitty, dock, before);
+    }
+
+    private static void UseDock(Kitty kitty, MainDock dock, nint window)
+    {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
         Wait(3, () => App() >= 0);
         Check(App() >= 0, "an open application is in the Dock");
@@ -913,10 +941,13 @@ internal static class Suite
 
             Click(dock.Middle(App()), true);
             Check(dock.Menu?.IsOpen == true, "a right click opens the menu of the application");
+            var corner = dock.Menu!.PointToScreen(new(0, dock.Menu.ActualHeight));
+            Check(corner.Y <= Displays.Primary.ToPixels(new(0, dock.Top, 1, 1)).Y, $"the menu does not cover the Dock, {corner.Y}");
             Screen("18-dock-menu");
             dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
             dock.Menu.IsOpen = false;
             Wait(0.6);
+            Say($"  kept as {Settings.Now.DockItems?.LastOrDefault()}");
             Check(dock.Items[App()].Kept && Settings.Now.DockItems!.Any(i => Apps.Target(i).Runs(dock.Items[App()].App!)), "the application is kept");
 
             // Drag it to the place of the first application.
@@ -946,23 +977,11 @@ internal static class Suite
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
         }
+    }
 
-        var picker = AppPicker.Open(dock, d);
-        Wait(1);
-        Say($"  {picker.Count} installed applications");
-        Check(picker.Count > 3 && picker.Rows.Count > 3);
-        Screen("21-dock-applications");
-        picker.Search.Text = "deskkitty-none";
-        Check(picker.Rows.Count == 0);
-        picker.Close();
-        var sure = 0;
-        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { sure++; Wait(0.3); Screen("22-dock-turn-off"); s.Close(); });
-        MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
-        Wait(1.5, () => sure > 0);
-        OnSheet = null;
-        Check(sure == 1, "turning the PC off asks first");
-
-        // Hide by itself.
+    private static void HidesByItself(Kitty kitty, MainDock dock, (nint State, Box Work) before)
+    {
+        var d = Displays.Primary;
         SetCursorPos(900, 300);
         Settings.Now.DockAutoHide = true;
         kitty.Apply();
@@ -998,7 +1017,8 @@ internal static class Suite
         var before = Taskbar.State;
         using var app = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { UseShellExecute = false, CreateNoWindow = true })!;
         Taskbar.Hide();
-        Wait(1);
+        // The Dock, which is switched off here, keeps the taskbar away while Windows arranges the desktop.
+        Wait(1.5, () => { Taskbar.Keep(); return false; });
         Check(!TaskbarShown);
         var note = Store.At("taskbar.json");
         using var guard = Process.Start(Environment.ProcessPath!, [Taskbar.Watch, $"{app.Id}", note]);

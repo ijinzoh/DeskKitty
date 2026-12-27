@@ -361,10 +361,11 @@ internal sealed class MainDock
         else Native.ShowWindowAsync(front, 6);
     }
 
-    private void OpenMenu(int i)
+    private void OpenMenu(int i, double x)
     {
         var item = i >= 0 ? items[i] : null;
-        menu = Menus.Open(item?.Kind switch
+        var top = new Rect(Math.Max(0, x - 24) * scale, (High - Below - Tall - 6) * scale, 1, 1);
+        menu = Menus.OpenAbove(face, top, item?.Kind switch
         {
             Kind.Start => Power(),
             Kind.App => AppMenu(item),
@@ -516,7 +517,8 @@ internal sealed class MainDock
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
         {
             e.Handled = true;
-            dock.OpenMenu(dock.Hit(X(e.GetPosition(this))));
+            var x = X(e.GetPosition(this));
+            dock.OpenMenu(dock.Hit(x), x);
         }
 
         private static readonly string[] Kinds = [".exe", ".lnk", ".url", ".appref-ms"];
@@ -621,5 +623,7 @@ internal sealed class MainDock
     }
 
     public ContextMenu? Menu => menu;
+    public double Scale => scale;
+    public double Top => window.Frame.Y + (High - Below - Tall) * scale;
 #endif
 }
