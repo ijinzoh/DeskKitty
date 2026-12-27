@@ -94,11 +94,11 @@ internal static class Suite
                 Step("pomodoro buttons", () => Pomodoro(kitty));
                 Step("side Dock", () => SideDockOpens(kitty));
                 Step("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
-                Step("the taskbar comes back after a crash", TaskbarReturns);
                 Step("menus and dialogs", () => MenusAndDialogs(kitty));
                 Step("150% scaling", () => Scaling(kitty));
                 Step("sample pictures", Pictures);
                 kitty.Stop();
+                Step("the taskbar comes back after a crash", TaskbarReturns); // A running copy would restore it first.
             }
             Say(failures == 0 ? "ALL PASSED" : $"{failures} FAILURES");
             app.Shutdown(failures == 0 ? 0 : 1);
@@ -1017,7 +1017,7 @@ internal static class Suite
         var before = Taskbar.State;
         using var app = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { UseShellExecute = false, CreateNoWindow = true })!;
         Taskbar.Hide();
-        // The Dock, which is switched off here, keeps the taskbar away while Windows arranges the desktop.
+        // The Dock, which has stopped by now, keeps the taskbar away while Windows arranges the desktop.
         Wait(1.5, () => { Taskbar.Keep(); return false; });
         Check(!TaskbarShown);
         var note = Store.At("taskbar.json");
@@ -1025,7 +1025,6 @@ internal static class Suite
         Wait(2);
         Check(!guard.HasExited && !TaskbarShown, "it waits");
         app.Kill(true);
-        // This process is still running and would put the taskbar away again, but nothing calls it now.
         Wait(8, () => guard.HasExited);
         Check(guard.HasExited && TaskbarShown && Taskbar.State == before && !File.Exists(note), $"the taskbar is back, {before} {Taskbar.State}");
         Taskbar.Show();
