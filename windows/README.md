@@ -56,6 +56,8 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 메뉴 → **위젯 켜고 끄기 → Dock (작업 표시줄 대신)**을 켜면 화면 아래의 작업 표시줄이 숨고 그 자리에 Dock이 놓입니다. Dock을 끄거나 DeskKitty를 종료하면 작업 표시줄이 돌아옵니다. DeskKitty가 갑자기 꺼져도 돌아옵니다.
 
+![둥근 아이콘이 놓인 Dock](docs/dock.jpg)
+
 | 하고 싶은 일 | 방법 |
 | --- | --- |
 | 시작 메뉴 열기 | 왼쪽 끝의 **창문 모양 버튼**을 누릅니다. |
