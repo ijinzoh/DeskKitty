@@ -45,6 +45,7 @@ internal sealed partial class Kitty
     public TerminalView Terminal => terminals[Piece.Terminal];
     public IReadOnlyDictionary<Piece, TerminalView> Terminals => terminals;
     public SideDock Dock { get; private set; }
+    public MainDock MainDock { get; }
     public Online Online { get; } = new();
     public LayoutEditor Editor => editor;
     public TodoList Todos => todos;
@@ -64,6 +65,7 @@ internal sealed partial class Kitty
         CreateTerminal(Piece.Terminal);
         editor = new(this);
         Dock = new();
+        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu };
 
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
         Weather.Clicked = OpenWeather;
@@ -116,6 +118,7 @@ internal sealed partial class Kitty
         if (stopped) return;
         stopped = true;
         tick.Stop();
+        MainDock.Stop(); // First, because nothing else may keep the taskbar away.
         foreach (var terminal in terminals.Values) terminal.Stop();
         journal.Sync([], Shell.Desktop);
         SystemEvents.DisplaySettingsChanged -= DisplaysMoved;
@@ -221,6 +224,7 @@ internal sealed partial class Kitty
         }
         foreach (var (key, window) in windows) window.SetVisible(S.Shows(key));
         Dock.Enable(S.Dock);
+        MainDock.Apply();
         ShowLoad();
         ShowOnline();
         Online.Refresh();
@@ -388,7 +392,17 @@ internal sealed partial class Kitty
         yield return Toggle("터미널", S.Terminal, v => S.Terminal = v);
         yield return Toggle("포모도로", S.Focus, v => S.Focus = v);
         yield return Toggle("폴더 보관함", S.Shelf, v => S.Shelf = v);
+        yield return Menus.Item("Dock (작업 표시줄 대신)", ToggleDock, S.BottomDock);
         yield return Toggle("왼쪽 보조 Dock", S.Dock, v => S.Dock = v);
+    }
+
+    private void ToggleDock()
+    {
+        if (!S.BottomDock && !Sheet.Confirm("작업 표시줄 대신 Dock을 쓸까요?",
+            "화면 아래의 작업 표시줄을 숨기고 그 자리에 Dock을 놓습니다. Dock을 끄거나 DeskKitty를 종료하면 작업 표시줄이 돌아옵니다.\n\n"
+            + "작업 표시줄의 ∧ 안에 있는 앱은 Dock에 나오지 않습니다. 필요하면 Dock을 우클릭하고 ‘Windows 작업 표시줄 보이기’를 켜세요.",
+            "Dock 켜기", danger: false)) return;
+        Change(() => S.BottomDock = !S.BottomDock);
     }
 
     private IEnumerable<object> Cities()
@@ -432,6 +446,7 @@ internal sealed partial class Kitty
             foreach (var terminal in terminals.Values) terminal.UseStartFolder();
         });
         yield return Menus.Line();
+        if (S.BottomDock) yield return Menus.Group("Dock", MainDock.Options());
         yield return Menus.Item("보조 Dock 앱 선택…", ChooseApps);
         yield return Menus.Item("보조 Dock 기본값 복원", () => SetApps(null));
     }

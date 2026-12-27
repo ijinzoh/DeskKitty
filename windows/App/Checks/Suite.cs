@@ -93,6 +93,8 @@ internal static class Suite
                 Step("layout editor", () => Editing(kitty));
                 Step("pomodoro buttons", () => Pomodoro(kitty));
                 Step("side Dock", () => SideDockOpens(kitty));
+                Step("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
+                Step("the taskbar comes back after a crash", TaskbarReturns);
                 Step("menus and dialogs", () => MenusAndDialogs(kitty));
                 Step("150% scaling", () => Scaling(kitty));
                 Step("sample pictures", Pictures);
@@ -861,6 +863,152 @@ internal static class Suite
         dock.Track(d, new(d.Frame.MidX, d.Frame.MidY), t.AddSeconds(1.5));
         Check(!dock.Visible);
         dock.Enable(true);
+    }
+
+    private static bool TaskbarShown => Native.IsWindowVisible(Taskbar.Bar);
+
+    /// <summary>Uses the Dock with a real pointer beside a real application.</summary>
+    private static void MainDockWorks(Kitty kitty, nint window)
+    {
+        var dock = kitty.MainDock;
+        var before = (Taskbar.State, Displays.Primary.Work);
+        Check(!dock.Window.IsVisible && TaskbarShown, "the Dock starts switched off");
+        SetCursorPos(900, 300);
+        Settings.Now.BottomDock = true;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return dock.Visible && Displays.Primary.Work.Bottom < Displays.Primary.Frame.Bottom - 80; });
+        Wait(1);
+        var d = Displays.Primary;
+        Say($"  taskbar {before.State} -> {Taskbar.State}, work {before.Work} -> {d.Work}, dock {dock.Window.Frame}");
+        Check(!TaskbarShown && Taskbar.Away && File.Exists(Store.At("taskbar.json")), "the taskbar is away and its state is noted");
+        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - 92)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
+        Placed(kitty);
+        Say("  items: " + string.Join(", ", dock.Items.Where(i => i.Name.Length > 0).Select(i => i.Name + (i.Windows.Count > 0 ? $" ({i.Windows.Count})" : ""))));
+        foreach (var item in dock.Items.Where(i => i.Icon.Length > 0)) Check(Shell.Icon(item.Icon, 192) is not null, $"icon of {item.Name}");
+        Screen("16-dock");
+
+        int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
+        Wait(3, () => App() >= 0);
+        Check(App() >= 0, "an open application is in the Dock");
+        if (App() < 0) return;
+        var at = dock.Middle(App());
+        SetCursorPos(at.X, at.Y);
+        Wait(0.7);
+        Check(dock.Slots[App()].W > 80, $"the icon under the pointer grows, {dock.Slots[App()].W}");
+        Screen("17-dock-grown");
+        if (At(at) != dock.Window.Handle) Say($"  not checked: {ClassOf(At(at))} covers the Dock");
+        else
+        {
+            Native.SetForegroundWindow(window);
+            Wait(0.5);
+            var active = Native.GetForegroundWindow() == window;
+            Click(at);
+            Wait(1);
+            Check(!active || Native.IsIconic(window), "a click puts the active window away");
+            if (!Native.IsIconic(window)) ShowWindow(window, 6);
+            Wait(0.8);
+            Click(dock.Middle(App()));
+            Wait(1);
+            Check(!Native.IsIconic(window), "another click brings it back");
+
+            Click(dock.Middle(App()), true);
+            Check(dock.Menu?.IsOpen == true, "a right click opens the menu of the application");
+            Screen("18-dock-menu");
+            dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
+            dock.Menu.IsOpen = false;
+            Wait(0.6);
+            Check(dock.Items[App()].Kept && Settings.Now.DockItems!.Any(i => Apps.Target(i).Runs(dock.Items[App()].App!)), "the application is kept");
+
+            // Drag it to the place of the first application.
+            var first = dock.Items.ToList().FindIndex(i => i.Kind == MainDock.Kind.App);
+            var (from, to) = (dock.Middle(App()), dock.Middle(first));
+            SetCursorPos(from.X, from.Y);
+            Wait(0.4);
+            mouse_event(2, 0, 0, 0, 0);
+            for (var i = 1; i <= 20; i++) { SetCursorPos(from.X + (to.X - from.X) * i / 20, from.Y); Wait(0.04); }
+            mouse_event(4, 0, 0, 0, 0);
+            Wait(0.5);
+            Check(App() == first, $"dragging changes the order, {App()} instead of {first}");
+            Check(!Native.IsIconic(window), "dragging does not click");
+
+            Click(dock.Middle(0), true);
+            Check(dock.Menu.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "전원 끄기…"), "the Start button has a menu to turn the PC off");
+            Screen("19-dock-power");
+            dock.Menu.IsOpen = false;
+            Wait(0.5);
+
+            var focus = Native.GetForegroundWindow();
+            Click(dock.Middle(0));
+            Wait(1.5);
+            Say($"  Start button: foreground {ClassOf(focus)} -> {ClassOf(Native.GetForegroundWindow())}, taskbar shown {TaskbarShown}");
+            Screen("20-dock-start");
+            Key(0x1B);
+            Wait(0.8);
+            Check(!TaskbarShown, "the taskbar stays away after the Start menu");
+        }
+
+        var picker = AppPicker.Open(dock, d);
+        Wait(1);
+        Say($"  {picker.Count} installed applications");
+        Check(picker.Count > 3 && picker.Rows.Count > 3);
+        Screen("21-dock-applications");
+        picker.Search.Text = "deskkitty-none";
+        Check(picker.Rows.Count == 0);
+        picker.Close();
+        var sure = 0;
+        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { sure++; Wait(0.3); Screen("22-dock-turn-off"); s.Close(); });
+        MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
+        Wait(1.5, () => sure > 0);
+        OnSheet = null;
+        Check(sure == 1, "turning the PC off asks first");
+
+        // Hide by itself.
+        SetCursorPos(900, 300);
+        Settings.Now.DockAutoHide = true;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return !dock.Window.IsVisible && Displays.Primary.Work.Bottom == Displays.Primary.Frame.Bottom; });
+        Check(!dock.Window.IsVisible && Displays.Primary.Work.Bottom == Displays.Primary.Frame.Bottom, $"hidden, work {Displays.Primary.Work}");
+        SetCursorPos((int)(d.Frame.MidX * d.Scale), (int)(d.Frame.Bottom * d.Scale) - 1);
+        Wait(1);
+        Check(dock.Visible && !TaskbarShown, "the Dock comes up at the lower edge");
+        Screen("23-dock-edge");
+        SetCursorPos(900, 300);
+        Wait(1.2);
+        Check(!dock.Window.IsVisible, "the Dock goes away again");
+
+        Settings.Now.DockAutoHide = false;
+        Settings.Now.DockTaskbar = true;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return TaskbarShown && dock.Visible && dock.Window.Frame.Bottom < Displays.Primary.Frame.Bottom - 20; });
+        Wait(0.5);
+        Check(TaskbarShown && dock.Window.Frame.Bottom < Displays.Primary.Frame.Bottom - 20, $"above the visible taskbar, {dock.Window.Frame}");
+        Screen("24-dock-and-taskbar");
+
+        Settings.Now.DockTaskbar = Settings.Now.BottomDock = false;
+        Settings.Now.DockItems = null;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return TaskbarShown && Displays.Primary.Work == before.Work; });
+        Check(!dock.Window.IsVisible && TaskbarShown && Taskbar.State == before.State && Displays.Primary.Work == before.Work, $"as before, {Taskbar.State} {Displays.Primary.Work}");
+        Check(!File.Exists(Store.At("taskbar.json")));
+    }
+
+    /// <summary>Ends a program that stands for DeskKitty and lets the second process do its work.</summary>
+    private static void TaskbarReturns()
+    {
+        var before = Taskbar.State;
+        using var app = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { UseShellExecute = false, CreateNoWindow = true })!;
+        Taskbar.Hide();
+        Wait(1);
+        Check(!TaskbarShown);
+        var note = Store.At("taskbar.json");
+        using var guard = Process.Start(Environment.ProcessPath!, [Taskbar.Watch, $"{app.Id}", note]);
+        Wait(2);
+        Check(!guard.HasExited && !TaskbarShown, "it waits");
+        app.Kill(true);
+        // This process is still running and would put the taskbar away again, but nothing calls it now.
+        Wait(8, () => guard.HasExited);
+        Check(guard.HasExited && TaskbarShown && Taskbar.State == before && !File.Exists(note), $"the taskbar is back, {before} {Taskbar.State}");
+        Taskbar.Show();
     }
 
     /// <summary>Adds sample categories.</summary>

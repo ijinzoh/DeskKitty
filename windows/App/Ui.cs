@@ -262,8 +262,8 @@ internal sealed class Sheet : WidgetWindow
 
     public static void Notice(string title, string message) => new Sheet(title, message, "확인", null, null, false).Run();
 
-    public static bool Confirm(string title, string message, string accept, Box? anchor = null) =>
-        new Sheet(title, message, accept, "취소", null, true) { anchor = anchor }.Run();
+    public static bool Confirm(string title, string message, string accept, Box? anchor = null, bool danger = true) =>
+        new Sheet(title, message, accept, "취소", null, danger) { anchor = anchor }.Run();
 
     public static string? Ask(string title, string message, string value, Func<string, string?> validate)
     {

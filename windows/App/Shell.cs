@@ -20,13 +20,14 @@ internal static class Shell
     public static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     public static string Downloads => Path.Combine(Home, "Downloads");
 
-    public static bool Open(string target, string? arguments = null, string? directory = null)
+    public static bool Open(string target, string? arguments = null, string? directory = null, bool hidden = false)
     {
         try
         {
             using var process = Process.Start(new ProcessStartInfo(target)
             {
                 UseShellExecute = true, Arguments = arguments ?? "", WorkingDirectory = directory ?? "",
+                WindowStyle = hidden ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal,
             });
             return true;
         }
@@ -69,10 +70,16 @@ internal static class Shell
         return Icons[(path, size)] = Load(path, size);
     }
 
+    /// <summary>Read the icon again, because the Recycle Bin looks different when it is full.</summary>
+    public static void Forget(string path)
+    {
+        foreach (var key in Icons.Keys.Where(k => k.Item1 == path).ToList()) Icons.Remove(key);
+    }
+
     private static BitmapSource? Load(string path, int size)
     {
         var iid = typeof(Native.IShellItemImageFactory).GUID;
-        if (Native.SHCreateItemFromParsingName(path, 0, ref iid, out var item) != 0) return null;
+        if (Native.SHCreateItemFromParsingName(path, 0, ref iid, out Native.IShellItemImageFactory item) != 0) return null;
         nint bitmap = 0;
         var dc = Native.GetDC(0);
         try
