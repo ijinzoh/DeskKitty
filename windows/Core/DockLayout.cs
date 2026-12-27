@@ -10,7 +10,7 @@ public readonly record struct DockSlot(double Width, bool Grows);
 /// <summary>Where the icons of the Dock are while the ones near the pointer grow.</summary>
 public static class DockLayout
 {
-    public const double Icon = 54, Gap = 10, Swell = 36, Reach = 150;
+    public const double Icon = 52, Gap = 9, Swell = 34, Reach = 145;
 
     public static double Total(IReadOnlyList<DockSlot> slots) => slots.Sum(s => s.Width) + Gap * Math.Max(0, slots.Count - 1);
 

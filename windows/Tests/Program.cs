@@ -76,7 +76,7 @@ internal static class Program
                 if (p >= rest[i].X && p <= rest[i].X + rest[i].W) Require(p >= placed[i].X - 1e-9 && p <= placed[i].X + placed[i].W + 1e-9);
             }
         }
-        Require(Math.Abs(DockLayout.Place(slots, left, rest[3].X + 27, 1)[3].W - DockLayout.Icon - DockLayout.Swell) < 1e-9);
+        Require(Math.Abs(DockLayout.Place(slots, left, rest[3].X + DockLayout.Icon / 2, 1)[3].W - DockLayout.Icon - DockLayout.Swell) < 1e-9);
 
         DockTarget notepad = new("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", null), old = new(null, @"C:\Windows\notepad.exe");
         Require(notepad.Runs(new("microsoft.windowsnotepad_8wekyb3d8bbwe!app", @"C:\Program Files\WindowsApps\Notepad.exe")) && !notepad.Runs(old) && !old.Runs(notepad));

@@ -36,7 +36,9 @@ internal sealed class MainDock
     }
 
     // In units of the largest size, measured from the bottom of the window.
-    private const double Below = 8, Tall = 80, Pad = 14, Lift = 16, Head = 80, Drop = Below + Tall + 4;
+    private const double Below = 8, Tall = 76, Pad = 11, Lift = 13, Head = 80, Round = 24;
+    /// <summary>What maximized windows leave free.</summary>
+    public const double Drop = Below + Tall + 4;
     private const string BinFolder = "shell:RecycleBinFolder";
     private static readonly CultureInfo Korean = CultureInfo.GetCultureInfo("ko-KR");
     private static Settings S => Settings.Now;
@@ -71,6 +73,7 @@ internal sealed class MainDock
     public MainDock()
     {
         face = new(this) { AllowDrop = true };
+        RenderOptions.SetBitmapScalingMode(face, BitmapScalingMode.HighQuality); // Icons would have rough edges.
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
         HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
@@ -96,6 +99,7 @@ internal sealed class MainDock
         if (S.DockTaskbar) Taskbar.Show(); else Taskbar.Hide();
         running = true;
         screen = Displays.Primary;
+        DockArt.Refresh(screen.Frame);
         Rebuild();
         Fit();
         watch.Start();
@@ -177,7 +181,7 @@ internal sealed class MainDock
         next.Add(new(Kind.Status, "시계와 빠른 설정") { Slot = new(status.Battery is null ? 148 : 178, false) });
         var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
         var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
-        if (full != binFull) Shell.Forget(BinFolder);
+        if (full != binFull) DockArt.Forget(BinFolder);
         binFull = full;
         var now = DateTime.Now;
         (clock, day) = (now.ToString("tt h:mm", Korean), $"{now.Month}월 {now.Day}일");
@@ -194,6 +198,7 @@ internal sealed class MainDock
         if (dragged is not null) return;
         var before = Total;
         Rebuild();
+        if (DockArt.Refresh(screen.Frame)) face.InvalidateVisual();
         status.Refresh(DateTime.UtcNow, () => { if (running) { Rebuild(); Fit(); } });
         // Other bars and the taskbar can change the free space at any time.
         if (before != Total || Reserve() != floor) Fit();
@@ -547,7 +552,9 @@ internal sealed class MainDock
             var bottom = dock.High - Below;
             g.PushTransform(new ScaleTransform(dock.scale, dock.scale));
             g.PushTransform(new TranslateTransform(0, (1 - dock.open) * (Tall + Below + 4)));
-            g.Card(new(slots[0].X - Pad, bottom - Tall, slots[^1].X + slots[^1].W - slots[0].X + 2 * Pad, Tall), 23, 0.84);
+            var (s, f, k) = (dock.screen.Frame, dock.window.Frame, dock.scale);
+            DockArt.Bar(g, new(slots[0].X - Pad, bottom - Tall, slots[^1].X + slots[^1].W - slots[0].X + 2 * Pad, Tall),
+                new((s.X - f.X) / k, (s.Y - f.Y) / k, s.W / k, s.H / k), Round);
             for (var i = 0; i < slots.Length; i++)
             {
                 var (x, w) = slots[i];
@@ -555,36 +562,23 @@ internal sealed class MainDock
                 var r = new Rect(x, bottom - Lift - w, w, w);
                 switch (item.Kind)
                 {
-                    case Kind.Rule: g.Pill(new(x, bottom - Lift - 50, 1, 46), 0.5, Paint.Brush(Paint.White, 0.3)); break;
-                    case Kind.Start: Panes(g, r); break;
+                    case Kind.Rule: g.Pill(new(x, bottom - Lift - 46, 1, 40), 0.5, Paint.Brush(Paint.White, 0.34)); break;
+                    case Kind.Start: g.DrawImage(DockArt.Start, r); break;
                     case Kind.Status: Status(g, x, w, bottom - Tall / 2); break;
                     default:
-                        if (Shell.Icon(item.Icon, 192) is { } image) g.DrawImage(image, r);
+                        if ((item.Kind == Kind.App ? DockArt.Tile(item.Icon) : DockArt.Alone(item.Icon)) is { } image) g.DrawImage(image, r);
                         else
                         {
-                            r.Inflate(-w * 0.05, -w * 0.05);
-                            g.Pill(r, w * 0.23, Paint.Brush(Paint.White, 0.2));
+                            g.Pill(r, w * DockArt.Corner, Paint.Brush(Paint.White, 0.2));
                             g.Label(item.Name[..1], x + w / 2, r.Y + r.Height / 2, w * 0.4, FontWeights.Bold, align: TextAlignment.Center);
                         }
-                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(Paint.White), null, new(x + w / 2, bottom - 8.5), 2.5, 2.5);
+                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(Paint.White), null, new(x + w / 2, bottom - 6.5), 2, 2);
                         break;
                 }
             }
             if (hover >= 0 && hover < slots.Length) Caption(g, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 31);
             g.Pop();
             g.Pop();
-        }
-
-        /// <summary>Four panes, so that it reads as the Windows button.</summary>
-        private static void Panes(DrawingContext g, Rect r)
-        {
-            var w = r.Width;
-            r.Inflate(-w * 0.04, -w * 0.04);
-            g.Pill(r, w * 0.23, Paint.Brush(Paint.White, 0.16));
-            var side = w * 0.215;
-            foreach (var dx in new[] { -side - w * 0.018, w * 0.018 })
-                foreach (var dy in new[] { -side - w * 0.018, w * 0.018 })
-                    g.Pill(new(r.X + r.Width / 2 + dx, r.Y + r.Height / 2 + dy, side, side), w * 0.03, Paint.Brush(0x6fcbff));
         }
 
         private static void Caption(DrawingContext g, string name, double x, double y)

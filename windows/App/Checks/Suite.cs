@@ -881,12 +881,14 @@ internal static class Suite
         var d = Displays.Primary;
         Say($"  taskbar {before.State} -> {Taskbar.State}, work {before.Work} -> {d.Work}, dock {dock.Window.Frame}");
         Check(!TaskbarShown && Taskbar.Away && File.Exists(Store.At("taskbar.json")), "the taskbar is away and its state is noted");
-        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - 92 * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
+        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - MainDock.Drop * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
         Placed(kitty);
         Say("  items: " + string.Join(", ", dock.Items.Where(i => i.Name.Length > 0).Select(i => i.Name + (i.Windows.Count > 0 ? $" ({i.Windows.Count})" : ""))));
         Check(dock.Items.Count(i => i.App?.Path == Apps.Explorer) == 1, "File Explorer is there once");
-        foreach (var item in dock.Items.Where(i => i.Icon.Length > 0)) Check(Shell.Icon(item.Icon, 192) is not null, $"icon of {item.Name}");
+        foreach (var item in dock.Items.Where(i => i.Icon.Length > 0)) Check(DockArt.Tile(item.Icon) is not null, $"icon of {item.Name}");
         Screen("16-dock");
+        Say($"  wallpaper {DockArt.Wallpaper}, glass {DockArt.Glass is not null}");
+        OnWallpaper(dock, "25-dock-look");
 
         // A program with one window that the Dock does not keep.
         using var program = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
@@ -913,6 +915,29 @@ internal static class Suite
         HidesByItself(kitty, dock, before);
     }
 
+    /// <summary>The Dock at twice its size, also where a setup page covers the desktop.</summary>
+    private static void OnWallpaper(MainDock dock, string name)
+    {
+        var (s, f) = (Displays.Primary.Frame, dock.Window.Frame);
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(Paint.Brush(0x2a5f8f), null, new(0, 0, f.W, f.H));
+            if (DockArt.Wallpaper is { } path)
+            {
+                var picture = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                var r = DockArt.Fill(picture.PixelWidth, picture.PixelHeight, s.W, s.H);
+                r.Offset(s.X - f.X, s.Y - f.Y);
+                g.DrawImage(picture, r);
+            }
+            g.DrawRectangle(new VisualBrush((Visual)dock.Window.Content) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new(0, 0, f.W, f.H) }, null, new(0, 0, f.W, f.H));
+        }
+        var image = new RenderTargetBitmap((int)(f.W * 2), (int)(f.H * 2), 192, 192, PixelFormats.Pbgra32);
+        image.Render(visual);
+        Save(image, name);
+    }
+
     private static void UseDock(Kitty kitty, MainDock dock, nint window)
     {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
@@ -922,7 +947,7 @@ internal static class Suite
         var at = dock.Middle(App());
         SetCursorPos(at.X, at.Y);
         Wait(0.7);
-        Check(dock.Slots[App()].W > 80, $"the icon under the pointer grows, {dock.Slots[App()].W}");
+        Check(dock.Slots[App()].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the icon under the pointer grows, {dock.Slots[App()].W}");
         Screen("17-dock-grown");
         if (At(at) != dock.Window.Handle) Say($"  not checked: {ClassOf(At(at))} covers the Dock");
         else
