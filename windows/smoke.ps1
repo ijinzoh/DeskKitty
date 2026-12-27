@@ -29,11 +29,37 @@ if (Test-Path $setup) {
     # Installing again and uninstalling must close the running copy first.
     Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
     if (-not $app.WaitForExit(5000)) { throw 'update did not close the app' }
+    # With the Dock on, the taskbar must come back however the app ends.
+    Add-Type -Namespace Check -Name Bar -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern System.IntPtr FindWindowW(string c, string n); [DllImport("user32.dll")] static extern bool IsWindowVisible(System.IntPtr w); public static bool Shown() { return IsWindowVisible(FindWindowW("Shell_TrayWnd", null)); }'
+    function Assert-Bar([bool]$shown, [string]$when) {
+        for ($i = 0; $i -lt 40 -and [Check.Bar]::Shown() -ne $shown; $i++) { Start-Sleep -Milliseconds 250 }
+        if ([Check.Bar]::Shown() -ne $shown) { throw "taskbar shown is not $shown $when" }
+        Start-Sleep 1 # The note goes right after the taskbar returns.
+        if ($shown -and (Test-Path "$data\taskbar.json")) { throw "the taskbar was not fully restored $when" }
+        Write-Host "taskbar shown: $shown $when"
+    }
+    Assert-Bar $true 'before the Dock'
+    $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
+    $settings | Add-Member BottomDock $true -Force
+    $settings | ConvertTo-Json -Depth 20 | Set-Content "$data\settings.json"
     $app = Start-Process $exe -PassThru
+    Assert-Bar $false 'with the Dock'
+    Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+    if (-not $app.WaitForExit(5000)) { throw 'update did not close the app with the Dock' }
+    Assert-Bar $true 'after an update'
+    $app = Start-Process $exe -PassThru
+    Assert-Bar $false 'after the update, with the Dock'
+    Start-Sleep 2
+    Stop-Process -Id $app.Id -Force
+    Assert-Bar $true 'after a crash'
+    $app = Start-Process $exe -PassThru
+    Assert-Bar $false 'before uninstalling'
     Start-Sleep 5
     Start-Process "$env:LOCALAPPDATA\Programs\DeskKitty\unins000.exe" -ArgumentList '/VERYSILENT' -Wait
     Start-Sleep 3
     if (-not $app.HasExited) { throw 'uninstall did not close the app' }
     if (Test-Path $exe) { throw 'uninstall left the app' }
+    Assert-Bar $true 'after uninstalling'
+    if (Test-Path "$data\error.log") { Get-Content "$data\error.log"; throw 'the app logged an error' }
 } else { Start-Process $exe -ArgumentList '--quit' -Wait; if (-not $app.WaitForExit(5000)) { throw 'did not quit' } }
 Write-Host 'PASS install, start, second start, update and uninstall'

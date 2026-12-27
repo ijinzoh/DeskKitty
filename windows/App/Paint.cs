@@ -119,6 +119,14 @@ internal static class Icon
     private static readonly Geometry Tick = Shape("M7.6,13.3 L10.8,16.4 L16.6,10");
     public static readonly Geometry Branch = Shape("M6,6.4 V17.6 M6,15 C6,10.5 17.5,13.5 17.5,8.6");
 
+    // The right end of the Dock
+    public static readonly Geometry Wireless = Shape("M3,9.5 A13,13 0 0 1 21,9.5 M6.5,13 A8,8 0 0 1 17.5,13 M10,16.5 A3,3 0 0 1 14,16.5");
+    public static readonly Geometry Wired = Shape("M4,5 H20 V15.5 H4 Z M12,15.5 V19.5 M8,19.5 H16");
+    public static readonly Geometry Offline = Shape("M12,3 A9,9 0 1 1 11.99,3 M5.8,5.8 L18.2,18.2");
+    public static readonly Geometry Sound = Shape("M4,9.5 V14.5 H7.5 L12,18.5 V5.5 L7.5,9.5 Z M15.5,9 A4,4 0 0 1 15.5,15 M18,6.5 A8,8 0 0 1 18,17.5");
+    public static readonly Geometry Muted = Shape("M4,9.5 V14.5 H7.5 L12,18.5 V5.5 L7.5,9.5 Z M16,9.5 L21,14.5 M21,9.5 L16,14.5");
+    public static readonly Geometry Battery = Shape("M5,7 H16 A3,3 0 0 1 19,10 V14 A3,3 0 0 1 16,17 H5 A3,3 0 0 1 2,14 V10 A3,3 0 0 1 5,7 Z M22,11 V13");
+
     private static readonly Geometry CloudShape = Shape("M6.6,19.5 A4.9,4.9 0 0 1 6,9.8 A6.3,6.3 0 0 1 18,9.1 A5.3,5.3 0 0 1 17.6,19.5 Z");
 
     private static Geometry Shape(string path)

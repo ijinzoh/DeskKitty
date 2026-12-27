@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -12,7 +13,11 @@ internal static class Program
     public static string Version => typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "?";
 
     [STAThread]
-    private static int Main(string[] args)
+    private static int Main(string[] args) =>
+        args is [Taskbar.Watch, var process, var note] ? Taskbar.Stand(process, note) : Run(args);
+
+    [MethodImpl(MethodImplOptions.NoInlining)] // The process that only waits does not load WPF.
+    private static int Run(string[] args)
     {
 #if DESKKITTY_TESTS
         return Checks.Suite.Run(args);

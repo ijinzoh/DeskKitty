@@ -1,0 +1,158 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using DeskKitty.Core;
+
+namespace DeskKitty;
+
+/// <summary>
+/// Puts the taskbar of the main monitor away while the Dock takes its place. What it was like before is
+/// written down first, and a second process brings it back when DeskKitty ends without doing so.
+/// </summary>
+internal static class Taskbar
+{
+    public const string Watch = "--watch";
+    private const uint GetState = 4, SetState = 10;
+    private const nint AutoHide = 1;
+    private static Process? guard;
+
+    private sealed class Before
+    {
+        public bool AutoHide { get; set; }
+    }
+
+    public static bool Away { get; private set; }
+    public static nint Bar => Native.FindWindowExW(0, 0, "Shell_TrayWnd", null);
+    private static string Note => Store.At("taskbar.json");
+
+    private static Native.APPBARDATA Data => new() { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = Bar };
+
+    public static nint State
+    {
+        get
+        {
+            var data = Data;
+            return Native.SHAppBarMessage(GetState, ref data);
+        }
+        private set
+        {
+            var data = Data;
+            data.lParam = value;
+            Native.SHAppBarMessage(SetState, ref data);
+        }
+    }
+
+    public static void Hide()
+    {
+        if (!Away)
+        {
+            if (Bar == 0) return;
+            var state = State;
+            // A note left by a crash describes the original state better than what is there now.
+            if (!File.Exists(Note) && !Store.Save("taskbar.json", new Before { AutoHide = (state & AutoHide) != 0 })) return;
+            Guard();
+            State = state | AutoHide; // Gives its space back. Hiding the window alone would leave a gap.
+            Away = true;
+        }
+        Keep();
+    }
+
+    /// <summary>Windows shows the taskbar again by itself, for example with the Start menu.</summary>
+    public static void Keep()
+    {
+        if (Away && Bar is not 0 and var bar && Native.IsWindowVisible(bar)) Native.ShowWindow(bar, 0);
+    }
+
+    public static void Show()
+    {
+        if (guard is not null)
+        {
+            // The installer replaces the program file next, so the second process must be gone.
+            try
+            {
+                guard.Kill();
+                guard.WaitForExit(2000);
+            }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            guard.Dispose();
+            guard = null;
+        }
+        Away = false;
+        Restore(Note);
+    }
+
+    private static void Restore(string note)
+    {
+        if (!File.Exists(note) || Bar is not (not 0 and var bar)) return;
+        var hidden = false;
+        try { hidden = JsonSerializer.Deserialize<Before>(File.ReadAllText(note))?.AutoHide == true; }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
+        Native.ShowWindow(bar, 8); // Without activating it.
+        State = hidden ? State | AutoHide : State & ~AutoHide;
+        try { File.Delete(note); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static void Guard()
+    {
+        try { guard = Process.Start(Environment.ProcessPath!, [Watch, Environment.ProcessId.ToString(CultureInfo.InvariantCulture), Note]); }
+        catch (System.ComponentModel.Win32Exception) { } // The next start still restores the taskbar.
+    }
+
+    /// <summary>The whole job of the second process.</summary>
+    public static int Stand(string process, string note)
+    {
+        try
+        {
+            using var app = Process.GetProcessById(int.Parse(process, CultureInfo.InvariantCulture));
+            app.WaitForExit();
+        }
+        catch (ArgumentException) { } // It has already ended.
+        Restore(note);
+        return 0;
+    }
+}
+
+/// <summary>Keeps a strip at the bottom of the main monitor free, so that maximized windows end above the Dock.</summary>
+internal sealed class Strip(nint window)
+{
+    private const uint Add = 0, Remove = 1, Ask = 2, Set = 3, Bottom = 3;
+    private bool added;
+    private Native.RECT held;
+
+    /// <summary>Returns the lowest line of the strip. A visible taskbar is below it.</summary>
+    public double Hold(DisplayInfo screen, double height)
+    {
+        var data = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = window, uEdge = Bottom, uCallbackMessage = 0x8000 + 77 };
+        if (!added)
+        {
+            added = Native.SHAppBarMessage(Add, ref data) != 0;
+            held = default;
+            if (!added) return screen.Work.Bottom;
+        }
+        var (x, y, w, h) = screen.ToPixels(screen.Frame);
+        var tall = (int)Box.Round(height * screen.Scale);
+        data.rc = new() { Left = x, Right = x + w, Top = y + h - tall, Bottom = y + h };
+        Native.SHAppBarMessage(Ask, ref data);
+        data.rc.Top = data.rc.Bottom - tall;
+        if (!data.rc.Equals(held))
+        {
+            Native.SHAppBarMessage(Set, ref data);
+            held = data.rc;
+        }
+        return screen.ToLayout(0, held.Bottom).Y;
+    }
+
+    public void Release()
+    {
+        if (!added) return;
+        var data = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = window };
+        Native.SHAppBarMessage(Remove, ref data);
+        added = false;
+    }
+
+    /// <summary>Explorer started again and no longer knows about the strip.</summary>
+    public void Forget() => added = false;
+}

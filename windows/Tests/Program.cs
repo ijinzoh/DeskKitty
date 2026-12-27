@@ -44,6 +44,7 @@ internal static class Program
         Journal();
         Output();
         Memory();
+        Dock();
         return 0;
     }
 
@@ -52,6 +53,39 @@ internal static class Program
         new(0, 0, 1280, 672), new(-1920, -180, 1920, 1032), new(1470, 0, 1080, 1840),
         new(0, 956, 2560, 1392), new(0, 0, 1024, 720), new(0, 0, 800, 500),
     ];
+
+    private static void Dock()
+    {
+        DockSlot icon = new(DockLayout.Icon, true), rule = new(1, false);
+        DockSlot[] slots = [icon, rule, icon, icon, icon, icon, rule, icon, new(178, false)];
+        const double left = 200;
+        var total = DockLayout.Total(slots);
+        var rest = DockLayout.Place(slots, left, null, 1);
+        Require(rest[0].X == left && Math.Abs(rest[^1].X + rest[^1].W - left - total) < 1e-9);
+        for (var i = 0; i < slots.Length; i++) Require(rest[i].W == slots[i].Width);
+        var still = DockLayout.Place(slots, left, 400, 0);
+        for (var i = 0; i < slots.Length; i++) Require(Math.Abs(still[i].X - rest[i].X) < 1e-9 && still[i].W == rest[i].W);
+        for (var p = left; p <= left + total; p += 0.5)
+        {
+            var placed = DockLayout.Place(slots, left, p, 1);
+            for (var i = 0; i < slots.Length; i++)
+            {
+                Require(slots[i].Grows ? placed[i].W >= DockLayout.Icon && placed[i].W <= DockLayout.Icon + DockLayout.Swell : placed[i].W == slots[i].Width);
+                if (i > 0) Require(Math.Abs(placed[i].X - placed[i - 1].X - placed[i - 1].W - DockLayout.Gap) < 1e-9);
+                // The icon under the pointer at rest is also the one under it when it has grown.
+                if (p >= rest[i].X && p <= rest[i].X + rest[i].W) Require(p >= placed[i].X - 1e-9 && p <= placed[i].X + placed[i].W + 1e-9);
+            }
+        }
+        Require(Math.Abs(DockLayout.Place(slots, left, rest[3].X + DockLayout.Icon / 2, 1)[3].W - DockLayout.Icon - DockLayout.Swell) < 1e-9);
+
+        DockTarget notepad = new("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", null), old = new(null, @"C:\Windows\notepad.exe");
+        Require(notepad.Runs(new("microsoft.windowsnotepad_8wekyb3d8bbwe!app", @"C:\Program Files\WindowsApps\Notepad.exe")) && !notepad.Runs(old) && !old.Runs(notepad));
+        Require(old.Runs(new(null, @"c:\windows\NOTEPAD.EXE")) && !new DockTarget(null, null).Runs(new(null, null)));
+        Require(DockTarget.Started("--processStart Discord.exe") == "Discord.exe" && DockTarget.Started("--processStart \"My App.exe\" --a") == "My App.exe" && DockTarget.Started("--x") is null);
+        DockTarget discord = new(null, @"C:\Users\a\AppData\Local\Discord\Update.exe", "Discord.exe");
+        Require(discord.Runs(new(null, @"C:\Users\a\AppData\Local\Discord\app-1.0.9\Discord.exe")) && !discord.Runs(new(null, @"C:\Other\Discord.exe")));
+        Console.WriteLine("PASS Dock layout and recognising applications");
+    }
 
     private static void Bounds()
     {

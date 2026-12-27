@@ -83,6 +83,14 @@ internal sealed class Settings
     public bool Focus { get; set; } = true;
     public bool Shelf { get; set; } = true;
     public bool Dock { get; set; } = true;
+    /// <summary>The Dock at the bottom that takes the place of the taskbar. Off until the user turns it on.</summary>
+    public bool BottomDock { get; set; }
+    public bool DockAutoHide { get; set; }
+    public bool DockGrow { get; set; } = true;
+    public bool DockTaskbar { get; set; }
+    public int DockSize { get; set; } = 100;
+    /// <summary>Null until the user changes the applications.</summary>
+    public List<string>? DockItems { get; set; }
 
     public bool Corner { get; set; } = true;
     public int ClockPercent { get; set; } = 115;
@@ -116,6 +124,7 @@ internal sealed class Settings
         Now.TerminalWindows = [.. Pieces.Terminals.Where(k => Now.TerminalWindows?.Contains(k) == true)];
         if (Now.TerminalWindows.Count == 0) Now.TerminalWindows = [Piece.Terminal];
         Now.ClockPercent = Math.Clamp(Now.ClockPercent, 40, 250);
+        Now.DockSize = Math.Clamp(Now.DockSize, 60, 100);
         Now.Glass = Math.Clamp(Now.Glass, 5, 100);
         Now.TodoMode = Math.Clamp(Now.TodoMode, 0, TodoList.Automatic);
     }

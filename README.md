@@ -97,7 +97,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.10/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
 2. 바탕 화면에 위젯이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
-위젯 10개와 보조 Dock이 들어 있습니다. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
+위젯 10개와 보조 Dock이 들어 있습니다. 작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수도 있습니다. [켜는 방법](windows/README.md#사용법)을 참고하세요. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
 
 <details>
 <summary><strong>Windows에서 경고가 나올 때</strong></summary>
