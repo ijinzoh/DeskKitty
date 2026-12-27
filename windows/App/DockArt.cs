@@ -115,9 +115,15 @@ internal static class DockArt
         if (right < 0) return (new(0, 0, w, h), false, 0);
         var seen = new Int32Rect(left, top, right - left + 1, bottom - top + 1);
         bool Solid(int x, int y) => bits[(y * w + x) * 4 + 3] > 200;
-        // Round corners cover at least 90 percent of a square. A folder or a circle covers less.
+        // Every side of a square is straight up to its round corners. Two shapes that overlap have gaps there.
+        bool Straight(double along)
+        {
+            int x = left + (int)(seen.Width * along), y = top + (int)(seen.Height * along);
+            int dx = (int)(seen.Width * 0.03), dy = (int)(seen.Height * 0.03);
+            return Solid(x, top + dy) && Solid(x, bottom - dy) && Solid(left + dx, y) && Solid(right - dx, y);
+        }
         var square = Math.Abs(seen.Width - seen.Height) <= Math.Max(seen.Width, seen.Height) * 0.04
-            && solid > 0.9 * seen.Width * seen.Height && Solid(left + seen.Width / 2, top + 2) && Solid(left + 2, top + seen.Height / 2);
+            && solid > 0.9 * seen.Width * seen.Height && Straight(0.18) && Straight(0.5) && Straight(0.82);
         return (seen, square, solid == 0 ? 0 : light / solid);
     }
 
