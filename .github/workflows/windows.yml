@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        with: [nothing on, clock only, as installed, with the Dock, only the Dock]
+        with: [nothing on, clock only, as installed, with the Dock, only the Dock, after a search]
     runs-on: windows-2025
     timeout-minutes: 8
     steps:

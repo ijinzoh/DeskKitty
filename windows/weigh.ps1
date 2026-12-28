@@ -6,13 +6,26 @@ Set-Location $PSScriptRoot
 $Exe = Resolve-Path $Exe
 $data = "$env:LOCALAPPDATA\DeskKitty"
 $cores = [Environment]::ProcessorCount
-function Measure-App([string]$name, [hashtable]$settings) {
+Add-Type -Namespace DeskKitty -Name Keyboard -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);'
+function Send-Keys([byte[]]$keys) {
+    foreach ($k in $keys) { [DeskKitty.Keyboard]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
+    foreach ($k in $keys) { [DeskKitty.Keyboard]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
+    Start-Sleep 2
+}
+function Measure-App([string]$name, [hashtable]$settings, [switch]$Search) {
     if ($name -notlike $Only) { return }
     New-Item $data -ItemType Directory -Force | Out-Null
     (@{ Welcomed = $true } + $settings) | ConvertTo-Json | Set-Content "$data\settings.json"
     $clock = [Diagnostics.Stopwatch]::StartNew()
     Start-Process $Exe | Out-Null
     Start-Sleep 12
+    if ($Search) {
+        # Alt + Space, a word and Esc.
+        Send-Keys 0x12, 0x20
+        foreach ($k in 0x52, 0x45, 0x41, 0x44) { Send-Keys $k }
+        Send-Keys 0x1B
+        Start-Sleep 5
+    }
     $all = @(Get-Process DeskKitty)
     $started = ($all | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum
     $clock.Restart()
@@ -32,3 +45,4 @@ Measure-App 'clock only' ($none + @{} | ForEach-Object { $c = $_.Clone(); $c.Clo
 Measure-App 'as installed' @{}
 Measure-App 'with the Dock' @{ BottomDock = $true }
 Measure-App 'only the Dock' ($none + @{ BottomDock = $true })
+Measure-App 'after a search' @{ BottomDock = $true } -Search

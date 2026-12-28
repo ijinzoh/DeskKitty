@@ -48,6 +48,8 @@ internal static class Program
         Downloads();
         Logos();
         Dock();
+        Keyboard();
+        Finding();
         return 0;
     }
 
@@ -531,6 +533,67 @@ internal static class Program
         for (var i = 0; i < 6; i++) list.AddGroup($"{i}");
         Require(list.Groups.Select(g => g.Color).Distinct().Count() == 7);
         Console.WriteLine("PASS to-do categories, the end of the day and older files");
+    }
+
+    private static void Keyboard()
+    {
+        static string Typed(string text) => string.Concat(Hangul.Letters(text).Select(l => l.Letter));
+        Require(Typed("카카오톡 A1") == "ㅋㅏㅋㅏㅇㅗㅌㅗㄱ a1" && Typed("과없의ㄳ") == "ㄱㅗㅏㅇㅓㅂㅅㅇㅡㅣㄱㅅ");
+        Require(Hangul.Letters("값a").Select(l => l.From).SequenceEqual([0, 0, 0, 0, 1]));
+        // Every syllable comes back from its letters.
+        foreach (var word in new[] { "카카오톡", "과제", "없었다", "의자", "읽기", "값싼", "앉아", "까치", "쬐다", "워드", "웹툰", "한글", "각", "ㅋㅋ" })
+            Require(Hangul.Compose(Typed(word)) == word, word);
+        for (var c = '가'; c <= '힣'; c++) Require(Hangul.Compose(Typed(c.ToString())) == c.ToString(), c.ToString());
+
+        Require(Hangul.Switched("zkzkdh") == "카카오" && Hangul.Switched("zkzkdhxhr") == "카카오톡" && Hangul.Switched("ZKZKDH") == "카카오");
+        Require(Hangul.Switched("rhkwp") == "과제" && Hangul.Switched("RKcl") == "까치" && Hangul.Switched("rhkwp 1") == "과제 1");
+        Require(Hangul.Switched("촏") == "che" && Hangul.Switched("초개ㅡㄷ") == "chrome" && Hangul.Switched("ㅈㅐㄱㅇ") == "word");
+        foreach (var word in new[] { "report", "chrome", "123", "", "카카오 talk", "s" }) Require(Hangul.Switched(word) is null, word);
+        Require(Hangul.Toward("카카오", "x") == "x로" && Hangul.Toward("정", "x") == "x으로" && Hangul.Toward("한글", "x") == "x로" && Hangul.Toward("chrome", "x") == "x로");
+        Console.WriteLine("PASS Hangul letters and the other keyboard");
+    }
+
+    private static void Finding()
+    {
+        static Hit? In(string text, string name) => new Query(text).In(name);
+        // Every step of typing 카카오톡 finds it.
+        foreach (var step in new[] { "ㅋ", "카", "캌", "카카", "카캉", "카카오", "카카옽", "카카오토", "카카오톡", " 카카오톡 " }) Require(In(step, "카카오톡") is { Rank: 0 }, step);
+        foreach (var step in new[] { "ㅏ", "아", "카톡", "카카오톡1", "오톢" }) Require(In(step, "카카오톡") is null, step);
+        Require(In("과제", "운영체제_과제3.pdf") is { Rank: 1, Parts: [(5, 2)] } && In("chrome", "Google Chrome") is { Rank: 1, Parts: [(7, 6)] });
+        Require(In("제", "운영체제") is { Rank: 2, Parts: [(3, 1)] } && In("code", "VisualStudioCode") is { Rank: 1 } && In("hot", "photo") is { Rank: 2 });
+        Require(In("과제 운영", "운영체제_과제3.pdf") is { Rank: 1, Parts: [(5, 2), (0, 2)] } && In("과제 없음", "운영체제_과제3.pdf") is null);
+        Require(new Query("  ").Empty && In("", "a") is null);
+
+        string[] names = ["카카오톡", "Google Chrome", "Zoom", "메모장"];
+        List<string> Pick(string text, out bool switched) => [.. new Query(text).Pick(names, n => n, out switched).Select(p => p.Item)];
+        Require(Pick("zkzkdh", out var other).SequenceEqual(["카카오톡"]) && other && Pick("z", out other).SequenceEqual(["Zoom"]) && !other);
+        Require(Pick("초개ㅡㄷ", out other).SequenceEqual(["Google Chrome"]) && other && Pick("없는것", out other).Count == 0 && !other);
+
+        var sql = new Query("it's 100%").Sql([@"C:\Users\a", @"D:\"], 5);
+        Require(sql.StartsWith("SELECT TOP 5 ") && sql.Contains("(SCOPE='file:C:/Users/a' OR SCOPE='file:D:/')") && sql.Contains("LIKE '%it''s%'") && sql.Contains("LIKE '%100_%'"), sql);
+        sql = new Query("rhkwp").Sql([@"C:\"], 5);
+        Require(sql.Contains("'%rhkwp%'") && sql.Contains("'%과제%'") && sql.Contains("'%" + "과제".Normalize(System.Text.NormalizationForm.FormD) + "%'"), sql);
+        Require(new Query("과젱").Sql([@"C:\"], 5).Contains("'%과제%'") && new Query("과제ㅇ").Sql([@"C:\"], 5).Contains("'%과제%'"));
+
+        (string, string)[] known = [(@"C:\Users\a", "홈"), (@"C:\Users\a\Documents", "문서"), ("", "없음")];
+        Require(FoundFile.Place(@"C:\Users\a\Documents\운영체제\과제2.docx", known) == "문서 › 운영체제" && FoundFile.Place(@"C:\Users\a\x.txt", known) == "홈");
+        Require(FoundFile.Place(@"C:\Users\a\Documents\1\2\3\x.txt", known) == "문서 › … › 3" && FoundFile.Place(@"D:\영화\x.mp4", known) == "D: › 영화" && FoundFile.Place(@"D:\x.mp4", known) == "D:");
+        Require(FoundFile.Place(@"C:\Users\ab\x.txt", known) == "C: › Users › ab");
+        Require(FoundFile.Shown(@"C:\a\과제.pdf", 0) && FoundFile.Shown(@"C:\a\숨김", FileAttributes.Hidden | FileAttributes.Directory));
+        Require(!FoundFile.Shown(@"C:\a\앱.lnk", 0) && !FoundFile.Shown(@"C:\a\.git\x", 0) && !FoundFile.Shown(@"C:\a\AppData\x", 0) && !FoundFile.Shown(@"C:\a\desktop.ini", FileAttributes.System | FileAttributes.Hidden));
+
+        var root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "하나", "둘", "셋"));
+            File.WriteAllText(Path.Combine(root, "하나", "둘", "셋", "깊은 과제.txt"), "");
+            File.WriteAllText(Path.Combine(root, "과제".Normalize(System.Text.NormalizationForm.FormD) + ".txt"), "");
+            List<string> Walk(int depth, int most) => [.. FoundFile.Walk([root, root, Path.Combine(root, "없음")], depth, most, default).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal)];
+            Require(Walk(9, 99).SequenceEqual(["과제.txt", "깊은 과제.txt", "둘", "셋", "하나"]) && Walk(1, 99).SequenceEqual(["과제.txt", "둘", "하나"]) && Walk(9, 1).Count <= 2);
+            Require(FoundFile.Walk([root], 9, 99, new(true)).Count == 0);
+        }
+        finally { Directory.Delete(root, true); }
+        Console.WriteLine("PASS search in names, the question to the index and folders without it");
     }
 
     private sealed class FakeFolders : IFolderAccess

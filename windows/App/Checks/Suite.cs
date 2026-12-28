@@ -98,6 +98,7 @@ internal static class Suite
                 Widgets("pomodoro buttons", () => Pomodoro(kitty));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
+                Dock("search", () => WithApplication(w => Searching(kitty, w)));
                 Dock("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
                 Widgets("menus and dialogs", () => MenusAndDialogs(kitty));
                 Widgets("150% scaling", () => Scaling(kitty));
@@ -881,6 +882,129 @@ internal static class Suite
         dock.Track(d, new(d.Frame.MidX, d.Frame.MidY), t.AddSeconds(1.5));
         Check(!dock.Visible);
         dock.Enable(true);
+    }
+
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint hwnd, int id, uint with, uint key);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint hwnd, int id);
+
+    private static void AltSpace(bool shift = false)
+    {
+        keybd_event(0x12, 0, 0, 0);
+        if (shift) keybd_event(0x10, 0, 0, 0);
+        Key(0x20);
+        if (shift) keybd_event(0x10, 0, 2, 0);
+        keybd_event(0x12, 0, 2, 0);
+        Wait(0.4);
+    }
+
+    /// <summary>Opens the search window with its keys over a real application and finds real files.</summary>
+    private static void Searching(Kitty kitty, nint window)
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string[] files = ["운영체제_과제3.txt", "과제2_최종.docx", "조별과제_발표.pptx"];
+        var folder = Path.Combine(documents, "2학기 과제");
+        string Switch() => (string)Group(kitty.MenuItems(), "위젯 관리").Items.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith("검색")).Header;
+        Directory.CreateDirectory(folder);
+        foreach (var file in files) File.WriteAllText(Path.Combine(documents, file), "DeskKitty");
+        try
+        {
+            Check(Switch() == "검색 (Alt + Space)", Switch());
+            Native.SetForegroundWindow(window);
+            Wait(0.3);
+            AltSpace();
+            var search = SearchWindow.Shown;
+            Check(search is { IsVisible: true } && Native.GetForegroundWindow() == search.Handle, $"Alt + Space opens the search window, foreground {ClassOf(Native.GetForegroundWindow())}");
+            if (search is null) return;
+            Check(Displays.Primary.Work.Contains(search.Frame), $"search window {search.Frame} in {Displays.Primary.Work}");
+            Screen("26-search");
+
+            // A new file is in the index of Windows after some seconds.
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                Chord(0x41);
+                Write("rhkwp");
+                Wait(3, () => search.Answered);
+            } while (search.Rows.Count < 4 && waited.Elapsed.TotalSeconds < 40);
+            Say($"  files after {waited.Elapsed.TotalSeconds:0.0} s, index {!search.Alone}: {string.Join(", ", search.Rows)}");
+            Check(search.Text == "rhkwp" && search.Switched == "과제", $"the other keyboard: {search.Text}, {search.Switched}");
+            Check(files.All(f => search.Rows.Exists(r => r.Name == f)) && search.Rows.Exists(r => r.Target == folder && r.Details == "문서"), "the files and the folder are found");
+            Wait(3, () => search.Drawn);
+            Check(search.Drawn, "every row has an icon");
+            Screen("27-search-files");
+            Key(0x28);
+            Check(search.Chosen == 1, "the arrow keys choose");
+            Key(0x26);
+            Key(0x26);
+            Check(search.Chosen == search.Rows.Count - 1);
+            var spot = search.Middle(1);
+            SetCursorPos(spot.X - 20, spot.Y);
+            Wait(0.1);
+            SetCursorPos(spot.X, spot.Y);
+            Wait(0.3);
+            Check(search.Chosen == 1, "the pointer chooses");
+
+            var app = Apps.Installed().Select(a => a.Name).First(n => n.All(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or ' ') && n.Length > 5);
+            Chord(0x41);
+            Write(app[..^1]);
+            Wait(3, () => search.Rows.Count > 0 && search.Drawn);
+            Check(search.Rows.Count > 0 && search.Rows[0].Name == app && search.Switched is null, $"the application {app}: {string.Join(", ", search.Rows)}");
+            Screen("28-search-application");
+            Chord(0x41);
+            Write("deskkitty none");
+            Wait(3, () => search.Answered);
+            Check(search.Rows.Count == 0);
+            Screen("29-search-nothing");
+            Key(0x1B);
+            Check(SearchWindow.Shown is null && Native.GetForegroundWindow() == window, $"Esc closes it and goes back to the application, foreground {ClassOf(Native.GetForegroundWindow())}");
+
+            AltSpace();
+            Check(SearchWindow.Shown is not null);
+            AltSpace();
+            Check(SearchWindow.Shown is null, "the same keys close it");
+            AltSpace();
+            Native.SetForegroundWindow(window);
+            Wait(0.4);
+            Check(SearchWindow.Shown is null, "another window closes it");
+
+            AltSpace();
+            Write("2학기 과제");
+            Wait(5, () => SearchWindow.Shown is { Answered: true, Rows.Count: > 0 });
+            Check(SearchWindow.Shown?.Rows is [{ Name: "2학기 과제" }], "one folder");
+            Key(0x0D);
+            Check(SearchWindow.Shown is null, "Enter closes it");
+            nint opened = 0;
+            Wait(15, () => (opened = Desk.Order().FirstOrDefault(h => ClassOf(h) == "CabinetWClass" && TitleOf(h).Contains("2학기 과제"))) != 0);
+            Check(opened != 0, "Enter opens the folder");
+            if (opened != 0) Native.PostMessageW(opened, 0x10, 0, 0);
+            Wait(0.5);
+
+            // Another application has the keys.
+            Settings.Now.Search = false;
+            kitty.Apply();
+            AltSpace();
+            Check(SearchWindow.Shown is null, "it can be switched off");
+            Key(0x1B); // The menu that Windows opens then.
+            Check(RegisterHotKey(0, 77, 1, 0x20));
+            Settings.Now.Search = true;
+            kitty.Apply();
+            Check(Switch() == "검색 (Alt + Shift + Space)", Switch());
+            AltSpace(true);
+            Check(SearchWindow.Shown is not null, "the other keys open it");
+            Key(0x1B);
+            UnregisterHotKey(0, 77);
+            Check(Switch() == "검색 (Alt + Space)", Switch());
+            AltSpace();
+            Check(SearchWindow.Shown is not null, "Alt + Space again");
+            Key(0x1B);
+            Check(SearchWindow.Shown is null);
+        }
+        finally
+        {
+            SearchWindow.Shown?.Close();
+            foreach (var file in files) File.Delete(Path.Combine(documents, file));
+            Directory.Delete(folder);
+        }
     }
 
     private static bool TaskbarShown => Native.IsWindowVisible(Taskbar.Bar);

@@ -28,6 +28,7 @@ internal sealed partial class Kitty
     private readonly TodoList daily = Store.Load<TodoList>("today.json");
     private readonly IconJournal journal = new(Store.At("icons.json"), FolderAccess.Shared);
     private readonly LayoutEditor editor;
+    private readonly SearchKey searchKey;
     private TodoWindow? todoWindow, dailyWindow;
     private Tray? tray;
     private DateTime scanDue;
@@ -65,6 +66,7 @@ internal sealed partial class Kitty
         CreateTerminal(Piece.Terminal);
         editor = new(this);
         Dock = new();
+        searchKey = new(OpenSearch);
         MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = Commands };
 
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
@@ -127,6 +129,7 @@ internal sealed partial class Kitty
         stopped = true;
         tick.Stop();
         MainDock.Stop(); // First, because nothing else may keep the taskbar away.
+        searchKey.Stop();
         foreach (var terminal in terminals.Values) terminal.Stop();
         journal.Sync([], Shell.Desktop);
         SystemEvents.DisplaySettingsChanged -= DisplaysMoved;
@@ -233,6 +236,7 @@ internal sealed partial class Kitty
         foreach (var (key, window) in windows) window.SetVisible(S.Shows(key));
         Dock.Enable(S.Dock);
         MainDock.Apply();
+        searchKey.Apply(S.Search);
         ShowLoad();
         ShowOnline();
         Online.Refresh();
@@ -412,7 +416,11 @@ internal sealed partial class Kitty
         yield return Toggle("폴더 보관함", S.Shelf, v => S.Shelf = v);
         yield return Menus.Item("Dock (작업 표시줄 대신)", ToggleDock, S.BottomDock);
         yield return Toggle("왼쪽 보조 Dock", S.Dock, v => S.Dock = v);
+        searchKey.Apply(S.Search); // The application that had the keys may be gone.
+        yield return Toggle($"검색 ({(S.Search ? searchKey.Name ?? "단축키를 다른 앱이 쓰는 중" : "Alt + Space")})", S.Search, v => S.Search = v);
     }
+
+    private void OpenSearch() => SearchWindow.Toggle(searchKey.Name);
 
     private void ToggleDock()
     {

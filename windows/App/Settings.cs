@@ -84,6 +84,8 @@ internal sealed class Settings
     /// <summary>The Dock has a Recycle Bin, so the one on the desktop is put away.</summary>
     public bool HideBin { get; set; } = true;
     public int DockSize { get; set; } = 100;
+    /// <summary>The search window that opens with Alt + Space.</summary>
+    public bool Search { get; set; } = true;
     /// <summary>Null until the user changes the applications.</summary>
     public List<string>? DockItems { get; set; }
 
