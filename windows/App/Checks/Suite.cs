@@ -912,6 +912,10 @@ internal static class Suite
         Wait(1.5, () => sure > 0);
         OnSheet = null;
         Check(sure == 1, "turning the PC off asks first");
+        Check(!dock.Corner.Window.IsVisible && Math.Abs(dock.Window.Frame.MidX - d.Frame.MidX) <= 1, "only the Dock, in the middle");
+        Settings.Now.DockClock = true;
+        kitty.Apply();
+        Wait(0.6);
         DockCorner(dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
@@ -1083,8 +1087,10 @@ internal static class Suite
         Say($"  {dock.Items.Count} items, scale {dock.Scale:0.00}, {d.Frame.W} wide");
         SetCursorPos(first.X, first.Y - 400);
         Settings.Now.DockItems = null;
+        Settings.Now.DockClock = false;
         kitty.Apply();
         Wait(0.6);
+        Check(!dock.Corner.Window.IsVisible, "the clock goes away again");
     }
 
     private static void HidesByItself(Kitty kitty, MainDock dock, (nint State, Box Work) before)

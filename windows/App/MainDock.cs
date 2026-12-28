@@ -16,7 +16,7 @@ namespace DeskKitty;
 
 /// <summary>
 /// The Dock at the bottom of the main monitor. It takes the place of the taskbar, so it also has the
-/// Start button and the open applications. The clock is beside it in the corner of the screen.
+/// Start button and the open applications. The clock can be shown in the corner of the screen.
 /// </summary>
 internal sealed class MainDock
 {
@@ -218,6 +218,9 @@ internal sealed class MainDock
     private double Left => (Wide - Total) / 2;
     public (double X, double W)[] Slots => DockLayout.Place([.. items.Select(i => i.Slot)], Left, pointer, swell);
 
+    /// <summary>The taskbar has its own clock.</summary>
+    private static bool Clock => S.DockClock && !S.DockTaskbar;
+
     private double Reserve()
     {
         if (!S.DockAutoHide) return strip.Hold(screen, Drop * scale);
@@ -231,7 +234,7 @@ internal sealed class MainDock
         // A full Dock is a little smaller, so that its ends stay on the screen while icons grow.
         // It is in the middle of the screen, or beside the clock when it does not fit there.
         var grown = total + (S.DockGrow ? 2 * DockLayout.Spread : 0);
-        var right = screen.Frame.Right - (S.DockTaskbar ? 0 : corner.Room) - 8;
+        var right = screen.Frame.Right - (Clock ? corner.Room : 0) - 8;
         scale = Math.Min(S.DockSize / 100.0, (right - screen.Frame.X - 8) / grown);
         floor = Reserve();
         var middle = Math.Min(screen.Frame.MidX, right - grown * scale / 2);
@@ -297,7 +300,7 @@ internal sealed class MainDock
         var hover = over ? Hit((at!.Value.X - window.Frame.X) / scale) : -1;
         face.Hover = hover >= 0 && items[hover].Slot.Grows ? hover : -1;
         if (open == 0 && !wanted) window.SetVisible(false);
-        corner.Show(S.DockTaskbar ? 0 : open); // The taskbar has its own clock.
+        corner.Show(Clock ? open : 0);
         if (over || open != oldOpen || swell != oldSwell) face.InvalidateVisual();
         Animate(running && (over || open != (wanted ? 1 : 0) || swell > 0));
     }
@@ -396,6 +399,8 @@ internal sealed class MainDock
         }
         yield return Menus.Title("Windows");
         yield return Menus.Item("시작 메뉴 열기", () => Native.Press(0x5B));
+        yield return Menus.Item("빠른 설정 (와이파이, 소리)", () => Native.Press(0x5B, 0x41));
+        yield return Menus.Item("알림과 달력", () => Shell.Open("ms-actioncenter:"));
         yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"));
         yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")));
         yield return Menus.Line();
@@ -442,6 +447,7 @@ internal sealed class MainDock
         yield return Menus.Item("Dock 자동으로 숨기기", () => Set(() => S.DockAutoHide = !S.DockAutoHide), S.DockAutoHide);
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
         yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
+        yield return Menus.Item("구석에 시계와 인터넷 보이기", () => Set(() => S.DockClock = !S.DockClock), S.DockClock, enabled: !S.DockTaskbar);
         yield return Menus.Item("Windows 작업 표시줄 보이기", () => Set(() => S.DockTaskbar = !S.DockTaskbar), S.DockTaskbar);
         yield return Menus.Group("Dock 크기", new[] { ("작게", 70), ("중간", 85), ("크게", 100) }.Select(o =>
             (object)Menus.Item(o.Item1, () => Set(() => S.DockSize = o.Item2), S.DockSize == o.Item2)));
