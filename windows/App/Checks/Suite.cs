@@ -891,7 +891,8 @@ internal static class Suite
         var dock = kitty.MainDock;
         var before = (Taskbar.State, Displays.Primary.Work);
         var (icons, binShown) = (Icons, !DesktopBin.Hidden);
-        Say($"  {icons} icons on the desktop, Recycle Bin shown {binShown}");
+        var names = IconNames();
+        Say($"  {icons} icons on the desktop, Recycle Bin shown {binShown}: {string.Join(", ", names)}");
         Check(!dock.Window.IsVisible && TaskbarShown, "the Dock starts switched off");
         SetCursorPos(900, 300);
         Settings.Now.BottomDock = true;
@@ -904,6 +905,9 @@ internal static class Suite
         Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - MainDock.Drop * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
         Wait(5, () => !binShown || Icons == icons - 1);
         Check(DesktopBin.Hidden && Icons == (binShown ? icons - 1 : icons), $"the Recycle Bin is only in the Dock, {Icons} icons");
+        var bin = names.Except(IconNames()).ToList();
+        Say($"  put away: {string.Join(", ", bin)}");
+        Check(bin.Count == (binShown ? 1 : 0), "only the Recycle Bin is put away");
         Placed(kitty);
         Say("  items: " + string.Join(", ", dock.Items.Where(i => i.Name.Length > 0).Select(i => i.Name + (i.Windows.Count > 0 ? $" ({i.Windows.Count})" : ""))));
         Check(dock.Items.Count(i => i.App?.Path == Apps.Explorer) == 1, "File Explorer is there once");
@@ -958,15 +962,52 @@ internal static class Suite
         HidesByItself(kitty, dock, before);
         Check(DesktopBin.Hidden != binShown && !File.Exists(Store.At(DesktopBin.File)), "the switch for the Recycle Bin is as before");
         var back = System.Diagnostics.Stopwatch.StartNew();
-        Wait(20, () => Icons == icons);
-        Say($"  {Icons} icons after {back.Elapsed.TotalSeconds:0.0} s");
-        Check(Icons == icons, "the Recycle Bin is on the desktop again");
+        // The number is not enough. Windows 11 has an icon about its picture, which left with the wallpaper of this check.
+        Wait(5, () => !bin.Except(IconNames()).Any());
+        Say($"  icons after {back.Elapsed.TotalSeconds:0.0} s: {string.Join(", ", IconNames())}");
+        Check(!bin.Except(IconNames()).Any(), "the Recycle Bin is on the desktop again");
     }
 
     [DllImport("user32.dll")] private static extern nint SendMessageW(nint h, uint message, nint w, nint l);
 
     /// <summary>How many icons the desktop shows, from the list that Windows draws them with.</summary>
     private static int Icons => (int)SendMessageW(Native.FindWindowExW(Native.FindWindowExW(Desk.Host, 0, "SHELLDLL_DefView", null), 0, "SysListView32", null), 0x1004, 0, 0);
+
+    [DllImport("kernel32.dll")] private static extern nint VirtualAllocEx(nint process, nint at, nint size, uint kind, uint protect);
+    [DllImport("kernel32.dll")] private static extern bool VirtualFreeEx(nint process, nint at, nint size, uint kind);
+    [DllImport("kernel32.dll")] private static extern bool WriteProcessMemory(nint process, nint at, byte[] data, nint size, out nint done);
+    [DllImport("kernel32.dll")] private static extern bool ReadProcessMemory(nint process, nint at, byte[] data, nint size, out nint done);
+
+    /// <summary>The names of the icons on the desktop. The list belongs to Explorer, so the text is read from there.</summary>
+    private static List<string> IconNames()
+    {
+        var names = new List<string>();
+        var icons = Native.FindWindowExW(Native.FindWindowExW(Desk.Host, 0, "SHELLDLL_DefView", null), 0, "SysListView32", null);
+        Native.GetWindowThreadProcessId(icons, out var id);
+        var process = Native.OpenProcess(0x38, false, id);
+        if (process == 0) return names;
+        var there = VirtualAllocEx(process, 0, 1024, 0x3000, 4);
+        try
+        {
+            for (var i = 0; i < Icons; i++)
+            {
+                var item = new byte[88]; // LVITEMW: the text is right after the item.
+                BitConverter.GetBytes((long)there + 128).CopyTo(item, 24);
+                BitConverter.GetBytes(400).CopyTo(item, 32);
+                WriteProcessMemory(process, there, item, item.Length, out _);
+                var length = (int)SendMessageW(icons, 0x1073, i, there);
+                var text = new byte[800];
+                ReadProcessMemory(process, there + 128, text, text.Length, out _);
+                names.Add(System.Text.Encoding.Unicode.GetString(text, 0, Math.Min(length, 400) * 2));
+            }
+        }
+        finally
+        {
+            VirtualFreeEx(process, there, 0, 0x8000);
+            Native.CloseHandle(process);
+        }
+        return names;
+    }
 
     /// <summary>An application stays in the Dock after its shortcut on the desktop was deleted.</summary>
     private static void DesktopShortcuts(Kitty kitty, MainDock dock)
