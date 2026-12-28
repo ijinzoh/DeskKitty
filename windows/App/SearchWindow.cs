@@ -234,6 +234,12 @@ internal sealed class SearchWindow : WidgetWindow
     /// <summary>Everything except the text that is typed.</summary>
     private sealed class Face(SearchWindow window) : FrameworkElement
     {
+#if DESKKITTY_TESTS
+        /// <summary>For a picture as on a PC with the index, which these machines do not have.</summary>
+        public static bool Plain { get; set; }
+#else
+        private const bool Plain = false;
+#endif
         private readonly Pane pane = new();
         private Scenery? behind;
         private Shot? shot;
@@ -274,7 +280,7 @@ internal sealed class SearchWindow : WidgetWindow
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => window.Open(Hit(e.GetPosition(this)));
 
-        private string? Note => window.query.Empty ? null
+        private string? Note => window.query.Empty || Plain ? null
             : window.search.Alone ? "Windows의 파일 색인이 꺼져 있어 바탕 화면, 다운로드, 문서에서만 찾습니다."
             : window.rows.Count == 0 && window.answered ? "이 이름의 앱이나 파일이 없습니다." : null;
 
@@ -353,6 +359,7 @@ internal sealed class SearchWindow : WidgetWindow
 
 #if DESKKITTY_TESTS
     public static SearchWindow? Shown => shown;
+    public static bool Plain { set => Face.Plain = value; }
     public string Text { get => input.Text; set => input.Text = value; }
     public string? Switched => switched;
     public bool Answered => answered;

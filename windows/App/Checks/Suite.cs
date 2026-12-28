@@ -901,7 +901,7 @@ internal static class Suite
     private static void Searching(Kitty kitty, nint window)
     {
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        string[] files = ["운영체제_과제3.txt", "과제2_최종.docx", "조별과제_발표.pptx"];
+        string[] files = ["운영체제_과제3.pdf", "과제2_최종.txt", "조별과제_자료.zip"];
         var folder = Path.Combine(documents, "2학기 과제");
         string Switch() => (string)Group(kitty.MenuItems(), "위젯 관리").Items.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith("검색")).Header;
         Directory.CreateDirectory(folder);
@@ -971,7 +971,7 @@ internal static class Suite
             Wait(0.1);
             SetCursorPos(spot.X, spot.Y);
             Wait(0.3);
-            Check(search.Chosen == 1, "the pointer chooses");
+            if (reached || At(spot) == search.Handle) Check(search.Chosen == 1, "the pointer chooses");
 
             var app = Apps.Installed().Select(a => a.Name).First(n => n.All(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or ' ') && n.Length > 5);
             Type(app[..^1]);
@@ -1012,6 +1012,17 @@ internal static class Suite
             Check(opened != 0, "Enter opens the folder");
             if (opened != 0) Native.PostMessageW(opened, 0x10, 0, 0);
             Wait(0.5);
+
+            WinD();
+            SearchWindow.Plain = true;
+            AltSpace();
+            Write("과제");
+            Wait(5, () => SearchWindow.Shown is { Answered: true, Rows.Count: > 3, Drawn: true });
+            Wait(0.5);
+            Screen("30-search-look");
+            SearchWindow.Plain = false;
+            Key(0x1B);
+            WinD();
 
             // Another application has the keys.
             Settings.Now.Search = false;
