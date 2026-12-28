@@ -1,5 +1,4 @@
 using System;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -22,29 +21,45 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
         int left = sx + Math.Max(0, ax - sx) / 2 * 2, top = sy + Math.Max(0, ay - sy) / 2 * 2;
         int w = (Math.Min(sx + sw, ax + aw) - left) / 2, h = (Math.Min(sy + sh, ay + ah) - top) / 2;
         if (w < 4 || h < 4) return null;
+        if (Read(left, top, w * 2, h * 2) is not { } full) return null;
+        var stride = w * 8;
+        var bits = new byte[w * h * 4];
+        Parallel.For(0, h, y =>
+        {
+            for (var x = 0; x < w; x++)
+            {
+                int from = 2 * y * stride + 8 * x, to = (y * w + x) * 4;
+                for (var c = 0; c < 3; c++)
+                    bits[to + c] = (byte)((full[from + c] + full[from + 4 + c] + full[from + stride + c] + full[from + stride + 4 + c]) / 4);
+                bits[to + 3] = 255;
+            }
+        });
+        return new(bits, w, h, left, top);
+    }
+
+    /// <summary>The pixels of a part of the screen, blue, green, red and an unused byte. Null when Windows does not allow it.</summary>
+    public static byte[]? Read(int x, int y, int w, int h)
+    {
+        var info = new Native.BITMAPINFO { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
+        nint screen = Native.GetDC(0), memory = 0, picture = 0, before = 0;
         try
         {
-            using var picture = new System.Drawing.Bitmap(w * 2, h * 2, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-            using (var g = System.Drawing.Graphics.FromImage(picture)) g.CopyFromScreen(left, top, 0, 0, picture.Size);
-            var data = picture.LockBits(new(0, 0, w * 2, h * 2), ImageLockMode.ReadOnly, picture.PixelFormat);
-            var full = new byte[data.Stride * h * 2];
-            Marshal.Copy(data.Scan0, full, 0, full.Length);
-            var stride = data.Stride;
-            picture.UnlockBits(data);
-            var bits = new byte[w * h * 4];
-            Parallel.For(0, h, y =>
-            {
-                for (var x = 0; x < w; x++)
-                {
-                    int from = 2 * y * stride + 8 * x, to = (y * w + x) * 4;
-                    for (var c = 0; c < 3; c++)
-                        bits[to + c] = (byte)((full[from + c] + full[from + 4 + c] + full[from + stride + c] + full[from + stride + 4 + c]) / 4);
-                    bits[to + 3] = 255;
-                }
-            });
-            return new(bits, w, h, left, top);
+            memory = Native.CreateCompatibleDC(screen);
+            picture = Native.CreateDIBSection(screen, ref info, 0, out var bits, 0, 0);
+            if (memory == 0 || picture == 0) return null;
+            before = Native.SelectObject(memory, picture);
+            if (!Native.BitBlt(memory, 0, 0, w, h, screen, x, y, 0x00CC0020)) return null;
+            var all = new byte[w * h * 4];
+            Marshal.Copy(bits, all, 0, all.Length);
+            return all;
         }
-        catch (Exception e) when (e is ExternalException or ArgumentException) { return null; } // Win32Exception is an ExternalException.
+        finally
+        {
+            if (before != 0) Native.SelectObject(memory, before);
+            if (picture != 0) Native.DeleteObject(picture);
+            if (memory != 0) Native.DeleteDC(memory);
+            if (screen != 0) Native.ReleaseDC(0, screen);
+        }
     }
 
     /// <summary>Another picture covers a part of this one.</summary>

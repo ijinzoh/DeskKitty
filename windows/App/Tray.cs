@@ -1,28 +1,45 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
-using Forms = System.Windows.Forms;
 
 namespace DeskKitty;
 
 /// <summary>The cat in the notification area.</summary>
 internal sealed class Tray : IDisposable
 {
-    private readonly Forms.NotifyIcon icon = new() { Text = "DeskKitty" };
+    private const uint Add = 0, Change = 1, Remove = 2, Message = 1, Picture32 = 2, Tip = 4, Info = 16;
+    private const int Told = 0x8000 + 78;
+    private readonly HwndSource window = new(new HwndSourceParameters("DeskKitty 고양이", 0, 0) { WindowStyle = unchecked((int)0x80000000) });
+    private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated");
+    private nint icon;
     private bool? light;
 
     public Tray(Action menu)
     {
-        icon.MouseUp += (_, e) =>
+        window.AddHook((nint _, int message, nint _, nint what, ref bool _) =>
         {
-            if (e.Button is Forms.MouseButtons.Left or Forms.MouseButtons.Right) menu();
-        };
-        icon.BalloonTipClicked += (_, _) => menu();
+            // The left button, the right button, and a click on the message.
+            if (message == Told && ((int)what & 0xffff) is 0x202 or 0x205 or 0x405) window.Dispatcher.BeginInvoke(menu);
+            else if (message == explorerStarted) Send(Add, Message | Picture32 | Tip); // Explorer started again and forgot it.
+            return 0;
+        });
         Recolor();
-        icon.Visible = true;
+        Send(Add, Message | Picture32 | Tip);
+    }
+
+    private void Send(uint what, uint parts, string title = "", string text = "")
+    {
+        var data = new Native.NOTIFYICONDATA
+        {
+            cbSize = Marshal.SizeOf<Native.NOTIFYICONDATA>(), hWnd = window.Handle, uID = 1, uFlags = parts,
+            uCallbackMessage = Told, hIcon = icon, szTip = "DeskKitty", szInfo = text, szInfoTitle = title,
+        };
+        Native.Shell_NotifyIconW(what, ref data);
     }
 
     /// <summary>Follow the taskbar theme, which can differ from the application theme.</summary>
@@ -32,13 +49,14 @@ internal sealed class Tray : IDisposable
         var next = key?.GetValue("SystemUsesLightTheme") is 1;
         if (next == light) return;
         light = next;
-        var old = icon.Icon;
-        icon.Icon = Render(next ? 0x202020 : Paint.White);
-        old?.Dispose();
+        var old = icon;
+        icon = Render(next ? 0x202020 : Paint.White);
+        Send(Change, Picture32);
+        if (old != 0) Native.DestroyIcon(old);
     }
 
-    public void Welcome() => icon.ShowBalloonTip(
-        10_000, "DeskKitty가 실행 중입니다", "작업 표시줄 오른쪽 ∧ 안의 고양이를 누르거나 위젯을 우클릭하면 메뉴가 열립니다.", Forms.ToolTipIcon.None);
+    public void Welcome() => Send(Change, Info,
+        "DeskKitty가 실행 중입니다", "작업 표시줄 오른쪽 ∧ 안의 고양이를 누르거나 위젯을 우클릭하면 메뉴가 열립니다.");
 
     /// <summary>The same head, eyes and muzzle as the macOS menu bar icon.</summary>
     public static Geometry Cat()
@@ -67,30 +85,21 @@ internal sealed class Tray : IDisposable
         return image;
     }
 
-    private static System.Drawing.Icon Render(int hex)
+    private static nint Render(int hex)
     {
         using var png = new MemoryStream();
         var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(Picture(32, hex)) } };
         encoder.Save(png);
-        using var ico = new MemoryStream();
-        using var w = new BinaryWriter(ico);
-        w.Write((short)0);
-        w.Write((short)1);
-        w.Write((short)1);
-        w.Write([32, 32, 0, 0]);
-        w.Write((short)1);
-        w.Write((short)32);
-        w.Write((int)png.Length);
-        w.Write(22);
-        w.Write(png.ToArray());
-        ico.Position = 0;
-        return new(ico);
+        var bits = png.ToArray(); // Windows makes icons from this format too.
+        return Native.CreateIconFromResourceEx(bits, bits.Length, true, 0x30000, 32, 32, 0);
     }
 
     public void Dispose()
     {
-        icon.Visible = false;
-        icon.Dispose();
+        Send(Remove, 0);
+        if (icon != 0) Native.DestroyIcon(icon);
+        icon = 0;
+        window.Dispose();
     }
 }
 

@@ -4,7 +4,7 @@ Set-Location $PSScriptRoot
 $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
 Remove-Item out/app, out/DeskKitty-Windows*, out/SHA256SUMS -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishReadyToRun=true -o out/app
+    -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -o out/app
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 Get-ChildItem out/app -Exclude DeskKitty.exe | Remove-Item -Recurse -Force
 Copy-Item ../LICENSE out/app/LICENSE.txt

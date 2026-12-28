@@ -10,7 +10,6 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DeskKitty.Core;
-using Forms = System.Windows.Forms;
 
 namespace DeskKitty;
 
@@ -563,7 +562,7 @@ internal sealed class MainDock
         yield return Menus.Item("전원 끄기…", () => Sure("PC를 끌까요?", "전원 끄기", "/s /hybrid /t 0"), icon: Icon.Power);
         yield return Menus.Group("잠금, 절전, 다시 시작", Icon.Moon,
             Menus.Item("잠금", () => Native.LockWorkStation(), icon: Icon.Lock),
-            Menus.Item("절전", () => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false), icon: Icon.Moon),
+            Menus.Item("절전", () => Native.SetSuspendState(false, false, false), icon: Icon.Moon),
             Menus.Item("다시 시작…", () => Sure("PC를 다시 시작할까요?", "다시 시작", "/r /t 0"), icon: Icon.Restart),
             Menus.Item("로그아웃…", () => Sure("로그아웃할까요?", "로그아웃", "/l"), icon: Icon.Leave));
         yield return Menus.Line();

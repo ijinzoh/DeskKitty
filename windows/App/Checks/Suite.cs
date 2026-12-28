@@ -2159,9 +2159,8 @@ internal static class Suite
     {
         var d = Displays.Primary;
         int w = (int)Math.Round(d.Frame.W * d.Scale), h = (int)Math.Round(d.Frame.H * d.Scale);
-        using var bitmap = new System.Drawing.Bitmap(w, h);
-        using (var g = System.Drawing.Graphics.FromImage(bitmap)) g.CopyFromScreen((int)d.Frame.X, (int)d.Frame.Y, 0, 0, new(w, h));
-        bitmap.Save(Path.Combine(output, name + ".png"));
+        if (Shot.Read((int)d.Frame.X, (int)d.Frame.Y, w, h) is { } bits) Save(BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, bits, w * 4), name);
+        else Say($"  no picture {name}: the screen cannot be read");
     }
 
     private static BitmapSource Render(FrameworkElement view, double scale)
