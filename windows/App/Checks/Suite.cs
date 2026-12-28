@@ -904,7 +904,10 @@ internal static class Suite
 
         // A program with one window that the Dock does not keep.
         using var program = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
-        Wait(8, () => { program.Refresh(); return program.MainWindowHandle != IntPtr.Zero; });
+        var opening = System.Diagnostics.Stopwatch.StartNew();
+        Wait(20, () => { program.Refresh(); return program.HasExited || program.MainWindowHandle != IntPtr.Zero; });
+        Say($"  charmap: {opening.Elapsed.TotalSeconds:0.0} s, ended {program.HasExited}");
+        Check(!program.HasExited && program.MainWindowHandle != IntPtr.Zero, "the test application opens");
         window = program.MainWindowHandle;
         Native.SetWindowPos(window, 0, 200, 200, 0, 0, 1 | 0x40);
         try
@@ -1044,6 +1047,7 @@ internal static class Suite
     {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
         Wait(3, () => App() >= 0);
+        if (App() < 0) Say($"  window {window}, exists {Native.IsWindow(window)}, visible {Native.IsWindowVisible(window)}, title '{TitleOf(window)}', in the list {Apps.Open().Any(o => o.Window == window)}");
         Check(App() >= 0, "an open application is in the Dock");
         if (App() < 0) return;
         var at = dock.Middle(App());
