@@ -11,6 +11,8 @@ public readonly record struct DockSlot(double Width, bool Grows);
 public static class DockLayout
 {
     public const double Icon = 52, Gap = 9, Swell = 34, Reach = 145;
+    /// <summary>The most that growing icons push each end outwards.</summary>
+    public const double Spread = 44;
 
     public static double Total(IReadOnlyList<DockSlot> slots) => slots.Sum(s => s.Width) + Gap * Math.Max(0, slots.Count - 1);
 

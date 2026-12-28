@@ -68,6 +68,7 @@ internal static class Program
         for (var p = left; p <= left + total; p += 0.5)
         {
             var placed = DockLayout.Place(slots, left, p, 1);
+            Require(placed[0].X >= left - DockLayout.Spread && placed[^1].X + placed[^1].W <= left + total + DockLayout.Spread);
             for (var i = 0; i < slots.Length; i++)
             {
                 Require(slots[i].Grows ? placed[i].W >= DockLayout.Icon && placed[i].W <= DockLayout.Icon + DockLayout.Swell : placed[i].W == slots[i].Width);

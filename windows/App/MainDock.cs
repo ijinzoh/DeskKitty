@@ -36,7 +36,9 @@ internal sealed class MainDock
     }
 
     // In units of the largest size, measured from the bottom of the window.
-    private const double Below = 8, Tall = 76, Pad = 11, Lift = 13, Head = 80, Round = 24;
+    private const double Below = 8, Tall = 76, Lift = 13, Head = 80, Round = 24;
+    /// <summary>Between the first icon and the end of the bar.</summary>
+    public const double Pad = 11;
     /// <summary>What maximized windows leave free.</summary>
     public const double Drop = Below + Tall + 4;
     private const string BinFolder = "shell:RecycleBinFolder";
@@ -222,7 +224,8 @@ internal sealed class MainDock
     private void Fit()
     {
         var total = Total + 2 * Pad;
-        scale = Math.Min(S.DockSize / 100.0, (screen.Frame.W - 24) / total);
+        // A full Dock is a little smaller, so that its ends stay on the screen while icons grow.
+        scale = Math.Min(S.DockSize / 100.0, (screen.Frame.W - 16) / (total + (S.DockGrow ? 2 * DockLayout.Spread : 0)));
         floor = Reserve();
         var w = Math.Min(screen.Frame.W, (total + 190) * scale);
         var h = (Below + Tall + Head) * scale;
@@ -576,15 +579,16 @@ internal sealed class MainDock
                         break;
                 }
             }
-            if (hover >= 0 && hover < slots.Length) Caption(g, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 31);
+            if (hover >= 0 && hover < slots.Length) Caption(g, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 31);
             g.Pop();
             g.Pop();
         }
 
-        private static void Caption(DrawingContext g, string name, double x, double y)
+        private static void Caption(DrawingContext g, double wide, string name, double x, double y)
         {
             var text = Paint.Text(name, 14, FontWeights.SemiBold, Paint.Brush(Paint.White));
             var w = text.Width + 24;
+            x = Math.Max(w / 2 + 2, Math.Min(x, wide - w / 2 - 2));
             g.Pill(new(x - w / 2, y - 1, w, 28), 9, Paint.Brush(0x2a2f42, 0.97), Paint.Line(Paint.White, 0.27, 1));
             g.DrawText(text, new(x - text.Width / 2, y + 13 - text.Height / 2));
         }
