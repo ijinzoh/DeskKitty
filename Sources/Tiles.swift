@@ -317,10 +317,7 @@ final class CompactRow {
             base.appearance = NSAppearance(named: .darkAqua)
             base.state = .active
             base.blendingMode = .behindWindow
-            base.maskImage = NSImage(size: card.bounds.size, flipped: false) { r in
-                pill(tileRect, 17, .black)
-                return true
-            }
+            base.maskImage = glassMask(17, dx: 8, dy: 4)
             base.wantsLayer = true
             base.layer!.cornerRadius = 21
             base.layer!.masksToBounds = true
@@ -394,10 +391,7 @@ final class CompactRow {
         card.frame = R(origin: .zero, size: size)
         if let base = w.contentView?.subviews.first as? NSVisualEffectView {
             base.frame = card.frame
-            base.maskImage = NSImage(size: size, flipped: false) { r in
-                pill(r.insetBy(dx: 8, dy: 4), 17, .black)
-                return true
-            }
+            base.maskImage = glassMask(17, dx: 8, dy: 4)
         }
         card.needsDisplay = true
         card.installMonitorTips()

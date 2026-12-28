@@ -58,6 +58,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             motionTimer = timer(1 / 24) { [weak self] in
                 guard let self else { return }
                 if !self.editor.active && prefs.bool(forKey: "dock") { self.dock.poll() }
+                if self.dock.resting { self.motionTimer?.fireDate = Date(timeIntervalSinceNow: 0.1) }
             }
         #endif
     }
@@ -69,7 +70,11 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return t
     }
 
+    private var ticks = 0
     func refresh() {
+        // What was needed for the start, menus and windows goes back to the system.
+        ticks += 1
+        if ticks == 15 || ticks % 900 == 0 { malloc_zone_pressure_relief(nil, 0) }
         compact.refreshDate()
         todo.refreshDay()
         if !editor.active { shelf.rescan() }

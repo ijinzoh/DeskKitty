@@ -97,6 +97,12 @@ final class FlipPair {
         CATransaction.setDisableActions(true)
         for l in [flap, back, lower] { l.removeAllAnimations() }
         let old = upper.contents
+        let below = lower.contents
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self, self.value == next else { return }
+            self.flap.contents = nil
+            self.back.contents = nil
+        }
         upper.contents = face(next, top: true)
         lower.contents = face(next, top: false)
         flap.opacity = 0
@@ -119,7 +125,7 @@ final class FlipPair {
                 l.add(anim, forKey: key)
             }
             let prior = CABasicAnimation(keyPath: "contents")
-            prior.fromValue = face(value, top: false)
+            prior.fromValue = below
             prior.toValue = prior.fromValue
             prior.duration = half
             lower.add(prior, forKey: "contents")
@@ -171,10 +177,7 @@ final class ClockView: NSView {
             v.frame = R(x: Double(i) * 218 * scale, y: 0, width: 200 * scale, height: 216 * scale)
             v.layer!.cornerRadius = 25 * scale
             v.alphaValue = opacity
-            v.maskImage = NSImage(size: v.bounds.size, flipped: false) { r in
-                pill(r, 25 * scale, .black)
-                return true
-            }
+            v.maskImage = glassMask(25 * scale)
         }
         CATransaction.commit()
     }

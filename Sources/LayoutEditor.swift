@@ -585,10 +585,7 @@ final class LayoutEditor: NSObject {
         base.material = .hudWindow
         base.appearance = NSAppearance(named: .darkAqua)
         base.state = .active
-        base.maskImage = NSImage(size: rect.size, flipped: false) { r in
-            pill(r, 22, .black)
-            return true
-        }
+        base.maskImage = glassMask(22)
         p.contentView = base
         mode.removeAllItems()
         mode.addItems(withTitles: ["스마트 배치", "자유 배치"])

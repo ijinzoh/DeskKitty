@@ -89,6 +89,7 @@ final class Insights {
         next = .distantPast
     }
 
+    private var monitorLook = ""
     func refresh(_ cpu: Double?) {
         if prefs.bool(forKey: "monitorOn") {
             let previous = monitor.stats.pressure
@@ -96,7 +97,14 @@ final class Insights {
             if previous != monitor.stats.pressure || monitor.accessibilityValue() == nil {
                 monitor.setAccessibilityValue("Memory Pressure · " + monitor.stats.pressure.rawValue)
             }
-            monitor.needsDisplay = true
+            let look =
+                [monitor.stats.cpu, monitor.stats.memory, monitor.stats.disk].map {
+                    $0.map { String(format: "%.0f", $0) } ?? "-"
+                }.joined(separator: " ") + monitor.stats.pressure.rawValue
+            if look != monitorLook {
+                monitorLook = look
+                monitor.needsDisplay = true
+            }
         }
         fetch()
     }

@@ -212,10 +212,7 @@ final class FolderShelf {
         if let base = panel.contentView?.subviews.first as? NSVisualEffectView {
             base.frame = face.frame
             let radius: CGFloat = (horizontal ? 22 : 23) * size.height / design.height
-            base.maskImage = NSImage(size: size, flipped: false) { r in
-                pill(r, radius, .black)
-                return true
-            }
+            base.maskImage = glassMask(radius)
         }
         face.hovered = nil
         face.needsDisplay = true
@@ -256,10 +253,7 @@ final class FolderShelf {
         base.appearance = NSAppearance(named: .darkAqua)
         base.state = .active
         base.blendingMode = .behindWindow
-        base.maskImage = NSImage(size: face.bounds.size, flipped: false) { r in
-            pill(r, 23, .black)
-            return true
-        }
+        base.maskImage = glassMask(23)
         base.alphaValue = 0.75
         panel.contentView!.addSubview(base)
         panel.contentView!.addSubview(face)

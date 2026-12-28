@@ -134,8 +134,13 @@ final class SideDock: NSObject {
         }
     }
 
+    private var seen = NSPoint.zero
+    /// Nothing is open and the pointer is not at the edge.
+    var resting: Bool { !panel.isVisible && start == nil }
     func poll() {
         let pt = NSEvent.mouseLocation
+        if resting && pt == seen { return }
+        seen = pt
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pt) }) else {
             hide()
             return

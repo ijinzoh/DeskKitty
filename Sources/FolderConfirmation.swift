@@ -95,10 +95,7 @@ final class FolderConfirmation: NSPanel {
         material.material = .hudWindow
         material.state = .active
         material.blendingMode = .behindWindow
-        material.maskImage = NSImage(size: bounds.size, flipped: false) { r in
-            pill(r, 22, .black)
-            return true
-        }
+        material.maskImage = glassMask(22)
         root.addSubview(material)
         root.addSubview(FrostedBackground(frame: bounds))
         let folder = NSImageView(frame: R(x: 17, y: 93, width: 43, height: 43))

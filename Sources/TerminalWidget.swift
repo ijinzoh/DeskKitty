@@ -371,11 +371,8 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
         defer { arranging = false }
         let w = base.bounds.width
         let h = base.bounds.height
-        if glass.maskImage?.size != base.bounds.size {
-            glass.maskImage = NSImage(size: base.bounds.size, flipped: false) { r in
-                pill(r, 17, .black)
-                return true
-            }
+        if glass.maskImage == nil {
+            glass.maskImage = glassMask(17)
         }
         launch.frame = R(x: 10, y: h - 33, width: 27, height: 26)
         cross.isHidden = !several
