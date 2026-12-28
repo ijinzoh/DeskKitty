@@ -47,6 +47,7 @@ internal static class Program
         Glass();
         Pins();
         Titles();
+        Downloads();
         Dock();
         return 0;
     }
@@ -540,6 +541,35 @@ internal static class Program
         Require(WindowTitle.Short("a - b", "Chrome") == "a - b" && WindowTitle.Short("Chrome", "Chrome") == "Chrome" && WindowTitle.Short(" - Chrome", "Chrome") == "- Chrome");
         Require(WindowTitle.Short("", "메모장") == "메모장" && WindowTitle.Short("Mail - x", "") == "Mail - x");
         Console.WriteLine("PASS titles of windows");
+    }
+
+    private static void Downloads()
+    {
+        var now = new DateTime(2026, 12, 28, 15, 0, 0);
+        Require(RecentFile.Age(now.AddSeconds(-20), now) == "방금" && RecentFile.Age(now.AddMinutes(5), now) == "방금");
+        Require(RecentFile.Age(now.AddMinutes(-20), now) == "20분 전" && RecentFile.Age(now.AddMinutes(-59.9), now) == "59분 전");
+        Require(RecentFile.Age(new(2026, 12, 28, 10, 12, 0), now) == "오늘 오전 10:12" && RecentFile.Age(new(2026, 12, 27, 0, 1, 0), now) == "어제");
+        Require(RecentFile.Age(new(2026, 12, 3), now) == "12월 3일" && RecentFile.Age(new(2025, 12, 28), now) == "2025년 12월 28일");
+        Require(RecentFile.Amount(0) == "0KB" && RecentFile.Amount(1) == "1KB" && RecentFile.Amount(48 * 1024) == "48KB");
+        Require(RecentFile.Amount(1258291) == "1.2MB" && RecentFile.Amount(250L << 20) == "250MB" && RecentFile.Amount(3L << 30) == "3GB");
+        var folder = Directory.CreateTempSubdirectory("deskkitty-").FullName;
+        try
+        {
+            string[] names = ["a.pdf", "b.jpg", "c.crdownload", "d.tmp", ".hidden", "e.zip"];
+            for (var i = 0; i < names.Length; i++)
+            {
+                var path = Path.Combine(folder, names[i]);
+                File.WriteAllText(path, "x");
+                File.SetCreationTime(path, DateTime.Now.AddHours(-i - 1));
+                File.SetLastWriteTime(path, DateTime.Now.AddHours(-i - 1));
+            }
+            Require(RecentFiles.In(folder, 5).Select(f => f.Name).SequenceEqual(["a.pdf", "b.jpg", "e.zip"]) && RecentFiles.In(folder, 1).Count == 1);
+            Directory.CreateDirectory(Path.Combine(folder, "photos"));
+            Require(RecentFiles.In(folder, 5) is [{ Folder: true, Name: "photos" }, ..] list && list[0].Details(DateTime.Now) == "방금 · 폴더");
+        }
+        finally { Directory.Delete(folder, true); }
+        Require(RecentFiles.In(folder, 5).Count == 0);
+        Console.WriteLine("PASS newest downloads");
     }
 
     private static void Glass()

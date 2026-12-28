@@ -926,6 +926,7 @@ internal static class Suite
         DockCorner(dock);
         LightWallpaper(dock);
         SmallDock(kitty, dock);
+        DownloadList(kitty, dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
     }
@@ -1138,7 +1139,7 @@ internal static class Suite
             Wait(0.1);
             Check(!list.Open, "not while the pointer only passes");
             Wait(0.9);
-            Check(list.Open && list.Rows.Select(r => r.Title).Order().SequenceEqual(titles.Order()), $"the windows are above the icon: {string.Join(", ", list.Rows.Select(r => r.Title))}");
+            Check(list.Open && list.Titles.Select(r => r.Title).Order().SequenceEqual(titles.Order()), $"the windows are above the icon: {string.Join(", ", list.Titles.Select(r => r.Title))}");
             if (!list.Open) return;
             Check(Math.Abs(list.Tip - dock.Middle(App()).X) <= 3, $"the list points at the icon, {list.Tip:0} and {dock.Middle(App()).X}");
             Screen("36-dock-windows");
@@ -1155,7 +1156,7 @@ internal static class Suite
             Check(list.Open && list.Hover == 1, $"the pointer reaches a window in the list, {list.Hover}");
             Check(dock.Slots[App()].W > DockLayout.Icon + DockLayout.Swell * 0.8, "the icon stays large meanwhile");
             Screen("37-dock-windows-chosen");
-            var chosen = list.Rows[1].Window;
+            var chosen = list.Titles[1].Window;
             Check(Native.GetForegroundWindow() != chosen, "another window is in front");
             Click(to);
             Wait(1);
@@ -1168,7 +1169,7 @@ internal static class Suite
             at = dock.Middle(App());
             SetCursorPos(at.X, at.Y);
             Wait(1);
-            var row = list.Rows.ToList().FindIndex(r => r.Window == chosen);
+            var row = list.Titles.ToList().FindIndex(r => r.Window == chosen);
             Check(list.Open && row >= 0, "a minimized window is in the list");
             Click(list.Middle(row));
             Wait(1);
@@ -1268,6 +1269,137 @@ internal static class Suite
         Settings.Now.DockClock = true;
         kitty.Apply();
         Wait(0.6);
+    }
+
+    /// <summary>Used instead of the real folder.</summary>
+    public static string? Downloads { get; private set; }
+
+    /// <summary>The newest downloads above their folder, a click elsewhere, and a file dragged into another window.</summary>
+    private static void DownloadList(Kitty kitty, MainDock dock)
+    {
+        Check(dock.Items.All(i => i.Kind != MainDock.Kind.Downloads), "the downloads are not in the Dock at first");
+        Downloads = Path.Combine(output, "sample-downloads");
+        Directory.CreateDirectory(Downloads);
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x5a, 0xb0, 0xf0), Color.FromRgb(0xff, 0xd9, 0xa0), 90), null, new(0, 0, 640, 420));
+            g.DrawEllipse(Paint.Brush(0x3f8f5a), null, new(320, 470), 420, 190);
+        }
+        var photo = new RenderTargetBitmap(640, 420, 96, 96, PixelFormats.Pbgra32);
+        photo.Render(visual);
+        var now = DateTime.Now;
+        (string Name, int Kilobytes, double Minutes)[] sample = [("운영체제_과제3.pdf", 1229, 0), ("여행사진.jpg", 0, 20), ("5주차_강의자료_최종본_수정_진짜마지막_배포용.pptx", 8294, 170), ("자기소개서_초안.docx", 48, 1500), ("프로젝트_자료.zip", 25600, 1600), ("오래된 파일.txt", 1, 90000), ("받는 중.zip.crdownload", 5, 0)];
+        foreach (var (name, kilobytes, minutes) in sample)
+        {
+            var path = Path.Combine(Downloads, name);
+            if (kilobytes > 0) File.WriteAllBytes(path, new byte[kilobytes * 1024]);
+            else
+            {
+                using var file = File.Create(path);
+                new JpegBitmapEncoder { Frames = { BitmapFrame.Create(photo) } }.Save(file);
+            }
+            File.SetCreationTime(path, now.AddMinutes(-minutes));
+            File.SetLastWriteTime(path, now.AddMinutes(-minutes));
+        }
+        Settings.Now.DockClock = false;
+        Settings.Now.DockDownloads = true;
+        SetCursorPos(900, 300);
+        kitty.Apply();
+        Wait(0.8);
+        var list = dock.Files;
+        int Folder() => dock.Items.ToList().FindIndex(i => i.Kind == MainDock.Kind.Downloads);
+        var drop = new Border { Background = Brushes.LightSteelBlue, AllowDrop = true };
+        var target = new WidgetWindow("DeskKitty-Drop", drop, Level.Top) { Transient = true };
+        try
+        {
+            Check(Folder() == dock.Items.Count - 2, "the folder is beside the Recycle Bin");
+            var at = dock.Middle(Folder());
+            if (At(at) != dock.Window.Handle)
+            {
+                Say($"  not checked: {ClassOf(At(at))} covers the Dock");
+                return;
+            }
+            Click(at);
+            Wait(1);
+            Say("  downloads: " + string.Join(", ", list.Files.Select(f => $"{f.Name} ({f.Details(DateTime.Now)})")));
+            Check(list.Open && list.Files.Select(f => f.Name).SequenceEqual(sample.Take(5).Select(s => s.Name)), "the five newest files, without one that is not complete");
+            if (!list.Open) return;
+            Check(Math.Abs(list.Tip - dock.Middle(Folder()).X) <= 3, $"the list points at the folder, {list.Tip:0} and {dock.Middle(Folder()).X}");
+            var first = list.Middle(0);
+            SetCursorPos(first.X, first.Y);
+            Wait(0.8);
+            Check(list.Open && list.Hover == 0, "the list stays while the pointer is in it");
+            Screen("40-dock-downloads");
+            Click(dock.Middle(Folder()));
+            Check(!list.Open, "another click on the folder closes the list");
+            Click(dock.Middle(Folder()));
+            Wait(0.6);
+            Check(list.Open, "and one more opens it");
+            Click(new() { X = 700, Y = 300 });
+            Check(!list.Open, "a click elsewhere closes it");
+
+            // Another thread moves the mouse, because dragging waits until the button is released.
+            target.Place(new(300, 420, 360, 220));
+            target.SetVisible(true);
+            string[]? dropped = null;
+            var over = 0;
+            drop.DragOver += (_, e) =>
+            {
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+                if (++over == 12) Screen("41-dock-downloads-drag");
+            };
+            drop.Drop += (_, e) => dropped = e.Data.GetData(DataFormats.FileDrop) as string[];
+            void Pull(Native.POINT from, Native.POINT to) => System.Threading.Tasks.Task.Run(() =>
+            {
+                SetCursorPos(from.X, from.Y);
+                System.Threading.Thread.Sleep(200);
+                mouse_event(2, 0, 0, 0, 0);
+                for (var i = 1; i <= 40; i++)
+                {
+                    System.Threading.Thread.Sleep(20);
+                    SetCursorPos(from.X + (to.X - from.X) * i / 40, from.Y + (to.Y - from.Y) * i / 40);
+                }
+                for (var i = 0; i < 20; i++)
+                {
+                    System.Threading.Thread.Sleep(40);
+                    SetCursorPos(to.X + i % 2, to.Y);
+                }
+                mouse_event(4, 0, 0, 0, 0);
+            });
+            Click(dock.Middle(Folder()));
+            Wait(0.8);
+            Check(list.Open);
+            Pull(list.Middle(1), new() { X = 480, Y = 520 });
+            Wait(6, () => dropped is not null);
+            Wait(0.5);
+            var photoPath = Path.Combine(Downloads, "여행사진.jpg");
+            Check(dropped is [var one] && one == photoPath, $"the file arrives in the other window, {dropped?.FirstOrDefault()}");
+            Check(File.Exists(photoPath) && !list.Open && !list.Dragging, "the file is still in the folder, and the list is closed");
+
+            Click(dock.Middle(Folder()), true);
+            Check(dock.Menu!.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "다운로드 폴더 보이기"), "a right click has the option to hide it");
+            dock.Menu.IsOpen = false;
+            Wait(0.4);
+            foreach (var path in Directory.GetFiles(Downloads)) File.Delete(path);
+            Click(dock.Middle(Folder()));
+            Wait(0.8);
+            Check(list.Open && list.Files.Count == 0, "an empty folder says so");
+            Screen("42-dock-downloads-empty");
+        }
+        finally
+        {
+            target.Close();
+            Settings.Now.DockDownloads = false;
+            Settings.Now.DockClock = true;
+            SetCursorPos(900, 300);
+            kitty.Apply();
+            Wait(0.6);
+            Check(!list.Open, "without the folder there is no list");
+            Directory.Delete(Downloads, true);
+            Downloads = null;
+        }
     }
 
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>

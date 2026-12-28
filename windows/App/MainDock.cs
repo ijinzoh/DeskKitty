@@ -50,6 +50,7 @@ internal sealed class MainDock
     private readonly DockCorner corner;
     /// <summary>The windows of the application under the pointer.</summary>
     private readonly DockWindows list;
+    private readonly DockFiles files;
     private readonly SystemStatus status = new();
     private readonly DispatcherTimer watch = new() { Interval = TimeSpan.FromMilliseconds(42) };
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
@@ -75,6 +76,10 @@ internal sealed class MainDock
     private Item? aimed;
     private DateTime aimedAt, touched;
     private bool dismissed;
+    /// <summary>When the list of downloads opened, and the window that was in front then.</summary>
+    private DateTime filesAt;
+    private nint filesFront;
+    private bool reading;
 
     /// <summary>The widget editor needs the whole screen.</summary>
     public Func<bool> Paused { get; init; } = () => false;
@@ -96,6 +101,7 @@ internal sealed class MainDock
             Choose = h => { Dismiss(); Apps.Show(h); },
             Ask = () => { if (Aimed is >= 0 and var i) OpenMenu(i, 0); },
         };
+        files = new() { Closed = () => { asked = null; face.InvalidateVisual(); } };
         HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
         {
             if (message == explorerStarted && running)
@@ -138,6 +144,7 @@ internal sealed class MainDock
             Animate(false);
             (open, swell, pointer, wanted) = (0, 0, null, false);
             list.Close();
+            files.Close();
             aimed = null;
             window.SetVisible(false);
             corner.Show(0);
@@ -299,8 +306,9 @@ internal sealed class MainDock
     {
         var elapsed = Math.Clamp((now - last).TotalSeconds, 0, 0.05);
         last = now;
-        if (menu?.IsOpen == true || dragged is not null || Paused()) list.Close();
-        var busy = menu?.IsOpen == true || dragged is not null || list.Open;
+        if (Asking || dragged is not null || Paused()) list.Close();
+        if (Elsewhere(at, pressed)) files.Close();
+        var busy = Asking || dragged is not null || list.Open;
         wanted = Wanted(at, now, pressed, busy);
         if (wanted && !window.IsVisible)
         {
@@ -313,7 +321,7 @@ internal sealed class MainDock
         // On the way from the icon to the list and in it, the icon stays as it is.
         var held = wanted && list.Open && at is { } t && list.Covers(t, floor - (Below + Tall) * scale);
         if (held) over = true;
-        else if (wanted && open > 0.5 && menu?.IsOpen != true && at is { } q)
+        else if (wanted && open > 0.5 && !Asking && at is { } q)
         {
             var slots = Slots;
             var (x, y) = ((q.X - window.Frame.X) / scale, (q.Y - window.Frame.Y) / scale);
@@ -328,7 +336,7 @@ internal sealed class MainDock
             clean = Shot.Take(screen, new(window.Frame.X, window.Frame.Y, window.Frame.W, Head * scale));
             behind = clean?.Behind(clean.X, clean.Y, clean.W * 2, clean.H * 2, Bubble.Blur * scale * screen.Scale);
         }
-        if (over || swell > 0 || menu?.IsOpen == true) covered = now;
+        if (over || swell > 0 || Asking) covered = now;
         var (oldOpen, oldSwell) = (open, swell);
         open = Near(open, wanted ? 1 : 0, elapsed, 13);
         swell = Near(swell, over && S.DockGrow ? 1 : 0, elapsed, 16);
@@ -347,7 +355,7 @@ internal sealed class MainDock
     /// <summary>Shows the windows of an application with more than one while the pointer is on its icon.</summary>
     private void Aim(int hover, DateTime now)
     {
-        if (hover < 0 || items[hover] is not { Kind: Kind.App } item || dragged is not null || menu?.IsOpen == true)
+        if (hover < 0 || items[hover] is not { Kind: Kind.App } item || dragged is not null || Asking)
         {
             aimed = null;
             Unlist();
@@ -363,15 +371,49 @@ internal sealed class MainDock
             var (x, w) = Slots[hover];
             var rest = DockLayout.Place([.. items.Select(i => i.Slot)], Left, null, 0)[hover];
             var top = floor - (Below + Lift + DockLayout.Icon + (S.DockGrow ? DockLayout.Swell : 0) + 3) * scale;
-            list.Show(screen, item.Name, windows, window.Frame.X + (x + w / 2) * scale, window.Frame.X + (rest.X + rest.W / 2) * scale, top, () =>
-            {
-                var high = Math.Min(DockWindows.Tallest + 40, floor - screen.Frame.Y);
-                var shot = Shot.Take(screen, new(window.Frame.X - 200, floor - (Below + Tall) * scale - high, window.Frame.W + 400, high));
-                if (clean is not null) shot?.Put(clean); // Without the name.
-                return shot;
-            });
+            list.Show(screen, item.Name, windows, window.Frame.X + (x + w / 2) * scale, window.Frame.X + (rest.X + rest.W / 2) * scale, top, () => Above(DockWindows.Tallest));
             if (!was) face.InvalidateVisual();
         }
+    }
+
+    /// <summary>The screen above the bar before a list covers it, without the name.</summary>
+    private Shot? Above(double tall)
+    {
+        var high = Math.Min(tall + 40, floor - screen.Frame.Y);
+        var shot = Shot.Take(screen, new(window.Frame.X - 200, floor - (Below + Tall) * scale - high, window.Frame.W + 400, high));
+        if (clean is not null) shot?.Put(clean);
+        return shot;
+    }
+
+    /// <summary>A menu or the list of downloads is open. The icons are small meanwhile.</summary>
+    private bool Asking => menu?.IsOpen == true || files.Open;
+
+    /// <summary>Something else was clicked or came to the front, which closes the list of downloads.</summary>
+    private bool Elsewhere(Vec? at, bool pressed)
+    {
+        if (!files.Open || files.Dragging) return false;
+        if (Paused()) return true;
+        if (Native.GetForegroundWindow() is not 0 and var front && front != filesFront) return true;
+        if (!pressed && (Native.GetAsyncKeyState(2) & 0x8000) == 0) return false;
+        // The Dock itself closes it when it gets the click, because another click on the folder must not open it again.
+        return at is not { } p || !files.Covers(p, floor) && !(p.Y >= floor - (Below + Tall) * scale && p.X >= window.Frame.X && p.X <= window.Frame.Right);
+    }
+
+    private async void OpenFiles()
+    {
+        if (reading) return;
+        reading = true;
+        try
+        {
+            var (found, icons) = await DockFiles.Read(Shell.Downloads);
+            var i = items.FindIndex(n => n.Kind == Kind.Downloads);
+            if (i < 0 || !running || !wanted || menu?.IsOpen == true) return;
+            var rest = DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i];
+            (asked, filesAt, filesFront) = (items[i], DateTime.UtcNow, Native.GetForegroundWindow());
+            files.Show(screen, found, icons, window.Frame.X + (rest.X + rest.W / 2) * scale, floor - (Below + Tall) * scale - 1, () => Above(DockFiles.Tallest));
+            face.InvalidateVisual();
+        }
+        finally { reading = false; }
     }
 
     private void Unlist()
@@ -445,10 +487,17 @@ internal sealed class MainDock
     {
         var item = items[i];
         Dismiss();
+        if (files.Open)
+        {
+            // Many people click a folder twice.
+            if (item.Kind == Kind.Downloads && (DateTime.UtcNow - filesAt).TotalSeconds < 0.5) return;
+            files.Close();
+            if (item.Kind == Kind.Downloads) return;
+        }
         switch (item.Kind)
         {
             case Kind.Start: Native.Press(0x5B); break;
-            case Kind.Downloads: Shell.Open(Shell.Downloads); break;
+            case Kind.Downloads: OpenFiles(); break;
             case Kind.Bin: Shell.Open(BinFolder); break;
             case Kind.App: Switch(item); break;
         }
@@ -468,12 +517,13 @@ internal sealed class MainDock
     private void OpenMenu(int i, double x)
     {
         var item = i >= 0 ? items[i] : null;
-        var listed = list.Clean;
+        var (listed, filed) = (list.Clean, files.Clean);
         Unlist();
+        files.Close();
         // Icons are small again while a menu is open.
         if (item is not (null or { Kind: Kind.Rule }) && DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i] is var rest) x = rest.X + rest.W / 2;
         var at = new Point(x * scale, (High - Below - Tall) * scale - 1);
-        menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, clean), item?.Kind switch
+        menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, filed, clean), item?.Kind switch
         {
             Kind.Start => Power(),
             Kind.App => AppMenu(item),
@@ -645,7 +695,12 @@ internal sealed class MainDock
 
         protected override void OnClick(Point p)
         {
-            if (moved || dock.Hit(X(p)) is not (>= 0 and var i)) return;
+            if (moved) return;
+            if (dock.Hit(X(p)) is not (>= 0 and var i))
+            {
+                dock.files.Close();
+                return;
+            }
             // The list may have changed between pressing and letting go.
             if (pressed is { } first && (first.Kind != dock.items[i].Kind || first.Start != dock.items[i].Start)) return;
             dock.Click(i);
@@ -751,6 +806,7 @@ internal sealed class MainDock
 
     public ContextMenu? Menu => menu;
     public DockWindows Windows => list;
+    public DockFiles Files => files;
     public DockCorner Corner => corner;
     public bool Bright => bright;
     public double Scale => scale;
