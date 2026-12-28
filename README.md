@@ -97,7 +97,11 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.15/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
 2. 바탕 화면에 위젯이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
-위젯 10개와 보조 Dock이 들어 있습니다. 작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수도 있습니다. [켜는 방법](windows/README.md#사용법)을 참고하세요. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
+위젯 10개와 보조 Dock이 들어 있습니다. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
+
+**작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수도 있습니다.** 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다. 위젯을 우클릭하고 <strong>위젯 켜고 끄기 → Dock (작업 표시줄 대신)</strong>을 누르면 켜집니다. 자세한 내용은 [Dock 사용법](windows/README.md#작업-표시줄-대신-쓰는-dock)에 있습니다.
+
+<a href="windows/README.md#작업-표시줄-대신-쓰는-dock"><img src="windows/docs/dock.jpg" width="640" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a>
 
 <details>
 <summary><strong>Windows에서 경고가 나올 때</strong></summary>
@@ -125,7 +129,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 모든 설정은 고양이 메뉴에서 합니다.
 
 - **Mac**: 화면 맨 위 메뉴 막대의 **고양이 얼굴**을 누릅니다.
-- **Windows**: **위젯을 우클릭**하거나 작업 표시줄 오른쪽 **∧** 안의 고양이를 누릅니다.
+- **Windows**: **위젯을 우클릭**하거나 작업 표시줄 오른쪽 **∧** 안의 고양이를 누릅니다. Dock을 켜서 작업 표시줄이 없으면 Dock에서 휴지통 옆의 구분선을 우클릭하고 <strong>DeskKitty 메뉴…</strong>를 누릅니다.
 
 | 하고 싶은 일 | Mac | Windows |
 | --- | --- | --- |
