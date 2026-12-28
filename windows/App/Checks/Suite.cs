@@ -913,6 +913,7 @@ internal static class Suite
             SeveralWindows(dock, window);
         }
         finally { program.Kill(); }
+        OverFullScreen(dock);
 
         var picker = AppPicker.Open(dock, d);
         Wait(1);
@@ -938,6 +939,38 @@ internal static class Suite
         DownloadList(kitty, dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
+    }
+
+    /// <summary>A video that fills the screen puts the Dock away. It comes when the pointer is at the bottom, as on the Mac.</summary>
+    private static void OverFullScreen(MainDock dock)
+    {
+        const string film = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'DeskKitty-Film'; $f.FormBorderStyle = 'None'; "
+            + "$f.StartPosition = 'Manual'; $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 'MidnightBlue'; [void]$f.ShowDialog()";
+        using var player = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"{film}\"") { UseShellExecute = false, CreateNoWindow = true })!;
+        try
+        {
+            nint window = 0;
+            Wait(15, () => (window = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h) == "DeskKitty-Film")) != 0);
+            Check(window != 0, "a window fills the screen");
+            var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
+            SetCursorPos(x + w / 2, y + h / 2);
+            Native.SetForegroundWindow(window);
+            Wait(1);
+            if (Native.GetForegroundWindow() != window) { Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front of the video"); return; }
+            Wait(3, () => !dock.Window.IsVisible);
+            Check(!dock.Window.IsVisible, "the Dock is away while something fills the screen");
+            Screen("50-dock-video-away");
+            SetCursorPos(x + w / 2, y + h - 1);
+            Wait(1.2);
+            Check(dock.Window.IsVisible, "the pointer at the bottom brings the Dock");
+            Screen("51-dock-video");
+            SetCursorPos(x + w / 2, y + h / 2);
+            Wait(2);
+            Check(!dock.Window.IsVisible, "the Dock goes away again");
+        }
+        finally { player.KillAll(); }
+        Wait(1);
+        Check(dock.Window.IsVisible, "the Dock is back after the video");
     }
 
     /// <summary>The Dock at twice its size, also where a setup page covers the desktop.</summary>
