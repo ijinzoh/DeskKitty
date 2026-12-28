@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 
 namespace DeskKitty.Core;
 
@@ -35,7 +34,7 @@ public sealed class IconJournal
         if (file is null || !File.Exists(file)) return;
         try
         {
-            Saved = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? [];
+            Saved = Json.Read<Dictionary<string, string>>(File.ReadAllText(file)) ?? [];
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -49,7 +48,7 @@ public sealed class IconJournal
         if (Failed) return false;
         try
         {
-            if (file is not null) AtomicFile.Write(file, JsonSerializer.Serialize(records));
+            if (file is not null) AtomicFile.Write(file, Json.Write(records));
             Saved = records;
             return true;
         }

@@ -23,9 +23,9 @@ internal static class Chime
         var count = (int)(rate * (seconds + 0.14 * notes.Length));
         using var stream = new MemoryStream();
         using var w = new BinaryWriter(stream);
-        w.Write("RIFF"u8);
+        w.Write("RIFF".ToCharArray());
         w.Write(36 + count * 2);
-        w.Write("WAVEfmt "u8);
+        w.Write("WAVEfmt ".ToCharArray());
         w.Write(16);
         w.Write((short)1);
         w.Write((short)1);
@@ -33,7 +33,7 @@ internal static class Chime
         w.Write(rate * 2);
         w.Write((short)2);
         w.Write((short)16);
-        w.Write("data"u8);
+        w.Write("data".ToCharArray());
         w.Write(count * 2);
         for (var i = 0; i < count; i++)
         {

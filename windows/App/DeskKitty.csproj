@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- This .NET is a part of Windows 10 and 11, so nothing has to be installed or shipped with the app. -->
+    <TargetFramework>net48</TargetFramework>
     <RootNamespace>DeskKitty</RootNamespace>
     <AssemblyName>DeskKitty</AssemblyName>
     <UseWPF>true</UseWPF>
@@ -9,34 +10,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>DeskKitty.ico</ApplicationIcon>
     <StartupObject>DeskKitty.Program</StartupObject>
+    <!-- No settings file beside the app. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
-    <!-- It runs all day in the background, so memory matters more than the longest pause. -->
-    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <TieredPGO>false</TieredPGO>
-    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
-  <!-- Leaves out the parts of .NET that are never used, which is more than half of it. WPF itself stays whole.
-       Microsoft does not promise that this works with WPF, so the checks on a real desktop run with the same settings. -->
-  <PropertyGroup>
-    <PublishTrimmed>true</PublishTrimmed>
-    <TrimMode>partial</TrimMode>
-    <_SuppressWpfTrimError>true</_SuppressWpfTrimError>
-    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
-    <DebuggerSupport>false</DebuggerSupport>
-    <EventSourceSupport>false</EventSourceSupport>
-  </PropertyGroup>
-  <ItemGroup>
-    <TrimmerRootAssembly Include="System.Text.Json" />
-  </ItemGroup>
-  <!-- Debuggers, other garbage collectors, HTTP/3, and themes of old versions of Windows. -->
-  <Target Name="LeaveOut" AfterTargets="ComputeResolvedFilesToPublishList">
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)%(Extension)',
-        '^(mscordaccore.*|mscordbi|clrgc|clrgcexp|msquic|createdump|Microsoft\.DiaSymReader.*|System\.Windows\.Controls\.Ribbon|PresentationFramework\.(Luna|Royale|Fluent))\.(dll|exe)$'))" />
-    </ItemGroup>
-  </Target>
   <PropertyGroup Condition="'$(DeskKittyTests)' == 'true'">
     <DefineConstants>$(DefineConstants);DESKKITTY_TESTS</DefineConstants>
   </PropertyGroup>
@@ -44,6 +22,10 @@
     <Compile Remove="Checks/**" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Core/DeskKitty.Core.csproj" />
+    <!-- The logic is compiled into the app, so that it stays a single small file. -->
+    <Compile Include="../Core/**/*.cs" Exclude="../Core/obj/**;../Core/bin/**" LinkBase="Core" />
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Net.Http" />
   </ItemGroup>
 </Project>

@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -15,13 +12,6 @@ internal static class Store
     public static string Folder { get; private set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskKitty");
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        IgnoreReadOnlyProperties = true,
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
     public static void UseFolder(string folder) => Folder = folder;
     public static string At(string name) => Path.Combine(Folder, name);
 
@@ -30,7 +20,7 @@ internal static class Store
         var path = At(name);
         try
         {
-            if (File.Exists(path)) return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) ?? new();
+            if (File.Exists(path)) return Json.Read<T>(File.ReadAllText(path)) ?? new();
         }
         catch (JsonException)
         {
@@ -45,7 +35,7 @@ internal static class Store
     {
         try
         {
-            AtomicFile.Write(At(name), JsonSerializer.Serialize(value, Options));
+            AtomicFile.Write(At(name), Json.Write(value, true));
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
@@ -73,7 +63,7 @@ internal sealed class Settings
     public bool Todo { get; set; } = true;
     public bool Today { get; set; }
     /// <summary>The first preview had one switch for these three. Read once, never written again.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [Unsaved(OnlyNull = true)]
     public bool? Cards { get; set; }
     public bool Garden { get; set; }
     public bool Monitor { get; set; } = true;

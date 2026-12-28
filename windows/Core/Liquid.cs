@@ -63,7 +63,7 @@ public static class Liquid
         Parallel.For(0, h, row =>
         {
             var py = (row + 0.5) / scale;
-            Span<double> seen = stackalloc double[3], sharp = stackalloc double[3];
+            double[] seen = new double[3], sharp = new double[3];
             for (var column = 0; column < w; column++)
             {
                 var px = (column + 0.5) / scale;
@@ -92,7 +92,7 @@ public static class Liquid
                     var length = Math.Sqrt(nx * nx + ny * ny);
                     if (length > 1e-6) (nx, ny) = (nx / length, ny / length);
                 }
-                if (behind is null) seen.Fill(236);
+                if (behind is null) seen[0] = seen[1] = seen[2] = 236;
                 else
                 {
                     var bend = look.Bend * curve * curve * curve * scale;
@@ -137,7 +137,7 @@ public static class Liquid
         return -Math.Sqrt(near) * Math.Sign(inside);
     }
 
-    private static void Sample(byte[] image, int w, int h, double x, double y, Span<double> color)
+    private static void Sample(byte[] image, int w, int h, double x, double y, double[] color)
     {
         x = Math.Clamp(x, 0, w - 1);
         y = Math.Clamp(y, 0, h - 1);

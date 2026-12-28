@@ -26,7 +26,7 @@ internal sealed class Tray : IDisposable
             // The left button, the right button, and a click on the message.
             if (message == Told && ((int)what & 0xffff) is 0x202 or 0x205 or 0x405) window.Dispatcher.BeginInvoke(menu);
             else if (message == explorerStarted) Send(Add, Message | Picture32 | Tip); // Explorer started again and forgot it.
-            return 0;
+            return IntPtr.Zero;
         });
         Recolor();
         Send(Add, Message | Picture32 | Tip);

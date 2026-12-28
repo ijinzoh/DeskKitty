@@ -2,15 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using DeskKitty.Core;
 
 namespace DeskKitty.Tests;
 
 internal static class Program
 {
-    private static readonly JsonSerializerOptions Json = new() { IgnoreReadOnlyProperties = true };
-
     private static void Require(
         bool ok, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(ok))] string text = "",
         [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
@@ -20,7 +17,7 @@ internal static class Program
         Environment.Exit(1);
     }
 
-    private static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Json), Json)!;
+    private static T Copy<T>(T value) => Json.Read<T>(Json.Write(value, true))!;
 
     private static int Main(string[] args)
     {
@@ -31,6 +28,7 @@ internal static class Program
             Console.WriteLine($"Live graph: {live!.Days.Count} dates");
             return 0;
         }
+        Saving();
         Bounds();
         Smart();
         Profiles();
@@ -51,6 +49,94 @@ internal static class Program
         Logos();
         Dock();
         return 0;
+    }
+
+    private sealed class Everything
+    {
+        public bool On { get; set; } = true;
+        public int? Nothing { get; set; }
+        [Unsaved(OnlyNull = true)] public bool? Rare { get; set; }
+        [Unsaved] public string Never { get; set; } = "x";
+        public string Computed => "x";
+        public int[] Sizes { get; set; } = [];
+        public List<Piece> Open { get; set; } = [];
+        public List<string>? Items { get; set; }
+        public double[] Numbers { get; set; } = [];
+        public Garden Garden { get; set; } = new();
+        public TodoList Todo { get; set; } = new();
+        public ScreenProfiles Profiles { get; set; } = new();
+    }
+
+    private static void Saving()
+    {
+        DisplayInfo screen = new("화면 \"1\" \\", new(0, 0, 1280, 720), new(0, 0, 1280, 672), 1.5, true);
+        var history = new PushHistory();
+        history.Record(Piece.Clock, new() { [Piece.Weather] = new(0, 0, 10, 10) }, new() { [Piece.Weather] = new(0.1, 1 / 3.0, 10, 10) });
+        var all = new Everything
+        {
+            On = false, Sizes = [1, -2], Open = [Piece.Focus, Piece.Clock], Items = ["", "줄\n바꿈\t\u0001", "<한글> & 'a' 🐈 C:\\폴더"],
+            Numbers = [0, -0.5, 1 / 3.0, 0.1 + 0.2, 1e-7, 123456789.125, 1e21, double.MaxValue, double.Epsilon],
+        };
+        all.Garden.Days["2026-12-24"] = new(3, null);
+        all.Garden.Days["2026-12-25"] = new(4, 12);
+        all.Todo.Items.Add(new() { Title = "할 일", Due = new(2026, 12, 24), Done = DateTime.UtcNow, Group = all.Todo.AddGroup("학교")!.Id });
+        all.Profiles.Save(new() { [Piece.Clock] = new(10.25, 20, 300, 200), [Piece.Weather] = new(400, 20, 100, 100) }, [screen], history);
+        var text = Json.Write(all, true);
+        Require(Json.Write(Json.Read<Everything>(text)) == Json.Write(all) && Json.Write(Json.Read<Everything>(Json.Write(all)), true) == text);
+        Require(!text.Contains("Rare") && !text.Contains("Never") && !text.Contains("Computed") && text.Contains("\"Nothing\": null"));
+        var back = Json.Read<Everything>(text)!;
+        Require(back.Numbers.SequenceEqual(all.Numbers) && back.Items!.SequenceEqual(all.Items!) && back.Todo.Items[0].Created == all.Todo.Items[0].Created);
+        Require(back.Todo.Items[0].Done!.Value.Kind == DateTimeKind.Utc && back.Garden.Days["2026-12-24"] == new GardenCell(3, null));
+        Require(back.Profiles.Resolve([screen]).Same(all.Profiles.Resolve([screen])));
+#if !NETFRAMEWORK
+        // Earlier versions saved with the library of .NET. Both have to understand each other.
+        var library = new System.Text.Json.JsonSerializerOptions
+        {
+            IgnoreReadOnlyProperties = true, WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver
+            {
+                Modifiers =
+                {
+                    type =>
+                    {
+                        foreach (var p in type.Properties)
+                            if (p.AttributeProvider?.GetCustomAttributes(typeof(UnsavedAttribute), true) is [UnsavedAttribute mark])
+                                p.ShouldSerialize = (_, value) => mark.OnlyNull && value is not null;
+                    },
+                },
+            },
+        };
+        var old = System.Text.Json.JsonSerializer.Serialize(all, library);
+        Require(Json.Write(Json.Read<Everything>(old), true) == text);
+        Require(System.Text.Json.JsonSerializer.Serialize(System.Text.Json.JsonSerializer.Deserialize<Everything>(text, library), library) == old);
+        var strict = System.Text.Json.JsonSerializer.Serialize(all); // Letters as \u numbers.
+        Require(Json.Read<Everything>(strict)!.Items!.SequenceEqual(all.Items!));
+#endif
+        // A damaged file is noticed, so that it is kept instead of overwritten.
+        foreach (var bad in new[] { "", " ", "{", "{\"On\":tru}", "{\"On\":1}", "{\"On\":null}", "{\"Sizes\":[1,]}", "{\"Sizes\":[1.5]}", "{\"Open\":[\"Clock\"]}",
+            "{} x", "[]", "{\"Items\":\"a", "{\"Items\":[1]}", "{\"Garden\":{\"Fetched\":\"soon\"}}", "{\"Profiles\":{\"Layouts\":{\"a\":{\"Nobody\":null}}}}", "{'On':true}", "\0\0\0\0", new string('[', 5000) })
+        {
+            var noticed = false;
+            try { Json.Read<Everything>(bad); } catch (JsonException) { noticed = true; }
+            Require(noticed, bad.Length > 60 ? "deep" : bad);
+        }
+        for (var cut = 0; cut < text.Length; cut++)
+            try { Json.Read<Everything>(text.Substring(0, cut)); Require(false, $"cut {cut}"); } catch (JsonException) { }
+        var other = Json.Read<Everything>("{\"Unknown\":{\"a\":[true,false,null,-1.5e3]},\"Sizes\":[7]}")!;
+        Require(other.On && other.Sizes is [7] && other.Items is null);
+
+        Require(CommandLine.Join(["a", "", "b c", "say \"hi\"", @"C:\a b\", @"C:\a\", "\\\"", "줄\n바꿈"])
+            == "a \"\" \"b c\" \"say \\\"hi\\\"\" \"C:\\a b\\\\\" C:\\a\\ \"\\\\\\\"\" \"줄\n바꿈\"");
+        var folder = Path.Combine(Path.GetTempPath(), "DeskKitty-" + Guid.NewGuid());
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "a", "b"));
+            foreach (var f in new[] { "1.lnk", "2.txt", "a/3.lnk", "a/b/4.lnk" }) File.WriteAllText(Path.Combine(folder, f), "");
+            Require(FolderTree.Files(folder, "*.lnk", 1).Select(Path.GetFileName).SequenceEqual(["1.lnk", "3.lnk"]) && FolderTree.Files(folder, "*", 9).Count() == 4);
+            Require(!FolderTree.Files(Path.Combine(folder, "none"), "*", 9).Any());
+        }
+        finally { Directory.Delete(folder, true); }
+        Console.WriteLine("PASS saved files, also those of earlier versions");
     }
 
     private static readonly Box[] Screens =
@@ -397,7 +483,7 @@ internal static class Program
         // Lists saved before categories existed, and damaged ones.
         foreach (var json in new[] { "{\"Items\":[{\"Title\":\"장보기\"}]}", "{\"Items\":[{\"Title\":\"장보기\"}],\"Groups\":null}" })
         {
-            var old = System.Text.Json.JsonSerializer.Deserialize<TodoList>(json)!;
+            var old = Json.Read<TodoList>(json)!;
             Require(!old.Grouped && old.Open.Single().Title == "장보기" && old.Today(today).Single().Group is null);
         }
         var list = new TodoList();
@@ -528,7 +614,7 @@ internal static class Program
         byte[] list = [0, 6, 0, 0, 0, .. first, 0, 10, 0, 0, 0, .. second, 255];
         Require(TaskbarPins.Entries(list) is [var a, var b] && a.SequenceEqual(first) && b.SequenceEqual(second));
         Require(TaskbarPins.Entries([255]) is []);
-        for (var cut = 0; cut < list.Length; cut++) Require(TaskbarPins.Entries(list.AsSpan(0, cut)) is null);
+        for (var cut = 0; cut < list.Length; cut++) Require(TaskbarPins.Entries([.. list.Take(cut)]) is null);
         Require(TaskbarPins.Entries([1, .. list]) is null); // Another version of Windows may use another list.
         Require(TaskbarPins.Entries([0, 6, 0, 0, 0, 9, 0, 7, 8, 0, 0, 255]) is null && TaskbarPins.Entries([0, 255, 255, 255, 255, 1, 255]) is null);
         Console.WriteLine("PASS applications of the taskbar");
@@ -564,7 +650,8 @@ internal static class Program
         Require(RecentFile.Age(new(2026, 12, 3), now) == "12월 3일" && RecentFile.Age(new(2025, 12, 28), now) == "2025년 12월 28일");
         Require(RecentFile.Amount(0) == "0KB" && RecentFile.Amount(1) == "1KB" && RecentFile.Amount(48 * 1024) == "48KB");
         Require(RecentFile.Amount(1258291) == "1.2MB" && RecentFile.Amount(250L << 20) == "250MB" && RecentFile.Amount(3L << 30) == "3GB");
-        var folder = Directory.CreateTempSubdirectory("deskkitty-").FullName;
+        var folder = Path.Combine(Path.GetTempPath(), "DeskKitty-" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
         try
         {
             string[] names = ["a.pdf", "b.jpg", "c.crdownload", "d.tmp", ".hidden", "e.zip"];
@@ -602,7 +689,7 @@ internal static class Program
         var whole = Liquid.Draw(behind, w, h, 0, 0, 1, body, 24, null, 9, GlassLook.Bar);
         var part = Liquid.Draw(behind, 100, h, 200, 0, 1, new(-180, 40, 260, 80), 24, null, 9, GlassLook.Bar);
         for (var y = 0; y < h; y++)
-            Require(whole.AsSpan((y * w + 200) * 4, 400).SequenceEqual(part.AsSpan(y * 400, 400)));
+            Require(whole.Skip((y * w + 200) * 4).Take(400).SequenceEqual(part.Skip(y * 400).Take(400)));
         Require(Liquid.Draw(null, 60, 40, 0, 0, 1, new(10, 10, 40, 20), 10, null, 9, look).Length == 60 * 40 * 4);
         Console.WriteLine("PASS glass");
     }

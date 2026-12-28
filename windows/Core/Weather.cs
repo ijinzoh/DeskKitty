@@ -1,7 +1,5 @@
-using System.Collections.Generic;
-using System.Globalization;
+using System;
 using System.Linq;
-using System.Text.Json;
 
 namespace DeskKitty.Core;
 
@@ -21,10 +19,9 @@ public sealed record City(string Name, double Lat, double Lon)
 
     public static City? Find(string? name) => All.FirstOrDefault(c => c.Name == name);
 
-    public string Forecast => string.Create(CultureInfo.InvariantCulture,
-        $"https://api.open-meteo.com/v1/forecast?latitude={Lat}&longitude={Lon}"
-        + $"&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min"
-        + $"&timezone=auto&forecast_days=1");
+    public string Forecast => FormattableString.Invariant($"https://api.open-meteo.com/v1/forecast?latitude={Lat}&longitude={Lon}")
+        + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min"
+        + "&timezone=auto&forecast_days=1";
 }
 
 public enum Sky { Clear, Partly, Cloudy, Fog, Drizzle, Rain, Snow, Thunder }
@@ -48,17 +45,12 @@ public sealed record Conditions(double Temperature, int Code, bool Day, double H
     {
         try
         {
-            using var doc = JsonDocument.Parse(json);
-            var now = doc.RootElement.GetProperty("current");
-            var daily = doc.RootElement.GetProperty("daily");
-            return new(
-                now.GetProperty("temperature_2m").GetDouble(), now.GetProperty("weather_code").GetInt32(),
-                now.GetProperty("is_day").GetInt32() == 1,
-                daily.GetProperty("temperature_2m_max")[0].GetDouble(),
-                daily.GetProperty("temperature_2m_min")[0].GetDouble());
+            var all = Json.Parse(json);
+            return Json.Find(all, "current", "temperature_2m") is { } now && Json.Find(all, "current", "weather_code") is { } code
+                && Json.Find(all, "current", "is_day") is { } day && Json.Find(all, "daily", "temperature_2m_max", 0) is { } high
+                && Json.Find(all, "daily", "temperature_2m_min", 0) is { } low ? new(now, (int)code, day == 1, high, low) : null;
         }
-        catch (System.Exception e) when (e is JsonException or KeyNotFoundException
-            or System.InvalidOperationException or System.FormatException or System.IndexOutOfRangeException)
+        catch (JsonException)
         {
             return null;
         }

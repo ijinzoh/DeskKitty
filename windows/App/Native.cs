@@ -219,6 +219,9 @@ internal static partial class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle file, int cls, out FILE_BASIC_INFO info, int size);
     [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle file, int cls, out FILE_TAG_INFO info, int size);
+    [StructLayout(LayoutKind.Sequential)] public struct FILE_TAG_INFO { public uint Attributes, Tag; }
+    [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, int cls, ref FILE_BASIC_INFO info, int size);
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern Microsoft.Win32.SafeHandles.SafeFileHandle OpenFileById(

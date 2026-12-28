@@ -1,5 +1,4 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 
 namespace DeskKitty.Core;
@@ -11,29 +10,33 @@ namespace DeskKitty.Core;
 public static class TaskbarPins
 {
     /// <summary>The items of the shell, or null when the list is not like that.</summary>
-    public static List<byte[]>? Entries(ReadOnlySpan<byte> list)
+    public static List<byte[]>? Entries(byte[] list)
     {
         var found = new List<byte[]>();
-        while (list.Length > 0 && list[0] != 255)
+        var at = 0;
+        while (at < list.Length && list[at] != 255)
         {
-            if (list[0] != 0 || list.Length < 5) return null;
-            var length = BinaryPrimitives.ReadInt32LittleEndian(list[1..]);
-            if (length < 2 || length > list.Length - 5 || !Whole(list.Slice(5, length))) return null;
-            found.Add(list.Slice(5, length).ToArray());
-            list = list[(5 + length)..];
+            if (list[at] != 0 || list.Length - at < 5) return null;
+            var length = BitConverter.ToInt32(list, at + 1);
+            if (length < 2 || length > list.Length - at - 5) return null;
+            var item = new byte[length];
+            Array.Copy(list, at + 5, item, 0, length);
+            if (!Whole(item)) return null;
+            found.Add(item);
+            at += 5 + length;
         }
-        return list.Length > 0 ? found : null;
+        return at < list.Length ? found : null;
     }
 
     /// <summary>The shell reads an item up to its end, which has to be inside.</summary>
-    private static bool Whole(ReadOnlySpan<byte> item)
+    private static bool Whole(byte[] item)
     {
-        while (item.Length >= 2)
+        for (var at = 0; at + 2 <= item.Length;)
         {
-            var part = BinaryPrimitives.ReadUInt16LittleEndian(item);
+            var part = BitConverter.ToUInt16(item, at);
             if (part == 0) return true;
-            if (part < 2 || part > item.Length) return false;
-            item = item[part..];
+            if (part < 2 || part > item.Length - at) return false;
+            at += part;
         }
         return false;
     }

@@ -172,8 +172,10 @@ internal sealed class FolderAccess : IFolderAccess
 
     public string? Identity(string path)
     {
-        if (new DirectoryInfo(path).LinkTarget is not null) return null;
+        const uint link = 0xA000000C, mountPoint = 0xA0000003;
         using var handle = Open(path, ReadAttributes);
+        if (handle.IsInvalid || (Native.GetFileInformationByHandleEx(handle, 9, out Native.FILE_TAG_INFO tag, Marshal.SizeOf<Native.FILE_TAG_INFO>())
+            && tag.Tag is link or mountPoint)) return null;
         return Identity(handle, out _);
     }
 

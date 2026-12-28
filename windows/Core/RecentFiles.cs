@@ -47,10 +47,9 @@ public static class RecentFiles
         var found = new List<RecentFile>();
         try
         {
-            var all = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
-            foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", all))
+            foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos())
             {
-                if (item.Name.StartsWith('.') || Unfinished.Contains(item.Extension, StringComparer.OrdinalIgnoreCase)) continue;
+                if ((item.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0 || item.Name.StartsWith('.') || Unfinished.Contains(item.Extension, StringComparer.OrdinalIgnoreCase)) continue;
                 // A file copied from elsewhere keeps its old time of writing. A folder changes whenever something in it does.
                 if (item is FileInfo file) found.Add(new(file.FullName, file.CreationTime > file.LastWriteTime ? file.CreationTime : file.LastWriteTime, file.Length, false));
                 else found.Add(new(item.FullName, item.CreationTime, 0, true));

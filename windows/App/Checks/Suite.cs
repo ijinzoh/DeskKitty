@@ -232,7 +232,7 @@ internal static class Suite
             Wait(1.2);
             work(window);
         }
-        finally { app.Kill(true); }
+        finally { app.KillAll(); }
         Wait(0.5);
     }
 
@@ -904,7 +904,7 @@ internal static class Suite
 
         // A program with one window that the Dock does not keep.
         using var program = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
-        Wait(8, () => { program.Refresh(); return program.MainWindowHandle != 0; });
+        Wait(8, () => { program.Refresh(); return program.MainWindowHandle != IntPtr.Zero; });
         window = program.MainWindowHandle;
         Native.SetWindowPos(window, 0, 200, 200, 0, 0, 1 | 0x40);
         try
@@ -1145,7 +1145,7 @@ internal static class Suite
             {
                 var next = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
                 more.Add(next);
-                Wait(8, () => { next.Refresh(); return next.MainWindowHandle != 0; });
+                Wait(8, () => { next.Refresh(); return next.MainWindowHandle != IntPtr.Zero; });
                 Native.SetWindowPos(next.MainWindowHandle, 0, 320 + 120 * i, 200, 0, 0, 1 | 0x40);
             }
             string[] titles = ["유튜브", "네이버 메일", "과제 자료 검색"];
@@ -1554,10 +1554,10 @@ internal static class Suite
         Wait(1.5, () => { Taskbar.Keep(); return false; });
         Check(!TaskbarShown);
         var note = Store.At("taskbar.json");
-        using var guard = Process.Start(Environment.ProcessPath!, [Taskbar.Watch, $"{app.Id}", note]);
+        using var guard = Process.Start(Environment.ProcessPath!, [Taskbar.Watch, $"{app.Id}", note])!;
         Wait(2);
         Check(!guard.HasExited && !TaskbarShown, "it waits");
-        app.Kill(true);
+        app.KillAll();
         Wait(8, () => guard.HasExited);
         Check(guard.HasExited && TaskbarShown && Taskbar.State == before && !File.Exists(note), $"the taskbar is back, {before} {Taskbar.State}");
         Taskbar.Show();
@@ -2119,10 +2119,10 @@ internal static class Suite
         var path = new byte[paths * 72];
         if (Native.QueryDisplayConfig(2, ref paths, path, ref modes, new byte[modes * 64], 0) != 0) return false;
         var packet = new byte[24];
-        BitConverter.TryWriteBytes(packet.AsSpan(0), -4);
-        BitConverter.TryWriteBytes(packet.AsSpan(4), 24);
-        path.AsSpan(0, 12).CopyTo(packet.AsSpan(8));
-        BitConverter.TryWriteBytes(packet.AsSpan(20), steps);
+        BitConverter.GetBytes(-4).CopyTo(packet, 0);
+        BitConverter.GetBytes(24).CopyTo(packet, 4);
+        Array.Copy(path, 0, packet, 8, 12);
+        BitConverter.GetBytes(steps).CopyTo(packet, 20);
         return DisplayConfigSetDeviceInfo(packet) == 0;
     }
 

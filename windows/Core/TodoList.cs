@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json.Serialization;
 
 namespace DeskKitty.Core;
 
@@ -15,7 +14,7 @@ public sealed class TodoItem
     /// <summary>The last day when it takes several days.</summary>
     public DateTime? Until { get; set; }
 
-    [JsonIgnore]
+    [Unsaved]
     public Dates? When
     {
         get => Due is { } first ? new(first, Until ?? first) : null;

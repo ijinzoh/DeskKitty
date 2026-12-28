@@ -10,10 +10,10 @@ namespace DeskKitty.Core;
 /// A Store app has its logo in many sizes, and the names of the files tell what each one is for:
 /// Logo.targetsize-256_altform-unplated.png is for the taskbar, without a colored square behind it.
 /// </summary>
-public static partial class StoreLogo
+public static class StoreLogo
 {
-    [GeneratedRegex(@"targetsize-(\d+)", RegexOptions.IgnoreCase)] private static partial Regex Target();
-    [GeneratedRegex(@"scale-(\d+)", RegexOptions.IgnoreCase)] private static partial Regex Scale();
+    private static readonly Regex Target = new(@"targetsize-(\d+)", RegexOptions.IgnoreCase);
+    private static readonly Regex Scale = new(@"scale-(\d+)", RegexOptions.IgnoreCase);
 
     /// <param name="logo">The name in the description of the app, such as Assets\Logo.png.</param>
     /// <param name="files">Files in the folder of the logo, relative to it.</param>
@@ -36,7 +36,7 @@ public static partial class StoreLogo
     private static int Worth(string file)
     {
         static int Number(Match m) => m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
-        var size = Number(Target().Match(file)) is > 0 and var pixels ? pixels : 44 * (Number(Scale().Match(file)) is > 0 and var scale ? scale : 100) / 100;
+        var size = Number(Target.Match(file)) is > 0 and var pixels ? pixels : 44 * (Number(Scale.Match(file)) is > 0 and var scale ? scale : 100) / 100;
         // The one for the taskbar shows the app best, unless it is so small that it would be blurred.
         var kind = size < 48 ? 0 : file.Contains("altform-unplated", StringComparison.OrdinalIgnoreCase) ? 2000 : file.Contains("altform-lightunplated", StringComparison.OrdinalIgnoreCase) ? 1000 : 0;
         return kind + size;

@@ -75,10 +75,9 @@ internal sealed class CommandJob
         {
             WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var a in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-Command", Script })
-            start.ArgumentList.Add(a);
+        start.Arguments = CommandLine.Join(["-NoLogo", "-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-Command", Script]);
         start.Environment["NO_COLOR"] = "1";
         start.Environment["TERM"] = "dumb";
         process = Process.Start(start) ?? throw new Win32Exception("PowerShell을 시작하지 못했습니다.");
@@ -93,7 +92,9 @@ internal sealed class CommandJob
     {
         try
         {
-            await input.WriteAsync(code);
+            // Bytes, because the writer itself may use the old encoding of the system.
+            var bytes = new UTF8Encoding(false).GetBytes(code);
+            await input.BaseStream.WriteAsync(bytes, 0, bytes.Length);
             input.Close();
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException) { }
@@ -105,7 +106,7 @@ internal sealed class CommandJob
         try
         {
             int n;
-            while ((n = await reader.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            while ((n = await reader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
                 lock (ready) ready.Append(parser.Feed(new(buffer, 0, n)));
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }
@@ -134,6 +135,6 @@ internal sealed class CommandJob
     public void Stop()
     {
         cancelled = true;
-        try { process?.Kill(true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException) { }
+        try { process?.KillAll(); } catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException) { }
     }
 }

@@ -158,7 +158,7 @@ Dock의 이름표와 메뉴는 뒤가 비치는 유리처럼 보이도록 그 �
 
 ```powershell
 cd windows
-dotnet run --project Tests -c Release   # 배치, 타이머, 복구 로직 검사
+dotnet run --project Tests -c Release -f net48   # 배치, 타이머, 복구 로직 검사
 ./package.ps1                           # out 폴더에 ZIP과 설치 파일 생성
 ```
 

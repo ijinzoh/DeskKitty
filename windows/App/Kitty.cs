@@ -453,7 +453,7 @@ internal sealed partial class Kitty
         yield return Menus.Item("새 터미널 창", () => AddTerminal(), enabled: !S.Terminal || !TerminalsFull);
         yield return Menus.Item("터미널 시작 폴더 선택…", () =>
         {
-            var picker = new OpenFolderDialog { Title = "터미널 시작 폴더", InitialDirectory = TerminalView.StartFolder };
+            var picker = new FolderDialog { Title = "터미널 시작 폴더", InitialDirectory = TerminalView.StartFolder };
             if (!Picker.Show(picker)) return;
             Change(() => S.TerminalHome = picker.FolderName);
             foreach (var terminal in terminals.Values) terminal.UseStartFolder();

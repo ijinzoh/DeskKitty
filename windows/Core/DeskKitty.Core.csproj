@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app uses the .NET that is a part of Windows. The tests also run on other systems with a new one. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
     <RootNamespace>DeskKitty.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

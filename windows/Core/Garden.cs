@@ -16,14 +16,10 @@ public sealed partial class Garden
     public Dictionary<string, GardenCell> Days { get; set; } = [];
     public DateTime Fetched { get; set; } = DateTime.Now;
 
-    [GeneratedRegex(@"<(td|tool-tip|div|span)\b([^<>]{0,4096})>", RegexOptions.IgnoreCase)]
-    private static partial Regex Tags();
-    [GeneratedRegex(@"([a-zA-Z0-9_:.-]+)\s*=\s*(?:""([^""]*)""|'([^']*)'|([^\s""'=<>]+))")]
-    private static partial Regex Attributes();
-    [GeneratedRegex(@"^\s*(no|[0-9]{1,3}(?:,[0-9]{3}){1,2}|[0-9]{1,9})\s+contributions?\b", RegexOptions.IgnoreCase)]
-    private static partial Regex CountText();
-    [GeneratedRegex("<[^>]*>")]
-    private static partial Regex Markup();
+    private static readonly Regex Tags = new(@"<(td|tool-tip|div|span)\b([^<>]{0,4096})>", RegexOptions.IgnoreCase);
+    private static readonly Regex Attributes = new(@"([a-zA-Z0-9_:.-]+)\s*=\s*(?:""([^""]*)""|'([^']*)'|([^\s""'=<>]+))");
+    private static readonly Regex CountText = new(@"^\s*(no|[0-9]{1,3}(?:,[0-9]{3}){1,2}|[0-9]{1,9})\s+contributions?\b", RegexOptions.IgnoreCase);
+    private static readonly Regex Markup = new("<[^>]*>");
 
     public static string Key(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -40,10 +36,10 @@ public sealed partial class Garden
         if (html.Length > 4_000_000) return null;
         var numbers = new Dictionary<string, int>();
         var cells = new Dictionary<string, (int Level, string Id, int? Count)>();
-        foreach (Match match in Tags().Matches(html))
+        foreach (Match match in Tags.Matches(html))
         {
             var values = new Dictionary<string, string>();
-            foreach (Match a in Attributes().Matches(match.Groups[2].Value))
+            foreach (Match a in Attributes.Matches(match.Groups[2].Value))
                 for (var i = 2; i <= 4; i++)
                     if (a.Groups[i].Success) values[a.Groups[1].Value.ToLowerInvariant()] = a.Groups[i].Value;
             if (match.Groups[1].Value.Equals("tool-tip", StringComparison.OrdinalIgnoreCase)
@@ -53,8 +49,8 @@ public sealed partial class Garden
                 var length = Math.Min(512, html.Length - start);
                 var stop = html.IndexOf("</tool-tip", start, length, StringComparison.OrdinalIgnoreCase);
                 if (stop < 0) continue;
-                var text = Markup().Replace(html[start..stop], "").Replace("&nbsp;", " ");
-                if (CountText().Match(text) is { Success: true } found)
+                var text = Markup.Replace(html[start..stop], "").Replace("&nbsp;", " ");
+                if (CountText.Match(text) is { Success: true } found)
                 {
                     var token = found.Groups[1].Value;
                     numbers[owner] = token.Equals("no", StringComparison.OrdinalIgnoreCase)

@@ -13,8 +13,7 @@ public sealed partial class ShellOutput(string marker, int limit = 65536)
     private string? tail;
     private int written;
 
-    [GeneratedRegex(@"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")]
-    private static partial Regex Escapes();
+    private static readonly Regex Escapes = new(@"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))");
 
     public string? Directory => tail?.Trim() is { Length: > 0 } path ? path : null;
 
@@ -38,7 +37,7 @@ public sealed partial class ShellOutput(string marker, int limit = 65536)
         while (keep > 0 && !marker.StartsWith(pending[^keep..], StringComparison.Ordinal)) keep--;
         // An escape sequence or CR LF pair may also be split between reads.
         var escape = pending.LastIndexOf('\x1b');
-        if (escape >= 0 && pending.Length - escape < 64 && !Escapes().IsMatch(pending[escape..]))
+        if (escape >= 0 && pending.Length - escape < 64 && !Escapes.IsMatch(pending[escape..]))
             keep = Math.Max(keep, pending.Length - escape);
         if (keep == 0 && pending.EndsWith('\r')) keep = 1;
         var ready = pending[..^keep];
@@ -56,7 +55,7 @@ public sealed partial class ShellOutput(string marker, int limit = 65536)
     private string Emit(string text)
     {
         if (text.Length == 0 || written > limit) return "";
-        text = Escapes().Replace(text, "").Replace("\r\n", "\n").Replace('\r', '\n').Replace("\0", "");
+        text = Escapes.Replace(text, "").Replace("\r\n", "\n").Replace('\r', '\n').Replace("\0", "");
         var room = limit - written;
         written += text.Length;
         if (written <= limit) return text;

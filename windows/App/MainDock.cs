@@ -110,7 +110,7 @@ internal sealed class MainDock
                 strip.Forget();
                 window.Dispatcher.BeginInvoke(Apply);
             }
-            return 0;
+            return IntPtr.Zero;
         });
         watch.Tick += (_, _) => Poll();
         scan.Tick += (_, _) => Look();
