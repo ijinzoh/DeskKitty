@@ -47,7 +47,10 @@ final class WidgetGallery: NSPanel {
         setFrame(R(origin: origin, size: size), display: true)
 
         let base = contentView!
-        for view in base.subviews { view.removeFromSuperview() }
+        let old = base.subviews
+        for view in old { view.removeFromSuperview() }
+        // One of them is still handling the click that added a widget.
+        DispatchQueue.main.async { withExtendedLifetime(old) {} }
         let label = NSTextField(labelWithString: "위젯 추가")
         label.font = .systemFont(ofSize: 14, weight: .semibold)
         label.textColor = .white

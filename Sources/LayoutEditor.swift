@@ -644,7 +644,10 @@ final class LayoutEditor: NSObject {
         } else {
             prefs.set(false, forKey: key.switchKey)
         }
-        covers.removeValue(forKey: key)?.orderOut(nil)
+        let cover = covers.removeValue(forKey: key)
+        cover?.orderOut(nil)
+        // It is still handling the click on its button.
+        DispatchQueue.main.async { withExtendedLifetime(cover) {} }
         guard animated else { return refresh() }
         let panel = window(key)
         fading.insert(key)
@@ -1095,6 +1098,17 @@ final class LayoutEditor: NSObject {
             for key in [Piece.garden, .terminal, .today] { remove(key) }
             openGallery()
             picture()
+            // The whole way of a click: the button follows the mouse until it is released.
+            let card = gallery!.cards.first { $0.key == .today }!
+            let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].map {
+                NSEvent.mouseEvent(
+                    with: $0, location: P(x: card.frame.midX, y: card.frame.midY), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: gallery!.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            }
+            NSApp.postEvent(events[1], atStart: true)
+            NSApp.sendEvent(events[0])
+            require(shown(.today) && gallery!.cards.map(\.key) == [.garden, .terminal])
             cancel()
 
             // With the animation, also when it is interrupted.
