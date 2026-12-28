@@ -1,7 +1,9 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -39,7 +41,21 @@ internal sealed class Bubble : Decorator
     private readonly Pane pane = new();
     private double Under => Pointed ? Tail + 5 : Shade;
 
-    public Bubble() => Loaded += (_, _) => InvalidateVisual(); // Only then its place on the screen is known.
+    public Bubble() => Loaded += (_, _) =>
+    {
+        InvalidateVisual();
+        // A menu beside another one gets its place on the screen only after it has opened.
+        if (Parent is Popup popup && !watched)
+        {
+            watched = true;
+            popup.Opened += (_, _) => InvalidateVisual();
+        }
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (!Placed) InvalidateVisual(); });
+    };
+
+    private bool watched;
+    /// <summary>Whether the glass shows what is really behind it.</summary>
+    public bool Placed => PresentationSource.FromVisual(this) is not null && PointToScreen(new()) == place;
 
     protected override Size MeasureOverride(Size room)
     {

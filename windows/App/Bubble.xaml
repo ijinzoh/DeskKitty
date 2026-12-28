@@ -60,7 +60,7 @@
                             <Popup x:Name="PART_Popup" Placement="Right" AllowsTransparency="True" Focusable="False"
                                    HorizontalOffset="1" VerticalOffset="-20" PopupAnimation="None"
                                    IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
-                                <local:Bubble MinWidth="170">
+                                <local:Bubble x:Name="Beside" MinWidth="170">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="620">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                                     </ScrollViewer>

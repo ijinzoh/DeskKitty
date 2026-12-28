@@ -985,6 +985,7 @@ internal static class Suite
         Wait(0.7); // The icons become small again.
         var shape = (Bubble)dock.Menu!.Template.FindName("Shape", dock.Menu);
         var (tail, icon) = (shape.PointToScreen(new(shape.Tip, 0)).X, dock.Middle(i).X);
+        Check(shape.Placed, "the glass of the menu shows what is behind it");
         Check(shape.Tip > 0 && shape.Tip < shape.ActualWidth && Math.Abs(tail - icon) <= 3, $"the menu points at the icon, {tail:0} and {icon}");
     }
 
@@ -1038,6 +1039,7 @@ internal static class Suite
             options.IsSubmenuOpen = true;
             Wait(0.5);
             Check(options.IsSubmenuOpen, "the options open beside the menu");
+            Check(((Bubble)options.Template.FindName("Beside", options)).Placed, "the glass of the options shows what is behind it");
             Screen("35-dock-options");
             options.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
             dock.Menu.IsOpen = false;
