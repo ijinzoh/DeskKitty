@@ -48,6 +48,7 @@ internal static class Program
         Pins();
         Titles();
         Downloads();
+        Logos();
         Dock();
         return 0;
     }
@@ -541,6 +542,17 @@ internal static class Program
         Require(WindowTitle.Short("a - b", "Chrome") == "a - b" && WindowTitle.Short("Chrome", "Chrome") == "Chrome" && WindowTitle.Short(" - Chrome", "Chrome") == "- Chrome");
         Require(WindowTitle.Short("", "메모장") == "메모장" && WindowTitle.Short("Mail - x", "") == "Mail - x");
         Console.WriteLine("PASS titles of windows");
+    }
+
+    private static void Logos()
+    {
+        string[] files = ["Logo.png", "Logo.scale-100.png", "Logo.scale-400.png", "Logo.targetsize-48.png", "Logo.targetsize-256_altform-unplated.png",
+            "Logo.targetsize-256_altform-lightunplated.png", "Logo.targetsize-256_altform-unplated_contrast-black.png", "Logo.targetsize-16_altform-unplated.png", "LogoWide.scale-400.png"];
+        Require(StoreLogo.Best(@"Assets\Logo.png", files) == "Logo.targetsize-256_altform-unplated.png");
+        Require(StoreLogo.Best("Logo.png", files.Where(f => !f.Contains("256"))) == "Logo.scale-400.png"); // Larger than the smallest one for the taskbar.
+        Require(StoreLogo.Best("Logo.png", [@"contrast-white\Logo.scale-400.png", @"scale-200\Logo.png", "Logo.png"]) == @"scale-200\Logo.png");
+        Require(StoreLogo.Best("Logo.png", ["Other.png", "LogoWide.png", "Logo.jpg"]) is null && StoreLogo.Best("logo.PNG", ["Logo.png"]) == "Logo.png");
+        Console.WriteLine("PASS logos of Store apps");
     }
 
     private static void Downloads()

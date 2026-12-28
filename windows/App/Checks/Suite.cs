@@ -96,6 +96,7 @@ internal static class Suite
                 Widgets("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
                 Widgets("layout editor", () => Editing(kitty));
                 Widgets("pomodoro buttons", () => Pomodoro(kitty));
+                Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
                 Dock("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
                 Widgets("menus and dialogs", () => MenusAndDialogs(kitty));
@@ -1082,6 +1083,7 @@ internal static class Suite
             Click(Resting(0), true);
             Check(dock.Menu.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "전원 끄기…"), "the Start button has a menu to turn the PC off");
             Pointed(dock, 0);
+            Check(dock.Menu.Items.OfType<MenuItem>().Last().Header is "DeskKitty 메뉴…", "the menu of DeskKitty can be reached without the taskbar");
             Screen("19-dock-power");
             dock.Menu.IsOpen = false;
             Wait(0.5);
@@ -1404,6 +1406,51 @@ internal static class Suite
             Directory.Delete(Downloads, true);
             Downloads = null;
         }
+    }
+
+    /// <summary>Logos of Store apps are large enough, with a picture of every one before and after.</summary>
+    private static void StoreLogos()
+    {
+        // What Windows 10 gives for its settings: a small white drawing on a blue square.
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(Paint.Brush(0x0078d7), null, new(0, 0, 256, 256));
+            g.DrawEllipse(null, Paint.Line(Paint.White, 1, 14), new(128, 128), 24, 24);
+        }
+        var plate = new RenderTargetBitmap(256, 256, 96, 96, PixelFormats.Pbgra32);
+        plate.Render(visual);
+        Check(DockArt.Plated(plate) is { Width: > 55 and < 70 }, $"a small drawing on a square is noticed, {DockArt.Plated(plate)}");
+
+        var apps = Apps.Installed().Where(a => Apps.Target(a.Item).Package is not null).ToList();
+        var rows = new List<(string Name, ImageSource Before, ImageSource After)>();
+        foreach (var (name, item) in apps)
+        {
+            if (Shell.Icon(item, 256) is not BitmapSource before || DockArt.Tile(item) is not BitmapSource after) continue;
+            var plated = DockArt.Plated(before);
+            Say($"  {name}: {(plated is { } d ? $"drawing of {d.Width} on a square" : "no square")}, {Path.GetFileName(Apps.Logo(item)) ?? "no logo"}");
+            if (plated is null) continue;
+            rows.Add((name, before, after));
+            Check(DockArt.Plated(after) is not { } small || Math.Max(small.Width, small.Height) > 256 * 0.5, $"the drawing of {name} is large enough");
+        }
+        Say($"  {apps.Count} Store apps, {rows.Count} on a square");
+        if (rows.Count == 0) return;
+        var sheet = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(sheet, BitmapScalingMode.HighQuality);
+        using (var g = sheet.RenderOpen())
+        {
+            g.DrawRectangle(Paint.Brush(0x6b5548), null, new(0, 0, 900, 90 * ((rows.Count + 2) / 3)));
+            for (var i = 0; i < rows.Count; i++)
+            {
+                double x = i % 3 * 300 + 12, y = i / 3 * 90 + 13;
+                g.DrawImage(rows[i].Before, new(x, y, 64, 64));
+                g.DrawImage(rows[i].After, new(x + 76, y, 64, 64));
+                g.Label(rows[i].Name, x + 150, y + 32, 13, FontWeights.Medium, max: 135);
+            }
+        }
+        var image = new RenderTargetBitmap(1800, 180 * ((rows.Count + 2) / 3), 192, 192, PixelFormats.Pbgra32);
+        image.Render(sheet);
+        Save(image, "43-store-logos");
     }
 
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>

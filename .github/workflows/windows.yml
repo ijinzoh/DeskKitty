@@ -23,6 +23,8 @@ jobs:
       matrix:
         os: [windows-2025, windows-11-arm]
         part: [widgets, dock]
+        include: # The shell of Windows 10.
+          - { os: windows-2022, part: dock }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
