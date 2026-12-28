@@ -1,6 +1,17 @@
-DeskKitty를 Windows에서 쓰는 열일곱 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 열여덟 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**어디서든 Alt + Space로 앱과 파일을 찾습니다.** 화면 가운데에 검색창이 열립니다. 이름 일부만 입력하고 Enter를 누르면 맨 위의 결과가 열리고, Esc를 누르면 닫힙니다.
+
+![과제라는 이름의 파일과 폴더를 찾은 검색창](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.18/windows/docs/search.jpg)
+
+- 설치한 앱과 내 파일, 폴더만 나옵니다. 인터넷 결과와 광고는 없습니다.
+- 한/영을 바꾸지 않고 입력해도 찾습니다. `zkzkdh`라고 입력하면 카카오톡이 나옵니다.
+- Copilot이나 PowerToys처럼 Alt + Space를 이미 쓰는 앱이 있으면 **Alt + Shift + Space**로 바뀝니다. 지금 쓰는 단축키는 메뉴 → **위젯 관리** 아래쪽의 **검색**에 나옵니다. 여기서 끌 수도 있습니다.
+- Windows가 이미 만들어 둔 파일 색인을 쓰고, 검색창이 열려 있을 때만 일합니다.
+
+## 미리보기 17에서 바뀐 점
 
 **바탕 화면을 정리하기 쉬워졌습니다.**
 

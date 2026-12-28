@@ -24,6 +24,8 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     public static readonly GlassLook Bar = new(16, 26, 0.2, 1.3, 0.2, 0.9);
     /// <summary>Whiter, so that text is easy to read on every background.</summary>
     public static readonly GlassLook Menu = new(10, 16, 0.77, 1.7, 0.2, 1);
+    /// <summary>For the search window, which has gray text and often lies on a dark application.</summary>
+    public static readonly GlassLook Page = new(10, 16, 0.9, 1.7, 0.32, 1);
 
     /// <summary>The brightness of the glass on a background of brightness <paramref name="light"/>, from 0 to 1.</summary>
     public double Seen(double light) => light * (1 - White) + White;

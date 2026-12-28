@@ -279,7 +279,7 @@ internal sealed class SearchWindow : WidgetWindow
             if (note is not null) end += Foot;
             var body = new Rect(Bubble.Shade, Bubble.Shade, Wide, end + Inside - Bubble.Shade);
             // Only as large as it has to be, because every pixel is computed.
-            pane.Draw(g, behind, new(x, y), scale, body, Round, null, GlassLook.Menu, new(0, 0, Wide + 2 * Bubble.Shade, body.Bottom + Bubble.Shade));
+            pane.Draw(g, behind, new(x, y), scale, body, Round, null, GlassLook.Page, new(0, 0, Wide + 2 * Bubble.Shade, body.Bottom + Bubble.Shade));
 
             double left = body.X + Inside, right = body.Right - Inside, middle = Bubble.Shade + Inside + Ask / 2;
             var pen = Paint.Line(Gray, 1, 2.3, true);
@@ -343,7 +343,7 @@ internal sealed class SearchWindow : WidgetWindow
 
 #if DESKKITTY_TESTS
     public static SearchWindow? Shown => shown;
-    public string Text => input.Text;
+    public string Text { get => input.Text; set => input.Text = value; }
     public string? Switched => switched;
     public bool Answered => answered;
     public bool Alone => search.Alone;
