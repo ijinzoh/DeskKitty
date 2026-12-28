@@ -1021,6 +1021,11 @@ internal static class Suite
         var d = Displays.Primary;
         Check(dock.Scale < Settings.Now.DockSize / 100.0, $"the Dock is full, scale {dock.Scale:0.00}");
         double Wide() => dock.Window.Frame.W / dock.Scale;
+        var small = dock.Items.Where(i => i.Kind == MainDock.Kind.App && Shell.Icon(i.Icon, 256) is BitmapSource b && DockArt.Framed(b)).ToList();
+        Say($"  small icons: {string.Join(", ", small.Select(i => i.Name))}");
+        foreach (var item in small) Check(DockArt.Tile(item.Icon) is BitmapSource b && !DockArt.Framed(b), $"the icon of {item.Name} is large enough");
+        SetCursorPos((int)(d.Frame.MidX * d.Scale), (int)(d.Frame.MidY * d.Scale)); // Icons near the pointer push the others aside.
+        Wait(0.7);
         var (first, last) = (dock.Middle(0), dock.Middle(dock.Items.Count - 1));
         for (var i = 0; i <= 8; i++)
         {
@@ -1029,6 +1034,7 @@ internal static class Suite
             var slots = dock.Slots;
             var (from, to) = (slots[0].X - MainDock.Pad, slots[^1].X + slots[^1].W + MainDock.Pad);
             Check(from >= 0 && to <= Wide(), $"both ends are on the screen with the pointer at {i} of 8: {from:0} to {to:0} of {Wide():0}");
+            if (i == 0) Check(slots[0].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the Start button has grown, {slots[0].W:0}");
             if (i is 0 or 4) OnWallpaper(dock, i == 0 ? "26-dock-full-start" : "27-dock-full");
             if (i == 4)
             {
