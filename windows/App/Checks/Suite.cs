@@ -887,6 +887,9 @@ internal static class Suite
         Check(dock.Items.Count(i => i.App?.Path == Apps.Explorer) == 1, "File Explorer is there once");
         foreach (var item in dock.Items.Where(i => i.Icon.Length > 0)) Check(DockArt.Tile(item.Icon) is not null, $"icon of {item.Name}");
         Screen("16-dock");
+        var pins = Apps.Pinned();
+        Say($"  on the taskbar: {string.Join(", ", pins.Select(Apps.Name))}");
+        Check(pins.Count == 0 || dock.Items.Where(i => i.Kept).Select(i => i.Start).SequenceEqual(pins), "the Dock starts with the applications of the taskbar in the same order");
         Say($"  wallpaper {DockArt.Wallpaper}, glass {DockArt.Glass is not null}");
         OnWallpaper(dock, "25-dock-look");
 

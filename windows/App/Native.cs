@@ -134,6 +134,7 @@ internal static partial class Native
         [PreserveSig] int GetDisplayName(uint kind, [MarshalAs(UnmanagedType.LPWStr)] out string name);
     }
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHGetNameFromIDList(byte[] item, uint kind, [MarshalAs(UnmanagedType.LPWStr)] out string? name);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     public static extern int SHCreateItemFromParsingName(string path, nint bind, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IShellItem item);
 

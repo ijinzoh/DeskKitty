@@ -45,6 +45,7 @@ internal static class Program
         Output();
         Memory();
         Glass();
+        Pins();
         Dock();
         return 0;
     }
@@ -515,6 +516,19 @@ internal static class Program
         var sum = big.Feed(new string('x', 90)) + big.Feed(new string('y', 90)) + big.Feed("more") + big.Feed(marker + "D:\\");
         Require(sum.Contains("생략") && !sum.Contains("more") && big.Directory == "D:\\");
         Console.WriteLine("PASS split output, escape codes, working directory and output limit");
+    }
+
+    private static void Pins()
+    {
+        // The last two bytes of an item are its end.
+        byte[] first = [4, 0, 7, 8, 0, 0], second = [3, 0, 9, 5, 0, 1, 2, 3, 0, 0];
+        byte[] list = [0, 6, 0, 0, 0, .. first, 0, 10, 0, 0, 0, .. second, 255];
+        Require(TaskbarPins.Entries(list) is [var a, var b] && a.SequenceEqual(first) && b.SequenceEqual(second));
+        Require(TaskbarPins.Entries([255]) is []);
+        for (var cut = 0; cut < list.Length; cut++) Require(TaskbarPins.Entries(list.AsSpan(0, cut)) is null);
+        Require(TaskbarPins.Entries([1, .. list]) is null); // Another version of Windows may use another list.
+        Require(TaskbarPins.Entries([0, 6, 0, 0, 0, 9, 0, 7, 8, 0, 0, 255]) is null && TaskbarPins.Entries([0, 255, 255, 255, 255, 1, 255]) is null);
+        Console.WriteLine("PASS applications of the taskbar");
     }
 
     private static void Glass()
