@@ -407,12 +407,12 @@ internal sealed class MainDock
         reading = true;
         try
         {
-            var (found, icons) = await DockFiles.Read(Shell.Downloads);
+            var (found, icons, drawn) = await DockFiles.Read(Shell.Downloads);
             var i = items.FindIndex(n => n.Kind == Kind.Downloads);
             if (i < 0 || !running || !wanted || menu?.IsOpen == true) return;
             var rest = DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i];
             (asked, filesAt, filesFront) = (items[i], DateTime.UtcNow, Native.GetForegroundWindow());
-            files.Show(screen, found, icons, window.Frame.X + (rest.X + rest.W / 2) * scale, floor - (Below + Tall) * scale - 1, () => Above(DockFiles.Tallest));
+            files.Show(screen, found, icons, drawn, window.Frame.X + (rest.X + rest.W / 2) * scale, floor - (Below + Tall) * scale - 1, () => Above(DockFiles.Tallest));
             face.InvalidateVisual();
         }
         finally { reading = false; }

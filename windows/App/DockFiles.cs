@@ -31,24 +31,32 @@ internal sealed class DockFiles() : DockList("최근에 받은 파일", "Dock �
     public bool Dragging { get; private set; }
 
     /// <summary>Reads the folder without holding up the Dock, because it can have thousands of files.</summary>
-    public static Task<(List<RecentFile> Files, ImageSource?[] Icons)> Read(string folder) => Task.Run(() =>
+    public static async Task<(List<RecentFile> Files, ImageSource?[] Icons, Task Drawn)> Read(string folder)
     {
-        var files = RecentFiles.In(folder, Most);
-        return (files, files.Select(f => (ImageSource?)Shell.Picture(f.Path, 96, false)).ToArray());
-    });
+        var files = await Task.Run(() => RecentFiles.In(folder, Most));
+        var icons = new ImageSource?[files.Count];
+        var drawn = Task.Run(() => { for (var i = 0; i < icons.Length; i++) icons[i] = Shell.Picture(files[i].Path, 96, false); });
+        // Windows can need seconds for the first icons. The names do not wait for them.
+        await Task.WhenAny(drawn, Task.Delay(150));
+        return (files, icons, drawn);
+    }
 
-    public void Show(DisplayInfo on, List<RecentFile> found, ImageSource?[] icons, double x, double edge, Func<Shot?> shot)
+    /// <param name="drawn">Ends when all icons are there.</param>
+    public void Show(DisplayInfo on, List<RecentFile> found, ImageSource?[] icons, Task drawn, double x, double edge, Func<Shot?> shot)
     {
         (files, pictures, now, pressed) = (found, icons, DateTime.Now, -1);
         AutomationProperties.SetHelpText(this, string.Join(", ", files.Select(f => f.Name)));
         InvalidateVisual();
         Show(on, x, x, edge, shot);
-        Preview(found, icons);
+        Preview(found, icons, drawn);
     }
 
     /// <summary>Photos and videos show what is in them as soon as Windows has made a small picture.</summary>
-    private async void Preview(List<RecentFile> of, ImageSource?[] icons)
+    private async void Preview(List<RecentFile> of, ImageSource?[] icons, Task drawn)
     {
+        await drawn;
+        if (files != of) return;
+        InvalidateVisual();
         for (var i = 0; i < of.Count; i++)
         {
             var file = of[i];

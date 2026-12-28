@@ -1337,7 +1337,10 @@ internal static class Suite
                 return;
             }
             Click(at);
-            Wait(1);
+            var asked = System.Diagnostics.Stopwatch.StartNew();
+            Wait(3, () => list.Open);
+            Say($"  the list of downloads opened {(list.Open ? $"after {asked.ElapsedMilliseconds} ms" : "not at all")}");
+            Wait(0.6);
             Say("  downloads: " + string.Join(", ", list.Files.Select(f => $"{f.Name} ({f.Details(DateTime.Now)})")));
             Check(list.Open && list.Files.Select(f => f.Name).SequenceEqual(sample.Take(5).Select(s => s.Name)), "the five newest files, without one that is not complete");
             if (!list.Open) return;
