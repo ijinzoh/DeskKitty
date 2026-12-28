@@ -98,7 +98,7 @@ internal sealed class SearchWindow : WidgetWindow
         shown.ReadApps();
     }
 
-    /// <summary>Takes the keyboard. Start and other parts of Windows let go of it only when both share their input for a moment.</summary>
+    /// <summary>Takes the keyboard, on the second try together with the application that has it. The Start menu never lets go.</summary>
     private void Front()
     {
         if (Native.SetForegroundWindow(Handle) && Native.GetForegroundWindow() == Handle) return;
