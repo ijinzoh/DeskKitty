@@ -28,6 +28,7 @@ internal sealed class FileSearch(CancellationToken closed)
         (Shell.Home, "홈"),
     ];
     private List<FoundFile>? walked;
+    private bool worked;
 
     /// <summary>The index does not answer.</summary>
     public bool Alone { get; private set; }
@@ -37,9 +38,17 @@ internal sealed class FileSearch(CancellationToken closed)
     {
         if (!Alone)
         {
-            try { return Ask(query); }
-            // The service is off, or the index does not know the folders.
-            catch (Exception e) when (e is OleDbException or InvalidOperationException or COMException) { Alone = true; }
+            try
+            {
+                var found = Ask(query);
+                worked = true;
+                return found;
+            }
+            catch (Exception e) when (e is OleDbException or InvalidOperationException or COMException)
+            {
+                if (worked) return []; // It is only busy. The next letter asks again.
+                Alone = true; // The service is off.
+            }
         }
         walked ??= FoundFile.Walk(Known.Take(3).Select(k => k.Folder).Where(Directory.Exists), 6, 20_000, closed);
         return [.. query.Pick(walked, f => f.Name, out _).Select(p => p.Item)];
