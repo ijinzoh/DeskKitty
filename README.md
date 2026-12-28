@@ -99,7 +99,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 
 위젯 10개와 보조 Dock이 들어 있습니다. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
 
-**작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수도 있습니다.** 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다. 위젯을 우클릭하고 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>을 누르면 켜집니다. 자세한 내용은 [Dock 사용법](windows/README.md#작업-표시줄-대신-쓰는-dock)에 있습니다.
+**작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수도 있습니다.** 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다. 새로 설치하면 켜져 있고, 위젯을 우클릭하고 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>을 누르면 켜고 끕니다. 자세한 내용은 [Dock 사용법](windows/README.md#작업-표시줄-대신-쓰는-dock)에 있습니다.
 
 <a href="windows/README.md#작업-표시줄-대신-쓰는-dock"><img src="windows/docs/dock.jpg" width="640" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a>
 
