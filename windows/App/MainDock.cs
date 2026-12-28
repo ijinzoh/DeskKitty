@@ -118,6 +118,7 @@ internal sealed class MainDock
 
     public void Stop()
     {
+        standard = null; // The taskbar is shown now, so its applications can change.
         if (running)
         {
             running = false;

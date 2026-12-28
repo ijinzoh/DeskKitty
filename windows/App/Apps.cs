@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 using DeskKitty.Core;
+using Microsoft.Win32;
 
 namespace DeskKitty;
 
@@ -218,22 +219,23 @@ internal static class Apps
         return [.. found.Select(p => (p.Key, p.Value)).OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    /// <summary>The programs kept on the taskbar, followed by a few that come with Windows.</summary>
+    /// <summary>What the taskbar keeps, in the same order. Without anything there, a few programs that come with Windows.</summary>
     public static List<string> Standard()
     {
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        string Store(string package, string otherwise = "") =>
-            Exists(Folder + package) ? Folder + package : otherwise;
-        List<string> items = [Explorer];
+        var items = new List<string>();
         void Add(string item)
         {
-            if (item.Length == 0 || !Exists(item) || items.Count >= 12) return;
+            if (item.Length == 0 || !Exists(item)) return;
             var target = Target(item);
             if (!items.Any(i => i.Equals(item, StringComparison.OrdinalIgnoreCase) || Target(i).Runs(target))) items.Add(item);
         }
-        var kept = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
-        if (Directory.Exists(kept)) foreach (var link in Directory.EnumerateFiles(kept, "*.lnk").Order()) Add(Lasting(link));
+        foreach (var pin in Pinned()) Add(pin);
+        if (items.Count > 0) return items;
+
+        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        string Store(string package, string otherwise = "") =>
+            Exists(Folder + package) ? Folder + package : otherwise;
+        Add(Explorer);
         Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe"));
         Add(Store("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", Path.Combine(windows, "notepad.exe")));
         Add(Store("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", Path.Combine(windows, @"System32\calc.exe")));
@@ -242,5 +244,25 @@ internal static class Apps
         Add(Store("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"));
         Add(Store("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"));
         return items;
+    }
+
+    /// <summary>The applications of the taskbar from left to right.</summary>
+    public static List<string> Pinned()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband");
+        if (key?.GetValue("Favorites") is byte[] list && TaskbarPins.Entries(list) is { } entries)
+            return [.. entries.Select(Pin).OfType<string>()];
+        // Shortcuts are also in a folder, but without their order and without Store apps.
+        var kept = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+        return Directory.Exists(kept) ? [.. Directory.EnumerateFiles(kept, "*.lnk").Order().Select(Lasting)] : [];
+    }
+
+    private static string? Pin(byte[] entry)
+    {
+        // The path of a shortcut or the identity of a Store app.
+        if (Native.SHGetNameFromIDList(entry, 0x80028000, out var name) != 0 || string.IsNullOrEmpty(name)) return null;
+        if (Path.IsPathFullyQualified(name)) return File.Exists(name) ? Lasting(name) : null;
+        return Folder + name[(name.LastIndexOf('\\') + 1)..];
     }
 }
