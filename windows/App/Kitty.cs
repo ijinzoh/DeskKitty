@@ -65,7 +65,7 @@ internal sealed partial class Kitty
         CreateTerminal(Piece.Terminal);
         editor = new(this);
         Dock = new();
-        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = MenuItems };
+        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = Commands };
 
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
         Weather.Clicked = OpenWeather;
@@ -351,13 +351,19 @@ internal sealed partial class Kitty
 
     public void OpenMenu() => Menus.OpenGlass(MenuItems());
 
-    /// <summary>The same three lines as on the Mac. The Dock shows them below what it has for Windows.</summary>
     public IEnumerable<object?> MenuItems()
     {
         var visible = Pieces.All.Where(S.Shows).ToList();
         yield return Menus.Status("DeskKitty  ·  " + (editor.Active ? "배치 편집 중" : visible.Count == 0 ? "위젯 꺼짐" : $"위젯 {visible.Count}개"),
             editor.Active ? 0x0a84ff : visible.Count == 0 ? 0x8e8e93 : 0x34c759);
         yield return Menus.Line();
+        foreach (var item in Commands()) yield return item;
+    }
+
+    /// <summary>The same three lines as on the Mac. The menu of the Windows button has them in a group.</summary>
+    private IEnumerable<object?> Commands()
+    {
+        var visible = Pieces.All.Where(S.Shows).ToList();
         if (editor.Active)
         {
             yield return Menus.Item("편집 완료", () => editor.End(true), icon: Icon.Check);

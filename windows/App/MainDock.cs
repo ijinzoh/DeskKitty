@@ -527,7 +527,7 @@ internal sealed class MainDock
         var at = new Point(x * scale, (High - Below - Tall) * scale - 1);
         menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, filed, clean), item?.Kind switch
         {
-            Kind.Start => [.. Power(), Menus.Line(), .. KittyItems()],
+            Kind.Start => [.. Power(), Menus.Line(), Menus.Group("DeskKitty", Icon.Cat, KittyItems())],
             Kind.App => AppMenu(item),
             Kind.Bin => [Menus.Item("열기", () => Shell.Open(BinFolder)), Menus.Item("휴지통 비우기…", () => Native.SHEmptyRecycleBinW(0, null, 0), enabled: binFull)],
             _ => [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)],

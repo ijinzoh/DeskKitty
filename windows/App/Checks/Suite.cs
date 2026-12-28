@@ -1083,9 +1083,9 @@ internal static class Suite
             Click(Resting(0), true);
             Check(dock.Menu.IsOpen && (string)((MenuItem)dock.Menu.Items[0]!).Header == "전원 끄기…", "the first line of the menu of the Start button turns the PC off");
             Pointed(dock, 0);
-            Check(dock.Menu.Items.OfType<MenuItem>().Any(i => ((string)i.Header).StartsWith("DeskKitty")) && Group(dock.Menu.Items, "위젯 관리").HasItems, "the menu of DeskKitty can be reached without the taskbar");
+            Check(Group(Group(dock.Menu.Items, "DeskKitty").Items, "위젯 관리").HasItems, "the menu of DeskKitty can be reached without the taskbar");
             Screen("19-dock-power");
-            foreach (var (name, picture) in new[] { ("위젯 관리", "44-dock-widgets"), ("더 보기", "45-dock-more"), ("잠금, 절전, 다시 시작", "46-dock-turn-off") })
+            foreach (var (name, picture) in new[] { ("DeskKitty", "44-dock-deskkitty"), ("잠금, 절전, 다시 시작", "48-dock-turn-off") })
             {
                 var group = Group(dock.Menu.Items, name);
                 group.IsSubmenuOpen = true;
@@ -2037,9 +2037,21 @@ internal static class Suite
 
     private static void MenusAndDialogs(Kitty kitty)
     {
+        SetCursorPos(500, 200);
         kitty.OpenMenu();
         var menu = Menu!;
-        Wait(0.3);
+        Wait(0.5);
+        Screen("45-menu");
+        foreach (var (name, picture) in new[] { ("위젯 관리", "46-menu-widgets"), ("더 보기", "47-menu-more") })
+        {
+            var group = Group(menu.Items, name);
+            group.IsSubmenuOpen = true;
+            Wait(0.5);
+            Check(group.IsSubmenuOpen, $"{name} opens beside the menu");
+            Screen(picture);
+            group.IsSubmenuOpen = false;
+            Wait(0.2);
+        }
         menu.IsOpen = false;
         Wait(0.3);
         // Opening a menu from any item must not throw while building the lists.
