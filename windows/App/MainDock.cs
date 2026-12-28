@@ -527,7 +527,7 @@ internal sealed class MainDock
         var at = new Point(x * scale, (High - Below - Tall) * scale - 1);
         menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, filed, clean), item?.Kind switch
         {
-            Kind.Start => [.. KittyItems(), Menus.Line(), .. Power()],
+            Kind.Start => [.. Power(), Menus.Line(), .. KittyItems()],
             Kind.App => AppMenu(item),
             Kind.Bin => [Menus.Item("열기", () => Shell.Open(BinFolder)), Menus.Item("휴지통 비우기…", () => Native.SHEmptyRecycleBinW(0, null, 0), enabled: binFull)],
             _ => [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)],
@@ -559,19 +559,18 @@ internal sealed class MainDock
         {
             if (Sheet.Confirm(title, "저장하지 않은 작업이 있으면 먼저 저장하세요.", accept)) Shell.Open(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), command, hidden: true);
         }
-        yield return Menus.Item("시작 메뉴 열기", () => Native.Press(0x5B), icon: Icon.Start);
-        yield return Menus.Item("빠른 설정 (와이파이, 소리)", () => Native.Press(0x5B, 0x41), icon: Icon.Wireless);
-        yield return Menus.Item("알림과 달력", () => Shell.Open("ms-actioncenter:"), icon: Icon.Bell);
-        yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
-        yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
-        yield return Menus.Line();
-        yield return Menus.Group("전원", Icon.Power,
+        // What is used most is at the top. A click on the button opens the Start menu, so that is not here.
+        yield return Menus.Item("전원 끄기…", () => Sure("PC를 끌까요?", "전원 끄기", "/s /hybrid /t 0"), icon: Icon.Power);
+        yield return Menus.Group("잠금, 절전, 다시 시작", Icon.Moon,
             Menus.Item("잠금", () => Native.LockWorkStation(), icon: Icon.Lock),
             Menus.Item("절전", () => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false), icon: Icon.Moon),
-            Menus.Line(),
-            Menus.Item("로그아웃…", () => Sure("로그아웃할까요?", "로그아웃", "/l"), icon: Icon.Leave),
             Menus.Item("다시 시작…", () => Sure("PC를 다시 시작할까요?", "다시 시작", "/r /t 0"), icon: Icon.Restart),
-            Menus.Item("전원 끄기…", () => Sure("PC를 끌까요?", "전원 끄기", "/s /hybrid /t 0"), icon: Icon.Power));
+            Menus.Item("로그아웃…", () => Sure("로그아웃할까요?", "로그아웃", "/l"), icon: Icon.Leave));
+        yield return Menus.Line();
+        yield return Menus.Item("빠른 설정 (와이파이, 소리)", () => Native.Press(0x5B, 0x41), icon: Icon.Wireless);
+        yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
+        yield return Menus.Item("알림과 달력", () => Shell.Open("ms-actioncenter:"), icon: Icon.Bell);
+        yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
     }
 
     private IEnumerable<object?> AppMenu(Item item)

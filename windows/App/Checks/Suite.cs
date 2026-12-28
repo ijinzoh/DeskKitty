@@ -920,7 +920,7 @@ internal static class Suite
         picker.Close();
         var sure = 0;
         OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { sure++; Wait(0.3); Screen("22-dock-turn-off"); s.Close(); });
-        Group(Group(MainDock.Power(), "전원").Items, "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
+        Group(MainDock.Power(), "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(1.5, () => sure > 0);
         OnSheet = null;
         Check(sure == 1, "turning the PC off asks first");
@@ -1081,11 +1081,11 @@ internal static class Suite
             Check(!Native.IsIconic(window), "dragging does not click");
 
             Click(Resting(0), true);
-            Check(dock.Menu.IsOpen && Group(Group(dock.Menu.Items, "전원").Items, "전원 끄기…").Icon is Geometry, "the Start button has a menu to turn the PC off");
+            Check(dock.Menu.IsOpen && (string)((MenuItem)dock.Menu.Items[0]!).Header == "전원 끄기…", "the first line of the menu of the Start button turns the PC off");
             Pointed(dock, 0);
-            Check(((string)((MenuItem)dock.Menu.Items[0]!).Header).StartsWith("DeskKitty") && Group(dock.Menu.Items, "위젯 관리").HasItems, "the menu of DeskKitty can be reached without the taskbar");
+            Check(dock.Menu.Items.OfType<MenuItem>().Any(i => ((string)i.Header).StartsWith("DeskKitty")) && Group(dock.Menu.Items, "위젯 관리").HasItems, "the menu of DeskKitty can be reached without the taskbar");
             Screen("19-dock-power");
-            foreach (var (name, picture) in new[] { ("위젯 관리", "44-dock-widgets"), ("더 보기", "45-dock-more"), ("전원", "46-dock-turn-off") })
+            foreach (var (name, picture) in new[] { ("위젯 관리", "44-dock-widgets"), ("더 보기", "45-dock-more"), ("잠금, 절전, 다시 시작", "46-dock-turn-off") })
             {
                 var group = Group(dock.Menu.Items, name);
                 group.IsSubmenuOpen = true;

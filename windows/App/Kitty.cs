@@ -351,7 +351,7 @@ internal sealed partial class Kitty
 
     public void OpenMenu() => Menus.OpenGlass(MenuItems());
 
-    /// <summary>The same three lines as on the Mac. The Dock shows them above what it has for Windows.</summary>
+    /// <summary>The same three lines as on the Mac. The Dock shows them below what it has for Windows.</summary>
     public IEnumerable<object?> MenuItems()
     {
         var visible = Pieces.All.Where(S.Shows).ToList();
