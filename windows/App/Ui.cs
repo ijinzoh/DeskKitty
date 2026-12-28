@@ -17,9 +17,9 @@ namespace DeskKitty;
 /// <summary>Menu building shared by the tray icon and the widgets.</summary>
 internal static class Menus
 {
-    public static MenuItem Item(string text, Action action, bool check = false, bool enabled = true)
+    public static MenuItem Item(string text, Action action, bool check = false, bool enabled = true, Geometry? icon = null)
     {
-        var item = new MenuItem { Header = text, IsChecked = check, IsEnabled = enabled };
+        var item = new MenuItem { Header = text, IsChecked = check, IsEnabled = enabled, Icon = icon };
         // Let the menu close first so that dialogs receive the keyboard focus.
         item.Click += (_, _) => item.Dispatcher.BeginInvoke(DispatcherPriority.Background, action);
         return item;
@@ -27,9 +27,19 @@ internal static class Menus
 
     public static MenuItem Title(string text) => new() { Header = text, IsEnabled = false, FontWeight = FontWeights.SemiBold };
 
-    public static MenuItem Group(string text, params IEnumerable<object?> items)
+    /// <summary>The first line of the menu of DeskKitty: a pill with a light. Only the menus of glass have it.</summary>
+    public static MenuItem Status(string text, int light)
     {
-        var group = new MenuItem { Header = text };
+        var item = new MenuItem { Header = text, IsEnabled = false, Background = Paint.Brush(light) };
+        item.SetResourceReference(FrameworkElement.StyleProperty, "Status");
+        return item;
+    }
+
+    public static MenuItem Group(string text, params IEnumerable<object?> items) => Group(text, null, items);
+
+    public static MenuItem Group(string text, Geometry? icon, params IEnumerable<object?> items)
+    {
+        var group = new MenuItem { Header = text, Icon = icon };
         foreach (var i in items) if (i is not null) group.Items.Add(i);
         return group;
     }
@@ -42,35 +52,48 @@ internal static class Menus
 
     private static readonly Lazy<ResourceDictionary> bubble = new(() => new() { Source = new("pack://application:,,,/DeskKitty;component/Bubble.xaml") });
 
+    /// <summary>The menu of DeskKitty at the pointer, of the same glass as the menus of the Dock.</summary>
+    public static ContextMenu OpenGlass(IEnumerable<object?> items)
+    {
+        var at = Displays.Cursor(out var screen);
+        return Open(new() { Placement = PlacementMode.MousePoint, HorizontalOffset = -Bubble.Shade, VerticalOffset = -Bubble.Shade },
+            "Loose", Shot.Take(screen, new(at.X - 900, at.Y - 700, 1800, 1400)), items);
+    }
+
+    private static ContextMenu Open(ContextMenu menu, string style, Shot? behind, IEnumerable<object?> items)
+    {
+        menu.Resources = bubble.Value;
+        menu.Style = (Style)bubble.Value[style];
+        Bubble.Behind = behind;
+        menu.Closed += (_, _) => { if (Bubble.Behind == behind) Bubble.Behind = null; };
+        return Open(menu, items);
+    }
+
     /// <summary>A menu of the Dock: a bubble right above a point of a window, with its tail at the point.</summary>
     /// <param name="behind">The screen without the menu, for the glass.</param>
     public static ContextMenu OpenAbove(UIElement target, Point at, Shot? behind, IEnumerable<object?> items)
     {
         var menu = new ContextMenu
         {
-            Resources = bubble.Value, Style = (Style)bubble.Value["Menu"],
             Placement = PlacementMode.Custom, PlacementTarget = target, PlacementRectangle = new(at.X, at.Y, 1, 1),
             CustomPopupPlacementCallback = (own, part, _) => [new(new((part.Width - own.Width) / 2, -own.Height), PopupPrimaryAxis.Horizontal)],
         };
         // At the edge of the screen the menu is moved, but its tail stays at the point.
         menu.Opened += (_, _) =>
         {
-            Room(menu);
             if (menu.Template.FindName("Shape", menu) is Bubble shape) shape.Tip = shape.PointFromScreen(target.PointToScreen(at)).X;
         };
-        Bubble.Behind = behind;
-        menu.Closed += (_, _) => { if (Bubble.Behind == behind) Bubble.Behind = null; };
-        return Open(menu, items);
+        return Open(menu, "Menu", behind, items);
     }
 
-    /// <summary>The names in a menu with a tick start at the same place.</summary>
+    /// <summary>The names in a menu with icons or a tick start at the same place.</summary>
     private static void Room(ItemsControl menu)
     {
         var items = menu.Items.OfType<MenuItem>().ToList();
-        var ticks = items.Exists(i => i.IsChecked);
+        var room = items.Exists(i => i.IsChecked || i.Icon is not null);
         foreach (var i in items)
         {
-            i.Tag = ticks ? "tick" : null;
+            i.Tag = room ? "room" : null;
             Room(i);
         }
     }
@@ -78,6 +101,7 @@ internal static class Menus
     private static ContextMenu Open(ContextMenu menu, IEnumerable<object?> items)
     {
         foreach (var i in items) if (i is not null) menu.Items.Add(i);
+        Room(menu);
 #if DESKKITTY_TESTS
         Checks.Suite.Menu = menu;
 #endif

@@ -180,7 +180,7 @@ internal static class Suite
     {
         void Flip(string name)
         {
-            var menu = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
+            var menu = Group(kitty.MenuItems(), "위젯 관리");
             menu.Items.OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
             Wait(0.3);
         }
@@ -411,7 +411,7 @@ internal static class Suite
             Check(Menu is { IsOpen: true }, $"{when}: menu opens");
             if (Menu is { IsOpen: true } menu)
             {
-                var group = menu.Items.OfType<MenuItem>().First(i => (string)i.Header == "위젯 설정");
+                var group = Group(menu.Items, "위젯 관리");
                 SetCursorPos(Pixel(group, 60, 12).X, Pixel(group, 60, 12).Y);
                 Wait(0.9);
                 Check(group.IsSubmenuOpen, $"{when}: submenu opens");
@@ -762,7 +762,7 @@ internal static class Suite
         {
             Check(kitty.Shelf.Entries.Count == 0, "the shelf starts empty");
             Choose(() => Tap(kitty.Shelf, new(0, 0, kitty.Shelf.ActualWidth, kitty.Shelf.ActualHeight)), "첫 폴더", "19-choose-folder");
-            var add = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "보관함 관리").Items.OfType<MenuItem>().First(i => (string)i.Header == "폴더 추가…");
+            var add = Group(Group(kitty.MenuItems(), "위젯 관리").Items, "보관함 관리").Items.OfType<MenuItem>().First(i => (string)i.Header == "폴더 추가…");
             Choose(() =>
             {
                 add.RaiseEvent(new(MenuItem.ClickEvent));
@@ -920,7 +920,7 @@ internal static class Suite
         picker.Close();
         var sure = 0;
         OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { sure++; Wait(0.3); Screen("22-dock-turn-off"); s.Close(); });
-        MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
+        Group(Group(MainDock.Power(), "전원").Items, "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(1.5, () => sure > 0);
         OnSheet = null;
         Check(sure == 1, "turning the PC off asks first");
@@ -1081,10 +1081,20 @@ internal static class Suite
             Check(!Native.IsIconic(window), "dragging does not click");
 
             Click(Resting(0), true);
-            Check(dock.Menu.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "전원 끄기…"), "the Start button has a menu to turn the PC off");
+            Check(dock.Menu.IsOpen && Group(Group(dock.Menu.Items, "전원").Items, "전원 끄기…").Icon is Geometry, "the Start button has a menu to turn the PC off");
             Pointed(dock, 0);
-            Check(dock.Menu.Items.OfType<MenuItem>().Last().Header is "DeskKitty 메뉴…", "the menu of DeskKitty can be reached without the taskbar");
+            Check(((string)((MenuItem)dock.Menu.Items[0]!).Header).StartsWith("DeskKitty") && Group(dock.Menu.Items, "위젯 관리").HasItems, "the menu of DeskKitty can be reached without the taskbar");
             Screen("19-dock-power");
+            foreach (var (name, picture) in new[] { ("위젯 관리", "44-dock-widgets"), ("더 보기", "45-dock-more"), ("전원", "46-dock-turn-off") })
+            {
+                var group = Group(dock.Menu.Items, name);
+                group.IsSubmenuOpen = true;
+                Wait(0.5);
+                Check(group.IsSubmenuOpen && ((Bubble)group.Template.FindName("Beside", group)).Placed, $"{name} opens beside the menu");
+                Screen(picture);
+                group.IsSubmenuOpen = false;
+                Wait(0.2);
+            }
             dock.Menu.IsOpen = false;
             Wait(0.5);
 
@@ -1572,7 +1582,7 @@ internal static class Suite
         var general = kitty.Todos.Open.Count;
         var before = kitty.Frames;
         Check(!kitty.Window(Piece.Today).IsVisible, "today's list starts switched off");
-        var toggles = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
+        var toggles = Group(kitty.MenuItems(), "위젯 관리");
         toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "To do list").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(0.5);
         Check(kitty.Window(Piece.Today).IsVisible && kitty.Window(Piece.Reminders).IsVisible, "both lists are visible");
@@ -2023,9 +2033,12 @@ internal static class Suite
         Check(!kitty.Window(Piece.Today).IsVisible, "switched off again");
     }
 
+    private static MenuItem Group(System.Collections.IEnumerable items, string name) => items.OfType<MenuItem>().First(i => (string)i.Header == name);
+
     private static void MenusAndDialogs(Kitty kitty)
     {
-        var menu = Menus.Open(kitty.MenuItems());
+        kitty.OpenMenu();
+        var menu = Menu!;
         Wait(0.3);
         menu.IsOpen = false;
         Wait(0.3);

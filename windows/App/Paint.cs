@@ -127,7 +127,24 @@ internal static class Icon
     public static readonly Geometry Muted = Shape("M4,9.5 V14.5 H7.5 L12,18.5 V5.5 L7.5,9.5 Z M16,9.5 L21,14.5 M21,9.5 L16,14.5");
     public static readonly Geometry Battery = Shape("M5,7 H16 A3,3 0 0 1 19,10 V14 A3,3 0 0 1 16,17 H5 A3,3 0 0 1 2,14 V10 A3,3 0 0 1 5,7 Z M22,11 V13");
 
-    private static readonly Geometry CloudShape = Shape("M6.6,19.5 A4.9,4.9 0 0 1 6,9.8 A6.3,6.3 0 0 1 18,9.1 A5.3,5.3 0 0 1 17.6,19.5 Z");
+    // Menus
+    public static readonly Geometry Widgets = Shape("M5,4.5 H9.5 A1.5,1.5 0 0 1 11,6 V18 A1.5,1.5 0 0 1 9.5,19.5 H5 A1.5,1.5 0 0 1 3.5,18 V6 A1.5,1.5 0 0 1 5,4.5 Z M15.5,4.5 H19 A1.5,1.5 0 0 1 20.5,6 V8.5 A1.5,1.5 0 0 1 19,10 H15.5 A1.5,1.5 0 0 1 14,8.5 V6 A1.5,1.5 0 0 1 15.5,4.5 Z M15.5,13 H19 A1.5,1.5 0 0 1 20.5,14.5 V18 A1.5,1.5 0 0 1 19,19.5 H15.5 A1.5,1.5 0 0 1 14,18 V14.5 A1.5,1.5 0 0 1 15.5,13 Z");
+    public static readonly Geometry Sliders = Shape("M3,6 H13 M17.4,6 H21 M15.2,3.8 A2.2,2.2 0 1 1 15.19,3.8 Z M3,12 H6.6 M11,12 H21 M8.8,9.8 A2.2,2.2 0 1 1 8.79,9.8 Z M3,18 H13 M17.4,18 H21 M15.2,15.8 A2.2,2.2 0 1 1 15.19,15.8 Z");
+    public static readonly Geometry Dots = Shape("M12,3 A9,9 0 1 1 11.99,3 Z M7.9,12 H8 M12,12 H12.1 M16.1,12 H16.2");
+    public static readonly Geometry Start = Shape("M4,4 H10.5 V10.5 H4 Z M13.5,4 H20 V10.5 H13.5 Z M4,13.5 H10.5 V20 H4 Z M13.5,13.5 H20 V20 H13.5 Z");
+    public static readonly Geometry Bell = Shape("M6,16.5 C7,15 7,13 7,10.5 A5,5 0 0 1 17,10.5 C17,13 17,15 18,16.5 Z M10,19.5 A2.3,2.3 0 0 0 14,19.5 M12,3.4 V5.4");
+    public static readonly Geometry Gear = Shape("M10.3,5.1 L10.7,2.5 L13.3,2.5 L13.7,5.1 L15.7,5.9 L17.8,4.4 L19.6,6.2 L18.1,8.3 L18.9,10.3 L21.5,10.7 L21.5,13.3 L18.9,13.7 L18.1,15.7 L19.6,17.8 L17.8,19.6 L15.7,18.1 L13.7,18.9 L13.3,21.5 L10.7,21.5 L10.3,18.9 L8.3,18.1 L6.2,19.6 L4.4,17.8 L5.9,15.7 L5.1,13.7 L2.5,13.3 L2.5,10.7 L5.1,10.3 L5.9,8.3 L4.4,6.2 L6.2,4.4 L8.3,5.9 Z M12,8.9 A3.1,3.1 0 1 1 11.99,8.9 Z");
+    public static readonly Geometry Pulse = Shape("M2.8,12.5 H7 L10,5 L14,19 L16.8,12.5 H21.2");
+    public static readonly Geometry Power = Shape("M12,3 V11.5 M7.2,6 A8,8 0 1 0 16.8,6");
+    public static readonly Geometry Lock = Shape("M7,10.5 H17 A1.8,1.8 0 0 1 18.8,12.3 V18.2 A1.8,1.8 0 0 1 17,20 H7 A1.8,1.8 0 0 1 5.2,18.2 V12.3 A1.8,1.8 0 0 1 7,10.5 Z M8,10.5 V7.8 A4,4 0 0 1 16,7.8 V10.5");
+    public static readonly Geometry Moon = Shape("M19.8,14.2 A8.2,8.2 0 1 1 9.8,4.2 A6.6,6.6 0 0 0 19.8,14.2 Z");
+    public static readonly Geometry Leave = Shape("M10,4 H6.5 A2,2 0 0 0 4.5,6 V18 A2,2 0 0 0 6.5,20 H10 M10,12 H20.5 M16.5,8 L20.5,12 L16.5,16");
+    public static readonly Geometry Folder = Shape("M3.5,7 A2,2 0 0 1 5.5,5 H9.2 L11.4,7.4 H18.5 A2,2 0 0 1 20.5,9.4 V17 A2,2 0 0 1 18.5,19 H5.5 A2,2 0 0 1 3.5,17 Z");
+    public static readonly Geometry Pencil = Shape("M4.5,19.5 L5.4,15.4 L16.2,4.6 A1.7,1.7 0 0 1 18.6,4.6 L19.4,5.4 A1.7,1.7 0 0 1 19.4,7.8 L8.6,18.6 Z M14.4,6.4 L17.6,9.6");
+    public static readonly Geometry Get = Shape("M12,4 V15 M7.5,10.8 L12,15.2 L16.5,10.8 M4.5,19.5 H19.5");
+    public static readonly Geometry Layers = Shape("M12,3.8 L20.5,8.5 L12,13.2 L3.5,8.5 Z M4,13 L12,17.4 L20,13");
+
+    public static readonly Geometry CloudShape = Shape("M6.6,19.5 A4.9,4.9 0 0 1 6,9.8 A6.3,6.3 0 0 1 18,9.1 A5.3,5.3 0 0 1 17.6,19.5 Z");
 
     private static Geometry Shape(string path)
     {
