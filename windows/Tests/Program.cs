@@ -46,6 +46,7 @@ internal static class Program
         Memory();
         Glass();
         Pins();
+        Titles();
         Dock();
         return 0;
     }
@@ -529,6 +530,16 @@ internal static class Program
         Require(TaskbarPins.Entries([1, .. list]) is null); // Another version of Windows may use another list.
         Require(TaskbarPins.Entries([0, 6, 0, 0, 0, 9, 0, 7, 8, 0, 0, 255]) is null && TaskbarPins.Entries([0, 255, 255, 255, 255, 1, 255]) is null);
         Console.WriteLine("PASS applications of the taskbar");
+    }
+
+    private static void Titles()
+    {
+        Require(WindowTitle.Short("네이버 메일 - Chrome", "Chrome") == "네이버 메일");
+        Require(WindowTitle.Short("Mail - Inbox - Google Chrome", "Chrome") == "Mail - Inbox" && WindowTitle.Short("Mail - Chrome", "Google Chrome") == "Mail");
+        Require(WindowTitle.Short("Mail - Microsoft\u200b Edge", "Microsoft Edge") == "Mail");
+        Require(WindowTitle.Short("a - b", "Chrome") == "a - b" && WindowTitle.Short("Chrome", "Chrome") == "Chrome" && WindowTitle.Short(" - Chrome", "Chrome") == "- Chrome");
+        Require(WindowTitle.Short("", "메모장") == "메모장" && WindowTitle.Short("Mail - x", "") == "Mail - x");
+        Console.WriteLine("PASS titles of windows");
     }
 
     private static void Glass()

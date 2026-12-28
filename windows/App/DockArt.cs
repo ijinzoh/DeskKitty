@@ -109,17 +109,16 @@ internal static class DockArt
         g.DrawRoundedRectangle(null, Paint.Line(Paint.White, 0.35, line), new(line / 2, line / 2, Pixels - line, Pixels - line), Pixels * Corner - line / 2, Pixels * Corner - line / 2);
     }
 
-    /// <summary>The Windows button: four panes on a tile like the others.</summary>
-    public static ImageSource Start { get; } = Draw(Pixels, Pixels, g =>
+    /// <summary>
+    /// The Windows button: only the four panes. Without a tile it does not look like one more application.
+    /// </summary>
+    public static void Start(DrawingContext g, Rect r, int ink, double alpha)
     {
-        Plate(g, false);
-        Edge(g);
-        const double side = Pixels * 0.235, gap = Pixels * 0.026;
-        var blue = new LinearGradientBrush(Color.FromRgb(0x35, 0xb4, 0xf5), Color.FromRgb(0x05, 0x6f, 0xd6), new Point(0, 0), new Point(Pixels, Pixels)) { MappingMode = BrushMappingMode.Absolute };
-        foreach (var x in new[] { Pixels / 2 - gap / 2 - side, Pixels / 2 + gap / 2 })
-            foreach (var y in new[] { Pixels / 2 - gap / 2 - side, Pixels / 2 + gap / 2 })
-                g.DrawRoundedRectangle(blue, null, new(x, y, side, side), 5, 5);
-    });
+        double side = r.Width * 0.255, gap = r.Width * 0.034;
+        foreach (var x in new[] { r.X + r.Width / 2 - gap / 2 - side, r.X + r.Width / 2 + gap / 2 })
+            foreach (var y in new[] { r.Y + r.Height / 2 - gap / 2 - side, r.Y + r.Height / 2 + gap / 2 })
+                g.Pill(new(x, y, side, side), r.Width * 0.032, Paint.Brush(ink, alpha));
+    }
 
     /// <summary>The part that is not transparent, whether it is a full square, and how bright it is.</summary>
     private static (Int32Rect Seen, bool Filled, double Light) Measure(BitmapSource source)

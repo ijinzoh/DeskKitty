@@ -898,7 +898,11 @@ internal static class Suite
         Wait(8, () => { program.Refresh(); return program.MainWindowHandle != 0; });
         window = program.MainWindowHandle;
         Native.SetWindowPos(window, 0, 200, 200, 0, 0, 1 | 0x40);
-        try { UseDock(kitty, dock, window); }
+        try
+        {
+            UseDock(kitty, dock, window);
+            SeveralWindows(dock, window);
+        }
         finally { program.Kill(); }
 
         var picker = AppPicker.Open(dock, d);
@@ -1095,6 +1099,103 @@ internal static class Suite
             Key(0x1B);
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
+        }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetWindowTextW(nint window, string text);
+
+    /// <summary>An application with three windows shows them above its icon, and a click goes to one of them.</summary>
+    private static void SeveralWindows(MainDock dock, nint first)
+    {
+        int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(first));
+        var list = dock.Windows;
+        var more = new List<Process>();
+        void Away() { SetCursorPos(900, 300); Wait(0.8); }
+        try
+        {
+            Away();
+            var at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(0.8);
+            Check(!list.Open, "one window only shows the name");
+            Away();
+            for (var i = 0; i < 2; i++)
+            {
+                var next = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
+                more.Add(next);
+                Wait(8, () => { next.Refresh(); return next.MainWindowHandle != 0; });
+                Native.SetWindowPos(next.MainWindowHandle, 0, 320 + 120 * i, 200, 0, 0, 1 | 0x40);
+            }
+            string[] titles = ["유튜브", "네이버 메일", "과제 자료 검색"];
+            nint[] windows = [first, .. more.Select(m => m.MainWindowHandle)];
+            for (var i = 0; i < 3; i++) SetWindowTextW(windows[i], titles[i]);
+            Wait(4, () => dock.Items[App()].Windows.Count == 3);
+            Check(dock.Items[App()].Windows.Count == 3, "three windows of one application");
+
+            at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(0.1);
+            Check(!list.Open, "not while the pointer only passes");
+            Wait(0.9);
+            Check(list.Open && list.Rows.Select(r => r.Title).Order().SequenceEqual(titles.Order()), $"the windows are above the icon: {string.Join(", ", list.Rows.Select(r => r.Title))}");
+            if (!list.Open) return;
+            Check(Math.Abs(list.Tip - dock.Middle(App()).X) <= 3, $"the list points at the icon, {list.Tip:0} and {dock.Middle(App()).X}");
+            Screen("36-dock-windows");
+            var to = list.Middle(1);
+            if (At(to) != list.Window.Handle)
+            {
+                Say($"  not checked: {ClassOf(At(to))} covers the list");
+                return;
+            }
+            // Slowly, so that it also crosses what is between the icon and the list.
+            var from = dock.Middle(App());
+            for (var i = 1; i <= 30; i++) { SetCursorPos(from.X + (to.X - from.X) * i / 30, from.Y + (to.Y - from.Y) * i / 30); Wait(0.03); }
+            Wait(0.6);
+            Check(list.Open && list.Hover == 1, $"the pointer reaches a window in the list, {list.Hover}");
+            Check(dock.Slots[App()].W > DockLayout.Icon + DockLayout.Swell * 0.8, "the icon stays large meanwhile");
+            Screen("37-dock-windows-chosen");
+            var chosen = list.Rows[1].Window;
+            Check(Native.GetForegroundWindow() != chosen, "another window is in front");
+            Click(to);
+            Wait(1);
+            Check(Native.GetForegroundWindow() == chosen && !list.Open, "a click goes to the window and closes the list");
+
+            // A minimized window comes back.
+            Away();
+            ShowWindow(chosen, 6);
+            Wait(1);
+            at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(1);
+            var row = list.Rows.ToList().FindIndex(r => r.Window == chosen);
+            Check(list.Open && row >= 0, "a minimized window is in the list");
+            Click(list.Middle(row));
+            Wait(1);
+            Check(!Native.IsIconic(chosen), "a click brings a minimized window back");
+
+            Away();
+            SetCursorPos(at.X, at.Y);
+            Wait(1);
+            Check(list.Open, "the list opens again");
+            Click(dock.Middle(App()), true);
+            Wait(0.5);
+            Check(!list.Open && dock.Menu!.IsOpen, "a right click opens the menu instead");
+            Pointed(dock, App());
+            Screen("38-dock-menu-after-windows");
+            dock.Menu!.IsOpen = false;
+            Away();
+            at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(1);
+            Check(list.Open);
+            Away();
+            Check(!list.Open, "the list goes away with the pointer");
+        }
+        finally
+        {
+            foreach (var m in more) m.Kill();
+            SetCursorPos(900, 300);
+            Wait(0.8);
         }
     }
 
