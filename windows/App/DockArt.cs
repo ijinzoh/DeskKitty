@@ -37,7 +37,35 @@ internal static class DockArt
     private static ImageSource? Get(string icon, bool tile)
     {
         if (Made.TryGetValue((icon, tile), out var known)) return known;
-        return Made[(icon, tile)] = Shell.Icon(icon, Pixels) is BitmapSource image ? Make(image, tile) : null;
+        var image = Shell.Icon(icon, Pixels) as BitmapSource;
+        if (image is not null && Framed(image)) image = Shell.Icon(icon, 48) as BitmapSource ?? image;
+        return Made[(icon, tile)] = image is null ? null : Make(image, tile);
+    }
+
+    /// <summary>
+    /// Windows puts an icon that only has small sizes in the middle of a large, empty picture with a frame.
+    /// The area between the frame and the middle then has a single light color or none.
+    /// </summary>
+    public static bool Framed(BitmapSource source)
+    {
+        var image = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        int w = image.PixelWidth, h = image.PixelHeight;
+        var bits = new byte[w * h * 4];
+        image.CopyPixels(bits, w * 4, 0);
+        static bool Middle(double at) => at is > 0.3 and < 0.7;
+        static bool Between(double at) => at is > 0.08 and < 0.36 or > 0.64 and < 0.92;
+        int low = 255, high = 0, clear = 0, count = 0;
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                double across = (double)x / w, down = (double)y / h;
+                if (!(Middle(across) && Between(down) || Middle(down) && Between(across))) continue;
+                var i = (y * w + x) * 4;
+                count++;
+                if (bits[i + 3] < 24) clear++;
+                else for (var c = 0; c < 3; c++) (low, high) = (Math.Min(low, bits[i + c]), Math.Max(high, bits[i + c]));
+            }
+        return clear == count || clear == 0 && low > 200 && high - low < 34;
     }
 
     private static BitmapSource Make(BitmapSource image, bool tile)
@@ -59,8 +87,8 @@ internal static class DockArt
                 Plate(g, light > 0.86);
                 Edge(g);
             }
-            // Old icons are small pictures. They stay small instead of becoming blurred.
-            var room = Math.Min(Pixels * (tile ? 0.7 : 0.98), Math.Max(seen.Width, seen.Height) * 2.4);
+            // Old icons are small pictures. They stay a little smaller instead of becoming blurred.
+            var room = Math.Min(Pixels * (tile ? 0.7 : 0.98), Math.Max(Pixels * 0.42, Math.Max(seen.Width, seen.Height) * 4));
             var k = room / Math.Max(seen.Width, seen.Height);
             double w = seen.Width * k, h = seen.Height * k;
             g.DrawImage(new CroppedBitmap(image, seen), new((Pixels - w) / 2, tile ? (Pixels - h) / 2 : Pixels * 0.99 - h - (Pixels * 0.98 - h) / 2, w, h));

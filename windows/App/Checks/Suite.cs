@@ -912,6 +912,7 @@ internal static class Suite
         Wait(1.5, () => sure > 0);
         OnSheet = null;
         Check(sure == 1, "turning the PC off asks first");
+        FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
     }
 
@@ -1009,6 +1010,43 @@ internal static class Suite
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
         }
+    }
+
+    /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>
+    private static void FullDock(Kitty kitty, MainDock dock)
+    {
+        Settings.Now.DockItems = [.. Apps.Standard().Concat(Apps.Installed().Select(a => a.Item)).Distinct().Take(34)];
+        kitty.Apply();
+        Wait(1);
+        var d = Displays.Primary;
+        Check(dock.Scale < Settings.Now.DockSize / 100.0, $"the Dock is full, scale {dock.Scale:0.00}");
+        double Wide() => dock.Window.Frame.W / dock.Scale;
+        var small = dock.Items.Where(i => i.Kind == MainDock.Kind.App && Shell.Icon(i.Icon, 256) is BitmapSource b && DockArt.Framed(b)).ToList();
+        Say($"  small icons: {string.Join(", ", small.Select(i => i.Name))}");
+        foreach (var item in small) Check(DockArt.Tile(item.Icon) is BitmapSource b && !DockArt.Framed(b), $"the icon of {item.Name} is large enough");
+        SetCursorPos((int)(d.Frame.MidX * d.Scale), (int)(d.Frame.MidY * d.Scale)); // Icons near the pointer push the others aside.
+        Wait(0.7);
+        var (first, last) = (dock.Middle(0), dock.Middle(dock.Items.Count - 1));
+        for (var i = 0; i <= 8; i++)
+        {
+            SetCursorPos(first.X + (last.X - first.X) * i / 8, first.Y);
+            Wait(0.5);
+            var slots = dock.Slots;
+            var (from, to) = (slots[0].X - MainDock.Pad, slots[^1].X + slots[^1].W + MainDock.Pad);
+            Check(from >= 0 && to <= Wide(), $"both ends are on the screen with the pointer at {i} of 8: {from:0} to {to:0} of {Wide():0}");
+            if (i == 0) Check(slots[0].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the Start button has grown, {slots[0].W:0}");
+            if (i is 0 or 4) OnWallpaper(dock, i == 0 ? "26-dock-full-start" : "27-dock-full");
+            if (i == 4)
+            {
+                Check(slots.Max(s => s.W) is var most && slots.Any(s => s.W < most && s.W > DockLayout.Icon), "the icons have grown");
+                Screen("28-dock-full-screen");
+            }
+        }
+        Say($"  {dock.Items.Count} items, scale {dock.Scale:0.00}, {d.Frame.W} wide");
+        SetCursorPos(first.X, first.Y - 400);
+        Settings.Now.DockItems = null;
+        kitty.Apply();
+        Wait(0.6);
     }
 
     private static void HidesByItself(Kitty kitty, MainDock dock, (nint State, Box Work) before)
