@@ -67,10 +67,12 @@ internal sealed class MainDock
     private Shot? clean;
     private Scenery? behind;
     private DateTime covered;
-    private bool running, animating, wanted, binFull, bright;
+    private bool running, animating, touching, wanted, binFull, bright;
     private string drawn = "";
     private DateTime? entered;
-    private DateTime last, until;
+    private DateTime last, until, judged, stirred, counted;
+    private Native.POINT seen;
+    private Vec? followed;
     /// <summary>The icon under the pointer, since when, and whether its list was closed by a click.</summary>
     private Item? aimed;
     private DateTime aimedAt, touched;
@@ -212,10 +214,15 @@ internal sealed class MainDock
         next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
         if (S.DockDownloads) next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Bin, "휴지통", BinFolder));
-        var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
-        var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
-        if (full != binFull) DockArt.Forget(BinFolder);
-        binFull = full;
+        // Windows counts every deleted file for the answer.
+        if ((DateTime.UtcNow - counted).TotalSeconds > 3)
+        {
+            counted = DateTime.UtcNow;
+            var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
+            var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
+            if (full != binFull) DockArt.Forget(BinFolder);
+            binFull = full;
+        }
         items = next;
         var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}"))
             + $"{DateTime.Now:yyyyMMddHHmm}{binFull}{status.Network}{status.Muted}{status.Battery}{status.Charging}";
@@ -282,7 +289,15 @@ internal sealed class MainDock
     private void Poll()
     {
         Taskbar.Keep();
-        if (!animating) Step(DateTime.UtcNow);
+        if (animating) return;
+        var now = DateTime.UtcNow;
+        Native.GetCursorPos(out var p);
+        var still = p.X == seen.X && p.Y == seen.Y && open == (wanted ? 1 : 0) && swell == 0 && !touching && !(S.DockAutoHide && wanted)
+            && !list.Open && !Asking && dragged is null && entered is null;
+        // Nothing happens most of the time. Another application can still fill the screen.
+        if (still && (now - judged).TotalSeconds < 0.25) return;
+        (seen, judged) = (p, now);
+        Step(now);
     }
 
     private void Rendered(object? sender, EventArgs e) => Step(DateTime.UtcNow);
@@ -347,8 +362,11 @@ internal sealed class MainDock
         Aim(hover, now);
         if (open == 0 && !wanted) window.SetVisible(false);
         corner.Show(Clock ? open : 0);
-        if (over || open != oldOpen || swell != oldSwell) face.InvalidateVisual();
-        Animate(running && (over || open != (wanted ? 1 : 0) || swell > 0));
+        touching = over;
+        if (at != followed) (followed, stirred) = (at, now);
+        var moving = over && (now - stirred).TotalSeconds < 0.4; // A pointer that rests on the Dock costs nothing.
+        if (moving || open != oldOpen || swell != oldSwell) face.InvalidateVisual();
+        Animate(running && (moving || open != (wanted ? 1 : 0) || swell != (over && S.DockGrow ? 1 : 0)));
     }
 
     private int Aimed => items.FindIndex(i => Alike(aimed, i));

@@ -59,10 +59,13 @@ public static class Compat
             path.Length > (Path.GetPathRoot(path)?.Length ?? 0) ? path.TrimEnd('\\', '/') : path;
     }
 
+    private static readonly int Own = Id();
+    private static int Id() { using var me = Process.GetCurrentProcess(); return me.Id; }
+
     extension(Environment)
     {
         public static string ProcessPath => System.Reflection.Assembly.GetEntryAssembly()!.Location;
-        public static int ProcessId { get { using var me = Process.GetCurrentProcess(); return me.Id; } }
+        public static int ProcessId => Own;
     }
 
     extension(Process)
