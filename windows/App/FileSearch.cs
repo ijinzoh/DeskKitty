@@ -12,7 +12,7 @@ namespace DeskKitty;
 
 /// <summary>
 /// Files and folders by name, for one search window. It asks the index that Windows keeps anyway.
-/// Where somebody has switched that off, it reads the folders people use, once.
+/// The index learns of new files late, so it also reads the names in the folders people use, once.
 /// </summary>
 internal sealed class FileSearch(CancellationToken closed)
 {
@@ -28,7 +28,7 @@ internal sealed class FileSearch(CancellationToken closed)
         (Shell.Home, "홈"),
     ];
     private List<FoundFile>? walked;
-    private bool worked;
+    private bool worked, deep;
 
     /// <summary>The index does not answer.</summary>
     public bool Alone { get; private set; }
@@ -36,23 +36,34 @@ internal sealed class FileSearch(CancellationToken closed)
     /// <summary>Everything with the words in its name, not in order. Not for the thread of the windows.</summary>
     public List<FoundFile> Find(Query query)
     {
+        List<FoundFile> found = [];
         if (!Alone)
         {
             try
             {
-                var found = Ask(query);
+                found = Ask(query);
                 worked = true;
-                return found;
             }
             catch (Exception e) when (e is OleDbException or InvalidOperationException or COMException)
             {
-                if (worked) return []; // It is only busy. The next letter asks again.
-                Alone = true; // The service is off.
+                Alone = !worked; // The service is off. Otherwise it is only busy, and the next letter asks again.
             }
         }
-        walked ??= FoundFile.Walk(Known.Take(3).Select(k => k.Folder).Where(Directory.Exists), 6, 20_000, closed);
-        return [.. query.Pick(walked, f => f.Name, out _).Select(p => p.Item)];
+        // Without the index it looks deeper.
+        if (walked is null || (Alone && !deep))
+        {
+            deep = Alone;
+            walked = FoundFile.Walk(Known.Take(3).Select(k => k.Folder).Where(Directory.Exists), deep ? 6 : 1, deep ? 20_000 : 4_000, closed);
+        }
+        var known = new HashSet<string>(found.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
+        found.AddRange(query.Pick(walked, f => f.Name, out _).Select(p => p.Item).Where(f => !known.Contains(f.Path)));
+        return found;
     }
+
+#if DESKKITTY_TESTS
+    /// <summary>What the index alone answers.</summary>
+    public static List<FoundFile> Indexed(string text) => Ask(new(text));
+#endif
 
     private static List<FoundFile> Ask(Query query)
     {

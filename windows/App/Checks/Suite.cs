@@ -931,7 +931,7 @@ internal static class Suite
                 Chord(0x41);
                 Write(text);
             }
-            Check(Displays.Primary.Work.Contains(search.Frame), $"search window {search.Frame} in {Displays.Primary.Work}");
+            Check(Displays.Primary.Work.Contains(search.Frame.Inset(Bubble.Shade)), $"search window {search.Frame} in {Displays.Primary.Work}");
             Screen("26-search");
 
             // A new file is in the index of Windows after some seconds.
@@ -942,6 +942,16 @@ internal static class Suite
                 Wait(3, () => search.Answered);
             } while (search.Rows.Count < 4 && waited.Elapsed.TotalSeconds < 40);
             Say($"  files after {waited.Elapsed.TotalSeconds:0.0} s, index {!search.Alone}: {string.Join(", ", search.Rows)}");
+            foreach (var word in new[] { "과제", "a", "runner", "Documents", "Notepad" })
+            {
+                var asking = System.Diagnostics.Stopwatch.StartNew();
+                try
+                {
+                    var all = FileSearch.Indexed(word);
+                    Say($"  the index has {all.Count} for {word} in {asking.ElapsedMilliseconds} ms: {string.Join(", ", all.Take(3).Select(f => f.Path))}");
+                }
+                catch (Exception e) when (e is System.Data.OleDb.OleDbException or InvalidOperationException) { Say($"  no index: {e.Message}"); break; }
+            }
             Check(search.Text == "rhkwp" && search.Switched == "과제", $"the other keyboard: {search.Text}, {search.Switched}");
             Check(files.All(f => search.Rows.Exists(r => r.Name == f)) && search.Rows.Exists(r => r.Target == folder && r.Details == "문서"), "the files and the folder are found");
             Wait(3, () => search.Drawn);

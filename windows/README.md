@@ -116,7 +116,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 - Copilot이나 PowerToys 같은 앱이 Alt + Space를 이미 쓰고 있으면 **Alt + Shift + Space**로 바뀝니다. 지금 쓰는 단축키는 메뉴 → **위젯 관리** 아래쪽의 **검색**에 나옵니다. 이 항목을 누르면 검색을 끄고 켭니다.
 - 전체 화면 게임을 하는 동안에는 열리지 않습니다.
-- 파일은 Windows가 만들어 둔 색인에서 찾습니다. 방금 만든 파일은 몇 초 뒤에 나올 수 있습니다. 다른 드라이브의 파일은 Windows 설정의 **Windows 검색**에서 색인할 위치에 추가하면 나옵니다.
+- 파일은 Windows가 만들어 둔 색인에서 찾습니다. 바탕 화면, 다운로드, 문서에 방금 생긴 파일도 바로 나옵니다. 다른 드라이브의 파일은 Windows 설정의 **Windows 검색**에서 색인할 위치에 추가하면 나옵니다.
 - 색인이 꺼진 PC에서는 바탕 화면, 다운로드, 문서에서만 찾습니다.
 
 </details>
