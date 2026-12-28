@@ -7,7 +7,7 @@
 | 내 컴퓨터 | 받기 | 필요한 환경 |
 | --- | --- | --- |
 | Mac | [**Mac용 받기**](https://github.com/zohijin-k/DeskKitty/releases/latest/download/DeskKitty.zip) | Apple Silicon(M1 이후), macOS 14 이상 |
-| Windows | [**Windows용 받기**](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.15/DeskKitty-Windows-Setup.exe) (미리보기) | Windows 11, 64비트 권장 |
+| Windows | [**Windows용 받기**](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows-Setup.exe) (미리보기) | Windows 11, 64비트 권장. 프로그램 크기 1MB 미만 |
 
 **GitHub가 처음이라면 [쉬운 설치 가이드](docs/EASY-INSTALL.md)를 보세요.** 어디를 눌러야 하는지 하나씩 알려 드립니다. 터미널은 몰라도 괜찮습니다.
 
@@ -17,7 +17,7 @@
 
 ## 위젯 한눈에 보기
 
-위젯 10개와 화면 왼쪽에서 열리는 보조 Dock이 들어 있습니다. 이미지를 누르면 크게 볼 수 있습니다.
+위젯 10개와 화면 왼쪽에서 열리는 보조 Dock이 들어 있습니다. Windows에서는 [작업 표시줄 대신 쓰는 Dock](#windows-미리보기)도 쓸 수 있습니다. 이미지를 누르면 크게 볼 수 있습니다.
 
 <table>
   <tr>
@@ -42,7 +42,7 @@
   </tr>
 </table>
 
-이미지는 Mac 버전이고, 안에 보이는 날씨와 할 일, 폴더 이름 등은 모두 예시입니다. Windows 화면은 [Windows 안내](windows/README.md)에서 볼 수 있습니다.
+이미지는 Mac 버전이고 내용은 모두 예시입니다. Windows 화면은 [Windows 안내](windows/README.md)에서 볼 수 있습니다.
 
 ## 설치
 
@@ -54,9 +54,7 @@
 
 Intel Mac에서는 쓸 수 없습니다. 칩과 macOS 버전은 화면 왼쪽 위 **사과 모양 → 이 Mac에 관하여** 메뉴에서 확인합니다.
 
-### 실행이 차단될 때
-
-Apple의 유료 개발자 인증(Developer ID 서명과 공증)을 받지 않아서, Mac에서 처음 열 때 막힐 수 있습니다. **앱이 손상되었다거나 악성 소프트웨어라고 나오면 열지 마세요.**
+Apple의 유료 개발자 인증(Developer ID 서명과 공증)을 받지 않아서 처음 열 때 막힐 수 있습니다. **앱이 손상되었다거나 악성 소프트웨어라고 나오면 열지 마세요.**
 
 <details>
 <summary><strong>Mac에서 앱이 열리지 않을 때 여는 방법</strong></summary>
@@ -94,14 +92,14 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 
 ### Windows (미리보기)
 
-1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.15/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
-2. 바탕 화면에 위젯이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
-
-위젯 10개와 보조 Dock이 들어 있습니다. 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
-
-**작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수도 있습니다.** 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다. 새로 설치하면 켜져 있고, 위젯을 우클릭하고 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>을 누르면 켜고 끕니다. 자세한 내용은 [Dock 사용법](windows/README.md#작업-표시줄-대신-쓰는-dock)에 있습니다.
+1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
+2. 바탕 화면에 위젯이, 화면 아래에 Dock이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
 <a href="windows/README.md#작업-표시줄-대신-쓰는-dock"><img src="windows/docs/dock.jpg" width="640" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a>
+
+**Dock은 작업 표시줄 대신 쓰는 맥 모양의 앱 막대입니다.** 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다. 작업 표시줄이 더 편하면 처음에 나오는 창에서 **작업 표시줄로 되돌리기**를 누르세요. 나중에 바꾸려면 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>을 누릅니다. 자세한 내용은 [Dock 사용법](windows/README.md#작업-표시줄-대신-쓰는-dock)에 있습니다.
+
+아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
 
 <details>
 <summary><strong>Windows에서 경고가 나올 때</strong></summary>
@@ -120,7 +118,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 <details>
 <summary><strong>설치하지 않고 쓰는 방법</strong></summary>
 
-[DeskKitty-Windows.zip](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.15/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
+[DeskKitty-Windows.zip](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
 
 </details>
 
@@ -129,14 +127,14 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 모든 설정은 고양이 메뉴에서 합니다.
 
 - **Mac**: 화면 맨 위 메뉴 막대의 **고양이 얼굴**을 누릅니다.
-- **Windows**: **위젯을 우클릭**하거나 작업 표시줄 오른쪽 **∧** 안의 고양이를 누릅니다. Dock을 켜서 작업 표시줄이 없으면 Dock 왼쪽 끝의 창문 모양 버튼을 우클릭하고 <strong>DeskKitty</strong>를 고릅니다.
+- **Windows**: **위젯을 우클릭**합니다. 위젯을 모두 껐다면 Dock 왼쪽 끝의 창문 모양 버튼을 우클릭하고 <strong>DeskKitty</strong>를 고릅니다. 작업 표시줄을 쓰고 있다면 오른쪽 **∧** 안의 고양이를 누릅니다.
 
-| 하고 싶은 일 | Mac | Windows |
-| --- | --- | --- |
-| 위젯 켜고 끄기 | **위젯 관리**에서 이름 누르기 | **위젯 관리**에서 이름 누르기 |
-| 옮기고 크기 바꾸기 | **위젯 자유 편집…** | **위젯 자유 편집…** |
-| 날씨 지역 고르기 | **위젯 관리 → 위젯 설정 → 날씨 지역** | **위젯 관리 → 위젯 설정 → 날씨 지역** |
-| 처음 배치로 돌아가기 | **위젯 관리 → 크기와 배치 → 기본 위치로 되돌리기** | **위젯 관리 → 크기와 배치 → 기본 위치로 되돌리기** |
+| 하고 싶은 일 | 메뉴에서 누르는 곳 |
+| --- | --- |
+| 위젯 켜고 끄기 | **위젯 관리**에서 이름 누르기 |
+| 옮기고 크기 바꾸기 | **위젯 자유 편집…** |
+| 날씨 지역 고르기 | **위젯 관리 → 위젯 설정 → 날씨 지역** |
+| 처음 배치로 돌아가기 | **위젯 관리 → 크기와 배치 → 기본 위치로 되돌리기** |
 
 위젯은 하나씩 따로 켜고 끌 수 있습니다. 하나를 꺼도 나머지는 그 자리에 그대로 있습니다.
 
@@ -178,9 +176,9 @@ Windows의 위젯별 사용법과 Mac 버전과 다른 점은 [Windows 안내](w
 
 ## 배치 예시
 
-![DeskKitty의 플립 시계, GitHub 기여 그래프, CPU와 메모리 및 저장 공간 위젯](docs/preview.png)
+Mac 버전의 화면입니다.
 
-아래 예시는 Mac 버전 기준입니다.
+![DeskKitty의 플립 시계, GitHub 기여 그래프, CPU와 메모리 및 저장 공간 위젯](docs/preview.png)
 
 <details>
 <summary><strong>시계를 크게 키우고 싶을 때</strong></summary>
