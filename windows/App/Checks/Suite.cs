@@ -2057,6 +2057,23 @@ internal static class Suite
         }
         menu.IsOpen = false;
         Wait(0.3);
+        // The cat is at the right end of the taskbar.
+        var bar = Displays.Primary;
+        var cat = bar.ToPixels(new(bar.Frame.Right - 190, (bar.Work.Bottom + bar.Frame.Bottom) / 2, 1, 1));
+        SetCursorPos(cat.Item1, cat.Item2);
+        kitty.OpenTray();
+        Wait(0.6);
+        Screen("49-menu-cat");
+        if (bar.Work.Bottom > bar.Frame.Bottom - 8) Say("  not checked: there is no taskbar at the bottom");
+        else
+        {
+            var shape = (Bubble)Menu!.Template.FindName("Shape", Menu);
+            var tail = shape.PointToScreen(new(shape.Tip, shape.ActualHeight - 5));
+            var edge = bar.ToPixels(new(0, bar.Work.Bottom, 1, 1)).Item2;
+            Check(Math.Abs(tail.X - cat.Item1) <= 3 && tail.Y <= edge && tail.Y > edge - 12 * bar.Scale, $"the menu of the cat rises from the taskbar, {tail.X:0},{tail.Y:0} for {cat.Item1},{edge}");
+        }
+        Menu!.IsOpen = false;
+        Wait(0.3);
         // Opening a menu from any item must not throw while building the lists.
         void Walk(ItemsControl c) { foreach (var i in c.Items.OfType<MenuItem>()) { Check(i.Header is string { Length: > 0 }); Walk(i); } }
         Walk(menu);

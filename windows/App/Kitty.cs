@@ -97,7 +97,7 @@ internal sealed partial class Kitty
 
     public void Start()
     {
-        tray = new(OpenMenu);
+        tray = new(OpenTray);
         Desk.Start();
         load.Sample();
         journal.Sync([], Shell.Desktop); // Undo hiding left by an unclean exit before applying settings.
@@ -350,6 +350,9 @@ internal sealed partial class Kitty
     // Menu
 
     public void OpenMenu() => Menus.OpenGlass(MenuItems());
+
+    /// <summary>For the cat in the taskbar.</summary>
+    public void OpenTray() => Menus.OpenTray(MenuItems());
 
     public IEnumerable<object?> MenuItems()
     {

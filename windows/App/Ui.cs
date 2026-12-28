@@ -48,6 +48,20 @@ internal static class Menus
 
     private static WidgetWindow? anchor;
 
+    /// <summary>An invisible window in the corner of the primary monitor.</summary>
+    private static WidgetWindow Anchor
+    {
+        get
+        {
+            if (anchor is null)
+            {
+                anchor = new("DeskKitty 메뉴", null, Level.Normal, true);
+                anchor.Deactivated += (_, _) => { if (anchor.Tag is ContextMenu open) open.IsOpen = false; };
+            }
+            return anchor;
+        }
+    }
+
     public static ContextMenu Open(params IEnumerable<object?> items) => Open(new ContextMenu { Placement = PlacementMode.MousePoint }, items);
 
     private static readonly Lazy<ResourceDictionary> bubble = new(() => new() { Source = new("pack://application:,,,/DeskKitty;component/Bubble.xaml") });
@@ -58,6 +72,16 @@ internal static class Menus
         var at = Displays.Cursor(out var screen);
         return Open(new() { Placement = PlacementMode.MousePoint, HorizontalOffset = -Bubble.Shade, VerticalOffset = -Bubble.Shade },
             "Loose", Shot.Take(screen, new(at.X - 900, at.Y - 700, 1800, 1400)), items);
+    }
+
+    /// <summary>The menu of the cat in the taskbar. It rises from the taskbar as it comes down from the menu bar on a Mac.</summary>
+    public static ContextMenu OpenTray(IEnumerable<object?> items)
+    {
+        var at = Displays.Cursor(out var screen);
+        // The taskbar can be at another edge, hidden, or on a monitor with its own scale.
+        if (screen != Displays.Primary || screen.Work.Bottom > screen.Frame.Bottom - 8) return OpenGlass(items);
+        return OpenAbove(Anchor, new(at.X - screen.Frame.X, screen.Work.Bottom - screen.Frame.Y - 2),
+            Shot.Take(screen, new(at.X - 900, screen.Work.Bottom - 900, 1800, 900)), items);
     }
 
     private static ContextMenu Open(ContextMenu menu, string style, Shot? behind, IEnumerable<object?> items)
@@ -107,11 +131,7 @@ internal static class Menus
 #endif
         // A menu needs an active window of its own application, or a click elsewhere does not close it.
         // Activating the menu's popup itself makes WPF drop the keyboard focus and close the menu.
-        if (anchor is null)
-        {
-            anchor = new("DeskKitty 메뉴", null, Level.Normal, true);
-            anchor.Deactivated += (_, _) => { if (anchor.Tag is ContextMenu open) open.IsOpen = false; };
-        }
+        var anchor = Anchor;
         anchor.Place(new(Displays.Primary.Frame.X, Displays.Primary.Frame.Y, 1, 1));
         anchor.Tag = null;
         anchor.Show();
