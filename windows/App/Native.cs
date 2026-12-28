@@ -230,6 +230,7 @@ internal static partial class Native
     public static extern uint GetFinalPathNameByHandleW(Microsoft.Win32.SafeHandles.SafeFileHandle file, StringBuilder path, uint length, uint flags);
 
     // Recycle Bin
+    [DllImport("shell32.dll")] public static extern void SHChangeNotify(int what, uint flags, nint first, nint second);
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct SHFILEOPSTRUCT
     {

@@ -81,6 +81,8 @@ internal sealed class Settings
     public bool DockDownloads { get; set; }
     /// <summary>The clock, network and sound in the corner of the screen.</summary>
     public bool DockClock { get; set; }
+    /// <summary>The Dock has a Recycle Bin, so the one on the desktop is put away.</summary>
+    public bool HideBin { get; set; } = true;
     public int DockSize { get; set; } = 100;
     /// <summary>Null until the user changes the applications.</summary>
     public List<string>? DockItems { get; set; }
@@ -91,6 +93,8 @@ internal sealed class Settings
     public int[] CardSize { get; set; } = [0, 0, 2];
     public ShelfPlace ShelfPlace { get; set; }
     public bool HideOriginals { get; set; }
+    /// <summary>Whether to hide them was asked when the first folder came from the desktop.</summary>
+    public bool AskedOriginals { get; set; }
     public int TodoMode { get; set; } = TodoList.Automatic;
     public bool FocusSound { get; set; } = true;
     public bool FreePlacement { get; set; }

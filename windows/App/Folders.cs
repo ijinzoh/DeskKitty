@@ -64,17 +64,31 @@ internal sealed partial class Kitty
     public bool Pin(IEnumerable<string> paths)
     {
         var known = S.Folders.Select(FolderAccess.Shared.Locate).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var added = false;
+        var added = new List<string>();
         foreach (var raw in paths.Where(Directory.Exists))
         {
             var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             if (!known.Add(path)) continue;
             S.Folders.Add(new() { Path = path, Identity = FolderAccess.Shared.Identity(path) });
-            added = true;
+            added.Add(path);
         }
-        if (!added) return false;
+        if (added.Count == 0) return false;
         Change(() => S.Shelf = true);
+        if (!S.HideOriginals && !S.AskedOriginals && added.Any(p => Shell.Desktop.Equals(Path.GetDirectoryName(p), StringComparison.OrdinalIgnoreCase)))
+            Later(OfferHiding);
         return true;
+    }
+
+    /// <summary>Asked once. Without it people delete the folder on the desktop, and the files in it with it.</summary>
+    private void OfferHiding()
+    {
+        if (S.HideOriginals || S.AskedOriginals) return;
+        S.AskedOriginals = true;
+        var hide = Sheet.Offer("바탕 화면의 폴더 아이콘은 숨길까요?",
+            "보관함에 넣은 폴더는 바탕 화면에도 그대로 있습니다. 숨겨도 폴더와 파일은 지워지지 않고, 보관함에서 빼거나 DeskKitty를 종료하면 다시 보입니다.\n\n"
+            + "바탕 화면에서 폴더를 직접 지우면 안에 있는 파일도 함께 지워지니 주의하세요.",
+            "아이콘 숨기기", "그대로 두기");
+        Change(() => S.HideOriginals = hide);
     }
 
     public void Unpin(PinnedFolder pin) => Change(() => S.Folders.RemoveAll(f => f.Id == pin.Id));

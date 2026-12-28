@@ -679,9 +679,18 @@ internal static class Suite
         try
         {
             Check(access.Identity(original) is not null && access.Identity(original + "x") is null);
+            var asked = 0;
+            OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                asked++;
+                Wait(0.3);
+                Screen("32-hide-originals");
+                s.Accept.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            });
             Check(kitty.Pin([original]) && !kitty.Pin([original + "\\"]) && kitty.Shelf.Entries.Count == 1);
-            Settings.Now.HideOriginals = true;
-            kitty.Apply();
+            Wait(3, () => Settings.Now.HideOriginals);
+            OnSheet = null;
+            Check(asked == 1 && Settings.Now is { HideOriginals: true, AskedOriginals: true }, "a folder from the desktop offers once to hide the original");
             Check(access.IsHidden(original) && File.Exists(Store.At("icons.json")));
 
             // A new journal represents a restart after a crash. The folder was renamed meanwhile.
@@ -881,6 +890,8 @@ internal static class Suite
     {
         var dock = kitty.MainDock;
         var before = (Taskbar.State, Displays.Primary.Work);
+        var (icons, binShown) = (Icons, !DesktopBin.Hidden);
+        Say($"  {icons} icons on the desktop, Recycle Bin shown {binShown}");
         Check(!dock.Window.IsVisible && TaskbarShown, "the Dock starts switched off");
         SetCursorPos(900, 300);
         Settings.Now.BottomDock = true;
@@ -891,6 +902,8 @@ internal static class Suite
         Say($"  taskbar {before.State} -> {Taskbar.State}, work {before.Work} -> {d.Work}, dock {dock.Window.Frame}");
         Check(!TaskbarShown && Taskbar.Away && File.Exists(Store.At("taskbar.json")), "the taskbar is away and its state is noted");
         Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - MainDock.Drop * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
+        Wait(5, () => !binShown || Icons == icons - 1);
+        Check(DesktopBin.Hidden && Icons == (binShown ? icons - 1 : icons), $"the Recycle Bin is only in the Dock, {Icons} icons");
         Placed(kitty);
         Say("  items: " + string.Join(", ", dock.Items.Where(i => i.Name.Length > 0).Select(i => i.Name + (i.Windows.Count > 0 ? $" ({i.Windows.Count})" : ""))));
         Check(dock.Items.Count(i => i.App?.Path == Apps.Explorer) == 1, "File Explorer is there once");
@@ -917,6 +930,7 @@ internal static class Suite
         }
         finally { program.Kill(); }
         OverFullScreen(dock);
+        DesktopShortcuts(kitty, dock);
 
         var picker = AppPicker.Open(dock, d);
         Wait(1);
@@ -942,6 +956,44 @@ internal static class Suite
         DownloadList(kitty, dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
+        Wait(5, () => Icons == icons);
+        Check(DesktopBin.Hidden != binShown && Icons == icons && !File.Exists(Store.At(DesktopBin.File)), $"the Recycle Bin is on the desktop again, {Icons} icons");
+    }
+
+    [DllImport("user32.dll")] private static extern nint SendMessageW(nint h, uint message, nint w, nint l);
+
+    /// <summary>How many icons the desktop shows, from the list that Windows draws them with.</summary>
+    private static int Icons => (int)SendMessageW(Native.FindWindowExW(Native.FindWindowExW(Desk.Host, 0, "SHELLDLL_DefView", null), 0, "SysListView32", null), 0x1004, 0, 0);
+
+    /// <summary>An application stays in the Dock after its shortcut on the desktop was deleted.</summary>
+    private static void DesktopShortcuts(Kitty kitty, MainDock dock)
+    {
+        var name = "DeskKitty 확인 " + Guid.NewGuid().ToString("N")[..6];
+        var link = Path.Combine(Shell.Desktop, name + ".url");
+        bool There() => dock.Items.Count(i => i.Kept && i.Name == name) == 1;
+        try
+        {
+            File.WriteAllText(link, "[InternetShortcut]\r\nURL=https://example.com/\r\n");
+            dock.Add(link);
+            dock.Add(link);
+            Check(There() && Settings.Now.DockItems!.All(i => i != link), "the Dock has its own copy, once");
+
+            // Preview 16 kept the shortcut on the desktop itself.
+            Settings.Now.DockItems = [.. Settings.Now.DockItems!.Where(i => Apps.Name(i) != name), link];
+            dock.Stop();
+            kitty.Apply();
+            File.Delete(link);
+            kitty.Apply();
+            Wait(0.5);
+            Check(There() && Settings.Now.DockItems!.All(i => i != link), "it stays after the shortcut on the desktop is gone");
+        }
+        finally
+        {
+            File.Delete(link);
+            Settings.Now.DockItems = null;
+            kitty.Apply();
+        }
+        Wait(1);
     }
 
     /// <summary>A video that fills the screen puts the Dock away. It comes when the pointer is at the bottom, as on the Mac.</summary>
@@ -1613,6 +1665,8 @@ internal static class Suite
         var before = Taskbar.State;
         using var app = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { UseShellExecute = false, CreateNoWindow = true })!;
         Taskbar.Hide();
+        var bin = DesktopBin.Hidden;
+        DesktopBin.Hide();
         // The Dock, which has stopped by now, keeps the taskbar away while Windows arranges the desktop.
         Wait(1.5, () => { Taskbar.Keep(); return false; });
         Check(!TaskbarShown);
@@ -1623,6 +1677,7 @@ internal static class Suite
         app.KillAll();
         Wait(8, () => guard.HasExited);
         Check(guard.HasExited && TaskbarShown && Taskbar.State == before && !File.Exists(note), $"the taskbar is back, {before} {Taskbar.State}");
+        Check(DesktopBin.Hidden == bin && !File.Exists(Store.At(DesktopBin.File)), "the Recycle Bin is back");
         Taskbar.Show();
     }
 

@@ -126,6 +126,17 @@ internal sealed class MainDock
             return;
         }
         if (S.DockTaskbar) Taskbar.Show(); else Taskbar.Hide();
+        if (S.HideBin) DesktopBin.Hide(); else DesktopBin.Show();
+        if (!running && S.DockItems is { } kept)
+        {
+            // Up to preview 16 the Dock lost an application when its shortcut on the desktop was deleted.
+            List<string> own = [.. kept.Select(Apps.Own)];
+            if (!own.SequenceEqual(kept))
+            {
+                S.DockItems = own;
+                Settings.Save();
+            }
+        }
         running = true;
         screen = Displays.Primary;
         DockArt.Refresh(screen);
@@ -154,6 +165,7 @@ internal sealed class MainDock
             strip.Release();
         }
         Taskbar.Show(); // Also after a crash of the previous run.
+        DesktopBin.Show();
     }
 
     // Contents
@@ -175,6 +187,8 @@ internal sealed class MainDock
     public void Add(string item, int? at = null)
     {
         item = Apps.Lasting(item);
+        if (Holds(item)) return;
+        item = Apps.Own(item);
         if (Holds(item)) return;
         List<string> list = [.. Kept];
         list.Insert(Math.Clamp(at ?? list.Count, 0, list.Count), item);
@@ -625,6 +639,7 @@ internal sealed class MainDock
         yield return Menus.Item("Dock 자동으로 숨기기", () => Set(() => S.DockAutoHide = !S.DockAutoHide), S.DockAutoHide);
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
         yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
+        yield return Menus.Item("바탕 화면 휴지통 숨기기", () => Set(() => S.HideBin = !S.HideBin), S.HideBin);
         yield return Menus.Item("구석에 시계와 인터넷 보이기", () => Set(() => S.DockClock = !S.DockClock), S.DockClock, enabled: !S.DockTaskbar);
         yield return Menus.Item("Windows 작업 표시줄 보이기", () => Set(() => S.DockTaskbar = !S.DockTaskbar), S.DockTaskbar);
         yield return Menus.Group("Dock 크기", new[] { ("작게", 70), ("중간", 85), ("크게", 100) }.Select(o =>

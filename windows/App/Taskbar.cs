@@ -110,6 +110,7 @@ internal static class Taskbar
         }
         catch (ArgumentException) { } // It has already ended.
         Restore(note);
+        if (Path.GetDirectoryName(note) is { } folder) DesktopBin.Show(folder);
         return 0;
     }
 }

@@ -61,6 +61,8 @@ if (Test-Path $setup) {
     if (-not $app.HasExited) { throw 'uninstall did not close the app' }
     if (Test-Path $exe) { throw 'uninstall left the app' }
     Assert-Bar $true 'after uninstalling'
+    $bin = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -ErrorAction SilentlyContinue).'{645FF040-5081-101B-9F08-00AA002F954E}'
+    if ($bin -or (Test-Path "$data\bin.json")) { throw 'the Recycle Bin did not return to the desktop' }
     if (Test-Path "$data\error.log") { Get-Content "$data\error.log"; throw 'the app logged an error' }
 } else { Start-Process $exe -ArgumentList '--quit' -Wait; if (-not $app.WaitForExit(5000)) { throw 'did not quit' } }
 Write-Host 'PASS install, start, second start, update and uninstall'

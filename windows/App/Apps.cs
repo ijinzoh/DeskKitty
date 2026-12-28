@@ -214,6 +214,38 @@ internal static class Apps
             ?? (item.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? links.FirstOrDefault() : null) ?? item;
     }
 
+    /// <summary>
+    /// A shortcut on the desktop is often deleted once its application is in the Dock, so the Dock keeps a copy.
+    /// Copies stay when the application leaves the Dock. They are tiny, and a name always means the same shortcut.
+    /// </summary>
+    public static string Own(string item)
+    {
+        if (!Loose(item)) return item;
+        try
+        {
+            for (var i = 1; ; i++)
+            {
+                var folder = Path.Combine(Store.Folder, "Dock", i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                var copy = Path.Combine(folder, Path.GetFileName(item));
+                if (File.Exists(copy))
+                {
+                    if (File.ReadAllBytes(copy).SequenceEqual(File.ReadAllBytes(item))) return copy;
+                    continue;
+                }
+                Directory.CreateDirectory(folder);
+                File.Copy(item, copy);
+                return copy;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return item; }
+    }
+
+    /// <summary>A shortcut on the desktop of this user or of everyone. A program itself cannot be copied.</summary>
+    private static bool Loose(string item) =>
+        !item.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) && !item.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        && new[] { Shell.Desktop, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) }
+            .Any(d => d.Length > 0 && item.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+
     private static IEnumerable<string> Links() =>
         new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu }
             .Select(f => Path.Combine(Environment.GetFolderPath(f), "Programs")).Where(Directory.Exists)
