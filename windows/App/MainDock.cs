@@ -208,8 +208,8 @@ internal sealed class MainDock
         visitors.AddRange(guests.Keys.Where(k => !visitors.Contains(k, StringComparer.OrdinalIgnoreCase)));
         if (visitors.Count > 0) next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
         next.AddRange(visitors.Select(v => guests[v]));
-        if (S.DockDownloads) next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
+        if (S.DockDownloads) next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Bin, "휴지통", BinFolder));
         var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
         var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
@@ -392,7 +392,7 @@ internal sealed class MainDock
     private bool Elsewhere(Vec? at, bool pressed)
     {
         if (!files.Open || files.Dragging) return false;
-        if (Paused()) return true;
+        if (Paused() || !items.Exists(i => i.Kind == Kind.Downloads)) return true;
         if (Native.GetForegroundWindow() is not 0 and var front && front != filesFront) return true;
         if (!pressed && (Native.GetAsyncKeyState(2) & 0x8000) == 0) return false;
         // The Dock itself closes it when it gets the click, because another click on the folder must not open it again.
