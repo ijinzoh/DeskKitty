@@ -92,10 +92,20 @@ internal sealed class SearchWindow : WidgetWindow
         shown.Place(frame);
         shown.SetVisible(true);
         shown.Raise();
-        Native.SetForegroundWindow(shown.Handle);
+        shown.Front();
         shown.Activate();
         shown.input.Focus();
         shown.ReadApps();
+    }
+
+    /// <summary>Takes the keyboard. Start and other parts of Windows let go of it only when both share their input for a moment.</summary>
+    private void Front()
+    {
+        if (Native.SetForegroundWindow(Handle) && Native.GetForegroundWindow() == Handle) return;
+        var (own, other) = (Native.GetCurrentThreadId(), Native.GetWindowThreadProcessId(before, out _));
+        if (before == 0 || other == own || !Native.AttachThreadInput(own, other, true)) return;
+        try { Native.SetForegroundWindow(Handle); }
+        finally { Native.AttachThreadInput(own, other, false); }
     }
 
     /// <param name="back">To the window that was in front before.</param>
