@@ -977,7 +977,14 @@ internal static class Suite
 
             // Drag it to the place of the first application.
             var first = dock.Items.ToList().FindIndex(i => i.Kind == MainDock.Kind.App);
-            var (from, to) = (dock.Middle(App()), dock.Middle(first));
+            // Icons near the pointer push the others aside, so it leaves the Dock before they are located.
+            Native.POINT Resting(int i)
+            {
+                SetCursorPos(at.X, at.Y - (int)(400 * dock.Scale));
+                Wait(0.7);
+                return dock.Middle(i);
+            }
+            var (from, to) = (Resting(App()), Resting(first));
             SetCursorPos(from.X, from.Y);
             Wait(0.4);
             mouse_event(2, 0, 0, 0, 0);
@@ -987,7 +994,7 @@ internal static class Suite
             Check(App() == first, $"dragging changes the order, {App()} instead of {first}");
             Check(!Native.IsIconic(window), "dragging does not click");
 
-            Click(dock.Middle(0), true);
+            Click(Resting(0), true);
             Check(dock.Menu.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "전원 끄기…"), "the Start button has a menu to turn the PC off");
             Screen("19-dock-power");
             dock.Menu.IsOpen = false;
@@ -1144,6 +1151,25 @@ internal static class Suite
             Tap(tile, tile.Spot(part)!.Value);
             Wait(0.4);
         }
+        // Any program can take the keyboard at any time, and GitHub's own consoles do. That closes the text box, as
+        // it should, so it is opened again. Nothing can come between a look at Writing and the next line.
+        void Open()
+        {
+            for (var i = 0; i < 10 && !kitty.Writing; i++) Part(DeskKitty.Part.Write);
+        }
+        void Plus() => Tap(tile, tile.Spot(DeskKitty.Part.Write)!.Value);
+        void Enter(string text)
+        {
+            Open();
+            composer.Input.Text = text;
+            Plus();
+        }
+        void LoseKeyboard()
+        {
+            typeof(Window).GetMethod("OnDeactivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(kitty.Window(Piece.Today), [EventArgs.Empty]);
+            Wait(0.4);
+        }
         static void Push(Button b) => b.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         // A small widget has to scroll to an item first.
         bool Has(TodoItem item)
@@ -1159,34 +1185,41 @@ internal static class Suite
         kitty.Apply();
         Wait(0.3);
         Screen("15-today-nothing");
-        Part(DeskKitty.Part.Write);
+        Open();
         Check(kitty.Writing && composer.Chosen == study && composer.ActualHeight == composer.Room, $"the text box opens: {composer.ActualHeight}");
-        Check(kitty.DailyWindow is not { IsVisible: true } && tile.Spot(DeskKitty.Part.Write) == corner, "in the widget, and plus stays in place");
         Check(composer.Input.IsKeyboardFocused, "ready to type");
+        Check(kitty.DailyWindow is not { IsVisible: true } && tile.Spot(DeskKitty.Part.Write) == corner, "in the widget, and plus stays in place");
         Screen("15-today-writing");
-        composer.Input.Text = " 단어 외우기 ";
-        Part(DeskKitty.Part.Write);
+        Enter(" 단어 외우기 ");
         Check(list.Items is [{ Title: "단어 외우기" } written] && written.Group == study.Id && composer.Blank && kitty.Writing, "written, and ready for the next one");
+        Wait(0.4);
+        Open();
         Press(composer, "수영");
-        composer.Input.Text = "물안경 찾기";
-        Part(DeskKitty.Part.Write);
+        Enter("물안경 찾기");
         Check(list.Items.Count == 2 && list.GroupOf(list.Items[1])?.Name == "수영", "written into the chosen category");
         Check(File.ReadAllText(Store.At("today.json")).Contains("물안경 찾기"), "saved at once");
         for (var i = 0; i < 12; i++)
         {
-            composer.Input.Text = $"이어 적기 {i}";
-            Part(DeskKitty.Part.Write);
-            Check(tile.Spot(list.Items[^1]) is not null, "the new item is scrolled into view");
+            if (i is 4 or 11) LoseKeyboard();
+            Enter($"이어 적기 {i}");
+            Check(list.Items[^1].Title == $"이어 적기 {i}", $"written: {i}");
+            Wait(0.4);
+            Check(tile.Spot(list.Items[^1]) is not null, $"the new item is scrolled into view: {i}");
         }
         Screen("15-today-written");
-        Part(DeskKitty.Part.Write);
+        Open();
+        Plus();
         Check(!kitty.Writing && !kitty.Window(Piece.Today).TakesKeyboard, "an empty box closes");
-        Part(DeskKitty.Part.Write);
+        Open();
         composer.Input.Text = "적다 만 일";
         composer.Stop();
-        Part(DeskKitty.Part.Write);
+        Check(!kitty.Writing, "Esc closes the box");
+        Open();
         Check(composer.Input.Text == "적다 만 일", "an unfinished text is kept");
+        LoseKeyboard();
+        Check(!kitty.Writing && composer.Input.Text == "적다 만 일", "also when another program takes the keyboard");
         composer.Input.Clear();
+        Open();
         composer.Stop();
 
         // Earlier days show what was written on them.
