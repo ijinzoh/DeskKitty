@@ -112,12 +112,26 @@ internal static class DockArt
     /// <summary>
     /// The Windows button: only the four panes. Without a tile it does not look like one more application.
     /// </summary>
-    public static void Start(DrawingContext g, Rect r, int ink, double alpha)
+    public static void Start(DrawingContext g, Point middle, double pixels, int ink, double alpha)
     {
-        double side = r.Width * 0.255, gap = r.Width * 0.034;
-        foreach (var x in new[] { r.X + r.Width / 2 - gap / 2 - side, r.X + r.Width / 2 + gap / 2 })
-            foreach (var y in new[] { r.Y + r.Height / 2 - gap / 2 - side, r.Y + r.Height / 2 + gap / 2 })
-                g.Pill(new(x, y, side, side), r.Width * 0.032, Paint.Brush(ink, alpha));
+        var all = Panes(middle, pixels);
+        var side = Side(pixels) / pixels;
+        foreach (var x in new[] { all.X, all.Right - side })
+            foreach (var y in new[] { all.Y, all.Bottom - side })
+                g.Pill(new(x, y, side, side), 1.6, Paint.Brush(ink, alpha));
+    }
+
+    private static double Side(double pixels) => Math.Max(4, Math.Round(12.2 * pixels));
+
+    /// <summary>
+    /// The place of the four panes around a point. They are whole pixels, because at a small size
+    /// a part of a pixel would already make one side look larger than the other.
+    /// </summary>
+    /// <param name="pixels">Pixels for each unit.</param>
+    public static Rect Panes(Point middle, double pixels)
+    {
+        var all = 2 * Side(pixels) + Math.Max(1, Math.Round(1.6 * pixels));
+        return new(Math.Round(middle.X * pixels - all / 2) / pixels, Math.Round(middle.Y * pixels - all / 2) / pixels, all / pixels, all / pixels);
     }
 
     /// <summary>The part that is not transparent, whether it is a full square, and how bright it is.</summary>

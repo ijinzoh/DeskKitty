@@ -178,8 +178,9 @@ internal sealed class MainDock
         List<(nint Window, DockTarget App)> windows = Apps.Open();
         var next = new List<Item>
         {
-            new(Kind.Start, "Windows 시작"),
-            new(Kind.Rule, "") { Slot = new(1, false) }, // It is not an application.
+            // It is not an application, so it is behind a line and stays in the middle of the bar while icons grow.
+            new(Kind.Start, "Windows 시작") { Slot = new(DockLayout.Icon, false) },
+            new(Kind.Rule, "") { Slot = new(1, false) },
         };
         foreach (var kept in Kept.Where(Apps.Exists))
             next.Add(new(Kind.App, Apps.Name(kept), kept) { Start = kept, App = Apps.Target(kept), Kept = true });
@@ -333,7 +334,7 @@ internal sealed class MainDock
         swell = Near(swell, over && S.DockGrow ? 1 : 0, elapsed, 16);
         if (swell == 0 && !over) pointer = null;
         var hover = held ? Aimed : over ? Hit((at!.Value.X - window.Frame.X) / scale) : -1;
-        face.Hover = hover >= 0 && items[hover].Slot.Grows ? hover : -1;
+        face.Hover = hover >= 0 && items[hover].Kind != Kind.Rule ? hover : -1;
         Aim(hover, now);
         if (open == 0 && !wanted) window.SetVisible(false);
         corner.Show(Clock ? open : 0);
@@ -435,6 +436,9 @@ internal sealed class MainDock
     /// <summary>The item at a horizontal position, with half of the gap on both sides.</summary>
     public int Hit(double x) => Array.FindIndex(Slots, s => x >= s.X - DockLayout.Gap / 2 && x < s.X + s.W + DockLayout.Gap / 2);
 
+    /// <summary>The middle between the lower and the upper edge of the bar at an item.</summary>
+    private Point Heart(int i, (double X, double W)[] slots) => new(slots[i].X + slots[i].W / 2, High - Below - Tall / 2);
+
     // Actions
 
     private void Click(int i)
@@ -467,7 +471,7 @@ internal sealed class MainDock
         var listed = list.Clean;
         Unlist();
         // Icons are small again while a menu is open.
-        if (item?.Slot.Grows == true && DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i] is var rest) x = rest.X + rest.W / 2;
+        if (item is not (null or { Kind: Kind.Rule }) && DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i] is var rest) x = rest.X + rest.W / 2;
         var at = new Point(x * scale, (High - Below - Tall) * scale - 1);
         menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, clean), item?.Kind switch
         {
@@ -695,7 +699,10 @@ internal sealed class MainDock
                 switch (item.Kind)
                 {
                     case Kind.Rule: g.Pill(new(x, bottom - Tall / 2 - 30, 1, 60), 0.5, Paint.Brush(ink, 0.34)); break;
-                    case Kind.Start: DockArt.Start(g, r, ink, Down(i, item) ? 0.5 : 0.95); break;
+                    case Kind.Start:
+                        if (hover == i) g.Pill(r, w * DockArt.Corner, Paint.Brush(ink, 0.13)); // It does not grow, so this shows that it can be clicked.
+                        DockArt.Start(g, dock.Heart(i, slots), scale, ink, Down(i, item) ? 0.5 : 0.95);
+                        break;
                     default:
                         if ((item.Kind == Kind.App ? DockArt.Tile(item.Icon) : DockArt.Alone(item.Icon)) is { } image) g.DrawImage(image, r);
                         else
@@ -714,7 +721,8 @@ internal sealed class MainDock
                     if (icon is not null) g.Pop();
                 }
             }
-            if (hover >= 0 && hover < slots.Length && !dock.list.Open) Bubble.Label(g, name, dock.behind, origin, scale, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 3);
+            if (hover >= 0 && hover < slots.Length && !dock.list.Open) Bubble.Label(g, name, dock.behind, origin, scale, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2,
+                bottom - (dock.items[hover].Kind == Kind.Start ? Tall : Lift + slots[hover].W) - 3);
             g.Pop();
             g.Pop();
         }
@@ -727,6 +735,18 @@ internal sealed class MainDock
         var (x, w) = Slots[i];
         var p = face.PointToScreen(new((x + w / 2) * scale, (High - Below - Lift - 20) * scale));
         return new() { X = (int)p.X, Y = (int)p.Y };
+    }
+
+    /// <summary>How far the Windows logo is from the end of the bar, the line beside it and the upper and lower edge, in pixels.</summary>
+    public (double Left, double Right, double Up, double Down) Around
+    {
+        get
+        {
+            var (slots, k) = (Slots, scale * screen.Scale);
+            var logo = DockArt.Panes(Heart(0, slots), k);
+            var low = High - Below;
+            return ((logo.X - slots[0].X + Pad) * k, (slots[1].X - logo.Right) * k, (logo.Y - low + Tall) * k, (low - logo.Bottom) * k);
+        }
     }
 
     public ContextMenu? Menu => menu;

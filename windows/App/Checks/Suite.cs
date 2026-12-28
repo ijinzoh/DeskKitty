@@ -925,6 +925,7 @@ internal static class Suite
         Wait(0.6);
         DockCorner(dock);
         LightWallpaper(dock);
+        SmallDock(kitty, dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
     }
@@ -1230,6 +1231,45 @@ internal static class Suite
         }
     }
 
+    /// <summary>The Windows logo has the same room on both sides, and above and below.</summary>
+    private static void Centered(MainDock dock, string when)
+    {
+        var (left, right, up, down) = dock.Around;
+        Check(Math.Abs(left - right) <= 1.5 && Math.Abs(up - down) <= 1.5, $"the Windows logo is in the middle {when}: {left:0.0} | {right:0.0}, {up:0.0} | {down:0.0}");
+    }
+
+    /// <summary>A Dock with two applications in every size, where the Windows button is always near the pointer.</summary>
+    private static void SmallDock(Kitty kitty, MainDock dock)
+    {
+        Settings.Now.DockClock = false;
+        Settings.Now.DockItems = [.. Apps.Standard().Take(2)];
+        foreach (var size in new[] { 100, 85, 70, 60 })
+        {
+            Settings.Now.DockSize = size;
+            SetCursorPos(900, 300);
+            kitty.Apply();
+            Wait(0.8);
+            Centered(dock, $"at {size}%");
+            if (size is 100 or 60) OnWallpaper(dock, $"39-dock-small-{size}");
+            foreach (var i in new[] { 0, 2 })
+            {
+                var at = dock.Middle(i);
+                SetCursorPos(at.X, at.Y);
+                Wait(0.6);
+                Centered(dock, $"at {size}% with the pointer on item {i}");
+                if (size is 100 or 60) OnWallpaper(dock, $"39-dock-small-{size}-{i}");
+            }
+        }
+        var (left, right, up, down) = dock.Around;
+        Say($"  Windows logo at 60%: {left:0.0} | {right:0.0}, {up:0.0} | {down:0.0} pixels");
+        SetCursorPos(900, 300);
+        Settings.Now.DockSize = 100;
+        Settings.Now.DockItems = null;
+        Settings.Now.DockClock = true;
+        kitty.Apply();
+        Wait(0.6);
+    }
+
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>
     private static void FullDock(Kitty kitty, MainDock dock)
     {
@@ -1254,7 +1294,8 @@ internal static class Suite
             Check(from >= 0 && to <= Wide(), $"both ends are on the screen with the pointer at {i} of 8: {from:0} to {to:0} of {Wide():0}");
             var end = dock.Window.Frame.X + to * dock.Scale;
             Check(end <= d.Frame.Right - dock.Corner.Room + 1, $"beside the clock, {end:0}");
-            if (i == 0) Check(slots[0].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the Start button has grown, {slots[0].W:0}");
+            if (i == 0) Check(slots[0].W == DockLayout.Icon && slots[2].W > DockLayout.Icon + 4, $"icons beside the Start button grow, but not the button itself, {slots[2].W:0}");
+            Centered(dock, $"in a full Dock with the pointer at {i} of 8");
             if (i is 0 or 4) OnWallpaper(dock, i == 0 ? "26-dock-full-start" : "27-dock-full");
             if (i == 4)
             {
