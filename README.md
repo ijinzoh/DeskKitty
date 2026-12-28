@@ -22,7 +22,7 @@
 <table>
   <tr>
     <td width="33%" valign="top"><a href="docs/widgets/clock.jpg"><img src="docs/widgets/clock.jpg" width="300" alt="오전 9시 41분을 가리키는 플립 시계"></a><br><strong>플립 시계</strong><br>멀리서도 잘 보이는 큰 시계</td>
-    <td width="33%" valign="top"><a href="docs/widgets/calendar.jpg"><img src="docs/widgets/calendar.jpg" width="300" alt="4월 16일부터 일주일을 보여 주는 달력"></a><br><strong>달력</strong><br>오늘 날짜와 다가오는 요일</td>
+    <td width="33%" valign="top"><a href="docs/widgets/calendar.jpg"><img src="docs/widgets/calendar.jpg" width="300" alt="일요일부터 토요일까지 4월 16일이 있는 주를 보여 주는 달력"></a><br><strong>달력</strong><br>오늘 날짜와 이번 주</td>
     <td width="33%" valign="top"><a href="docs/widgets/weather.jpg"><img src="docs/widgets/weather.jpg" width="300" alt="서울의 기온과 구름, 최고·최저 기온"></a><br><strong>날씨</strong><br>고른 도시의 지금 날씨와 기온</td>
   </tr>
   <tr>
@@ -156,7 +156,7 @@ Mac에서는 Shift를 누른 채 모서리를 끌면 비율이 유지됩니다.
 | 위젯 | 사용하는 방법 |
 | --- | --- |
 | 플립 시계 | 크기와 배경 불투명도를 메뉴에서 조절합니다. |
-| 달력 | 가로로 넓히면 오늘부터 일주일이 보입니다. 누르면 캘린더가 열립니다. |
+| 달력 | 가로로 넓히면 일요일부터 토요일까지 이번 주가 보입니다. 누르면 캘린더가 열립니다. |
 | 날씨 | 국내 19개 도시 중 하나를 고르면 표시됩니다. 누르면 날씨 앱이 열립니다. |
 | 미리 알림 | 처음에는 바로가기만 보입니다. **위젯 관리 → 미리 알림 미리보기**에서 남은 개수, 제목 2~5개 또는 높이에 맞춤을 고를 수 있습니다. |
 | To do list | **위젯 관리 → To do list**에서 켭니다. **＋**로 적고 고양이 얼굴을 눌러 체크합니다. 다른 곳을 누르면 할 일과 분류를 고치는 창이 열립니다. **할 일은 적은 날짜에 남고 다음 날로 넘어가지 않습니다.** 지난 일은 <strong>‹</strong>나 날짜를 눌러 찾고, 창에서 **⋯ → 오늘로 옮기기**를 누르면 오늘 할 일이 됩니다. 미리 알림 앱과는 따로 저장됩니다. |

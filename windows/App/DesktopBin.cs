@@ -27,7 +27,10 @@ internal static class DesktopBin
         private set
         {
             using (var key = Registry.CurrentUser.CreateSubKey(Place)) key.SetValue(Bin, value ? 1 : 0, RegistryValueKind.DWord);
-            Native.SHChangeNotify(0x08000000, 0, 0, 0); // The desktop reads the switch again.
+            // The desktop reads the switch again. Windows 11 can leave out the first message while something covers the desktop.
+            Native.SHChangeNotify(0x08000000, 0, 0, 0);
+            var icons = Native.FindWindowExW(Desk.Host, 0, "SHELLDLL_DefView", null);
+            if (icons != 0) Native.PostMessageW(icons, 0x111, 0x7103, 0); // The command Refresh of its menu.
         }
     }
 

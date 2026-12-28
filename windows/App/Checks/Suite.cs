@@ -956,8 +956,11 @@ internal static class Suite
         DownloadList(kitty, dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
-        Wait(5, () => Icons == icons);
-        Check(DesktopBin.Hidden != binShown && Icons == icons && !File.Exists(Store.At(DesktopBin.File)), $"the Recycle Bin is on the desktop again, {Icons} icons");
+        Check(DesktopBin.Hidden != binShown && !File.Exists(Store.At(DesktopBin.File)), "the switch for the Recycle Bin is as before");
+        var back = System.Diagnostics.Stopwatch.StartNew();
+        Wait(20, () => Icons == icons);
+        Say($"  {Icons} icons after {back.Elapsed.TotalSeconds:0.0} s");
+        Check(Icons == icons, "the Recycle Bin is on the desktop again");
     }
 
     [DllImport("user32.dll")] private static extern nint SendMessageW(nint h, uint message, nint w, nint l);

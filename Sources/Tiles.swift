@@ -205,15 +205,16 @@ final class TileContent: NSView {
                 R(x: rule, y: mid - (tight ? 19 : 24), width: 0.65, height: tight ? 38 : 48), 0.32,
                 color(0xffffff, 0.25))
             let step = (bounds.width - rule - 25) / 7
+            // The names stay in place from Sunday to Saturday. Only the dates change, once a week.
+            let today = c.component(.weekday, from: day) - 1
             for i in 0..<7 {
-                guard let d = c.date(byAdding: .day, value: i, to: day) else { continue }
+                guard let d = c.date(byAdding: .day, value: i - today, to: day) else { continue }
                 let x = rule + 10 + (Double(i) + 0.5) * step
-                let dow = c.component(.weekday, from: d) - 1
-                if i == 0 {
+                if i == today {
                     CatMark.head(at: P(x: x, y: mid - offset), height: 25, color(0xffffff, 0.29))
                 }
-                text(dayNames[dow], x, mid + offset, 11, .medium, 0.86)
-                text("\(c.component(.day,from:d))", x, mid - offset, 13, i == 0 ? .bold : .semibold)
+                text(dayNames[i], x, mid + offset, 11, .medium, 0.86)
+                text("\(c.component(.day,from:d))", x, mid - offset, 13, i == today ? .bold : .semibold)
             }
         } else if kind == 0 {
             let mid = bounds.midY

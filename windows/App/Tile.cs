@@ -110,13 +110,14 @@ internal sealed class CalendarTile() : Tile("달력")
             var tall = tight ? 38 : 48;
             g.Pill(new(rule, mid - tall / 2, 0.8, tall), 0.4, Paint.Brush(Paint.White, 0.25));
             var step = (w - rule - 16) / 7;
+            // The names stay in place from Sunday to Saturday. Only the dates change, once a week.
+            var today = (int)Day.DayOfWeek;
             for (var i = 0; i < 7; i++)
             {
-                var d = Day.AddDays(i);
                 var x = rule + 8 + (i + 0.5) * step;
-                if (i == 0) g.Head(x, mid + offset, 25, 0.29);
-                Center(Days[(int)d.DayOfWeek], x, mid - offset, 11, FontWeights.Medium, 0.86);
-                Center($"{d.Day}", x, mid + offset, 13, i == 0 ? FontWeights.Bold : FontWeights.SemiBold);
+                if (i == today) g.Head(x, mid + offset, 25, 0.29);
+                Center(Days[i], x, mid - offset, 11, FontWeights.Medium, 0.86);
+                Center($"{Day.AddDays(i - today).Day}", x, mid + offset, 13, i == today ? FontWeights.Bold : FontWeights.SemiBold);
             }
         }
         else
