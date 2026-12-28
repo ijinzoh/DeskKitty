@@ -19,7 +19,7 @@
 
 **1. 파일을 받습니다.** 누르면 다운로드가 바로 시작됩니다.
 
-**👉 [Windows용 DeskKitty 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows-Setup.exe)**
+**👉 [Windows용 DeskKitty 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.17/DeskKitty-Windows-Setup.exe)**
 
 <details>
 <summary><strong>‘일반적으로 다운로드되지 않습니다’라고 나올 때</strong></summary>
@@ -75,8 +75,8 @@ Windows에서 Codex를 쓰고 있다면 아래 내용을 복사해서 붙여 넣
 내 Windows PC에 DeskKitty를 설치해 줘.
 
 1. 아래 두 파일을 받아 줘. 다른 사이트에서 받지 마.
-   https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows-Setup.exe
-   https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/SHA256SUMS
+   https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.17/DeskKitty-Windows-Setup.exe
+   https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.17/SHA256SUMS
 2. 설치 파일의 SHA-256 값이 SHA256SUMS에 적힌 값과 같은지 확인해 줘. 다르면 실행하지 말고 멈춰.
 3. 값이 같으면 설치 파일을 실행해 줘. 관리자 권한은 필요 없어. 설치 창의 버튼은 내가 누를게.
 4. Windows 보안 기능을 끄거나 경고를 우회하지 마. 막히면 멈추고 어떤 경고가 나왔는지 알려 줘.
@@ -110,7 +110,7 @@ Windows에서 Codex를 쓰고 있다면 아래 내용을 복사해서 붙여 넣
 
 설치하지 않고 압축 파일로 바로 실행할 수 있습니다. 스마트 앱 컨트롤이 막은 PC에서는 이 방법도 막힐 수 있습니다.
 
-1. [압축 파일 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows.zip)를 누릅니다.
+1. [압축 파일 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.17/DeskKitty-Windows.zip)를 누릅니다.
 2. 받은 파일을 마우스 오른쪽 버튼으로 누르고 **압축 풀기**를 누릅니다. 압축을 풀지 않고 열면 실행되지 않을 수 있습니다.
 3. 새로 생긴 폴더에서 고양이 그림의 **DeskKitty**를 두 번 누릅니다. 파란 창이 나오면 **추가 정보 → 실행**을 누릅니다.
 
