@@ -16,19 +16,23 @@ namespace DeskKitty;
 /// </summary>
 internal sealed class DockCorner : Tile
 {
-    private const double Edge = 14, Clock = 78, Each = 30, Wide = 250, High = 104, Below = 6, Tall = 44;
+    private const double Edge = 14, Clock = 78, Each = 30, Wide = 250, High = 118, Below = 6, Tall = 44;
     private static readonly CultureInfo Korean = CultureInfo.GetCultureInfo("ko-KR");
     private static readonly Effect Shade = Frozen(new DropShadowEffect { BlurRadius = 7, ShadowDepth = 0.5, Opacity = 0.55, Color = Colors.Black });
     private readonly SystemStatus status;
     private readonly WidgetWindow window;
     private readonly List<(Rect Area, string Name, Action Open)> parts = [];
+    private readonly GlassBar bar = new();
+    private readonly Pane pane = new();
+    private Scenery? behind;
+    private DisplayInfo display = Displays.Primary;
     private Rect screen;
     private double middle;
     private bool plate, light;
     private int hover = -1;
 
-    /// <summary>Opens the menu of the Dock above an area.</summary>
-    public required Action<DockCorner, Rect> Options { get; init; }
+    /// <summary>Opens the menu of the Dock above a point.</summary>
+    public required Action<DockCorner, Point> Options { get; init; }
     public WidgetWindow Window => window;
     public IReadOnlyList<(Rect Area, string Name, Action Open)> Parts => parts;
 
@@ -43,8 +47,10 @@ internal sealed class DockCorner : Tile
     public double Room => Edge + Clock + Icons * Each + 18;
 
     /// <summary><paramref name="center"/> is the middle of the Dock and <paramref name="floor"/> the lowest line. Over windows it needs a plate.</summary>
-    public void Place(Box all, double floor, double center, bool overWindows)
+    public void Place(DisplayInfo on, double floor, double center, bool overWindows)
     {
+        display = on;
+        var all = on.Frame;
         window.Place(new(all.Right - Wide, floor - High, Wide, High));
         screen = new(all.X - all.Right + Wide, all.Y - floor + High, all.W, all.H);
         middle = High - (floor - center);
@@ -82,6 +88,18 @@ internal sealed class DockCorner : Tile
         InvalidateVisual();
     }
 
+    /// <summary>The screen behind it without a name.</summary>
+    public Shot? Clean { get; private set; }
+
+    private Point Origin
+    {
+        get
+        {
+            var (x, y, _, _) = display.ToPixels(window.Frame);
+            return new(x, y);
+        }
+    }
+
     private Rect All => Rect.Union(parts[^1].Area, parts[0].Area);
     private int Hit(Point p) => parts.FindIndex(a => a.Area.Contains(p));
 
@@ -92,6 +110,12 @@ internal sealed class DockCorner : Tile
         set
         {
             if (hover == value) return;
+            if (hover < 0)
+            {
+                // Before the name covers it.
+                Clean = Shot.Take(display, window.Frame);
+                behind = Clean?.Behind(Clean.X, Clean.Y, Clean.W * 2, Clean.H * 2, Bubble.Blur * display.Scale);
+            }
             hover = value;
             InvalidateVisual();
         }
@@ -109,14 +133,14 @@ internal sealed class DockCorner : Tile
     {
         e.Handled = true;
         Hover = -1;
-        Options(this, new(Math.Max(0, e.GetPosition(this).X - 24), middle - Tall / 2 - 6, 1, 1));
+        Options(this, new(e.GetPosition(this).X, middle - Tall / 2 - 6));
     }
 
     protected override void OnRender(DrawingContext g)
     {
         if (parts.Count == 0) return;
         var ink = light ? 0x1b2130 : Paint.White;
-        if (plate) DockArt.Bar(g, Rect.Inflate(All, 4, 0), screen, Tall / 2);
+        if (plate) bar.Draw(g, Origin, display.Scale, Rect.Inflate(All, 4, 0), Tall / 2, Wide);
         else g.DrawRectangle(Paint.Brush(Paint.White, 0.01), null, All); // Nothing at all could not be clicked.
         if (hover >= 0 && hover < parts.Count) g.Pill(parts[hover].Area, 10, Paint.Brush(ink, 0.14));
 
@@ -139,7 +163,7 @@ internal sealed class DockCorner : Tile
         if (hover >= 0 && hover < parts.Count)
         {
             var area = parts[hover].Area;
-            DockArt.Caption(g, Wide, parts[hover].Name, area.X + area.Width / 2, area.Y - 33);
+            Bubble.Label(g, pane, behind, Origin, display.Scale, Wide, parts[hover].Name, area.X + area.Width / 2, area.Y - 2);
         }
     }
 

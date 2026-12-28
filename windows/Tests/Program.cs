@@ -44,6 +44,7 @@ internal static class Program
         Journal();
         Output();
         Memory();
+        Glass();
         Dock();
         return 0;
     }
@@ -514,6 +515,29 @@ internal static class Program
         var sum = big.Feed(new string('x', 90)) + big.Feed(new string('y', 90)) + big.Feed("more") + big.Feed(marker + "D:\\");
         Require(sum.Contains("생략") && !sum.Contains("more") && big.Directory == "D:\\");
         Console.WriteLine("PASS split output, escape codes, working directory and output limit");
+    }
+
+    private static void Glass()
+    {
+        const int w = 300, h = 200;
+        var green = new byte[w * h * 4];
+        for (var i = 0; i < green.Length; i += 4) (green[i + 1], green[i + 3]) = (200, 255);
+        var behind = Scenery.From(green, w, h, 0, 0, 1, 8);
+        Require(behind.Soft[(100 * w + 150) * 4 + 1] == 200); // A blur leaves a plain color as it is.
+        var look = GlassLook.Menu;
+        var image = Liquid.Draw(behind, w, h, 0, 0, 1, new(50, 40, 200, 100), 15, 150, 9, look);
+        (int B, int G, int R, int A) At(int x, int y) => (image[(y * w + x) * 4], image[(y * w + x) * 4 + 1], image[(y * w + x) * 4 + 2], image[(y * w + x) * 4 + 3]);
+        Require(At(150, 90) is { A: 255 } middle && middle.G > middle.R && middle.R > 255 * look.White - 60);
+        Require(At(150, 145).A == 255 && At(100, 145).A < 80 && At(5, 5).A == 0 && At(51, 41).A < 80); // The tail, beside it, far away and a corner.
+        for (var i = 0; i < image.Length; i += 4) Require(Math.Max(image[i], Math.Max(image[i + 1], image[i + 2])) <= image[i + 3]); // Colors include the opacity.
+        // The parts of a bar fit together.
+        var body = new Box(20, 40, 260, 80);
+        var whole = Liquid.Draw(behind, w, h, 0, 0, 1, body, 24, null, 9, GlassLook.Bar);
+        var part = Liquid.Draw(behind, 100, h, 200, 0, 1, new(-180, 40, 260, 80), 24, null, 9, GlassLook.Bar);
+        for (var y = 0; y < h; y++)
+            Require(whole.AsSpan((y * w + 200) * 4, 400).SequenceEqual(part.AsSpan(y * 400, 400)));
+        Require(Liquid.Draw(null, 60, 40, 0, 0, 1, new(10, 10, 40, 20), 10, null, 9, look).Length == 60 * 40 * 4);
+        Console.WriteLine("PASS glass");
     }
 
     private static void Memory()

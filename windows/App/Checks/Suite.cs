@@ -979,6 +979,15 @@ internal static class Suite
         if (corner.Hover >= 0) corner.Hover = -1;
     }
 
+    /// <summary>The tail of the open menu is at the icon.</summary>
+    private static void Pointed(MainDock dock, int i)
+    {
+        Wait(0.7); // The icons become small again.
+        var shape = (Bubble)dock.Menu!.Template.FindName("Shape", dock.Menu);
+        var (tail, icon) = (shape.PointToScreen(new(shape.Tip, 0)).X, dock.Middle(i).X);
+        Check(shape.Tip > 0 && shape.Tip < shape.ActualWidth && Math.Abs(tail - icon) <= 3, $"the menu points at the icon, {tail:0} and {icon}");
+    }
+
     private static void UseDock(Kitty kitty, MainDock dock, nint window)
     {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
@@ -991,6 +1000,19 @@ internal static class Suite
         Check(dock.Slots[App()].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the icon under the pointer grows, {dock.Slots[App()].W}");
         Screen("17-dock-grown");
         OnWallpaper(dock, "31-dock-name");
+        // The glass has to keep up with the pointer.
+        Pane.Times.Clear();
+        var frames = 0;
+        void Frame(object? sender, EventArgs e) => frames++;
+        CompositionTarget.Rendering += Frame;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; clock.ElapsedMilliseconds < 1500; i++) { SetCursorPos(at.X - (int)(150 * Math.Abs(Math.Sin(i / 20.0))), at.Y); Wait(0.015); }
+        CompositionTarget.Rendering -= Frame;
+        var shot = System.Diagnostics.Stopwatch.StartNew();
+        Check(Shot.Take(Displays.Primary, new(0, 0, 1400, 700)) is not null, "the screen behind the glass can be read");
+        Say($"  glass: {Pane.Times.Sum() / Math.Max(1, frames):0.0} ms in each of {frames} frames, longest {Pane.Times.DefaultIfEmpty().Max():0.0} ms, picture of the screen {shot.Elapsed.TotalMilliseconds:0} ms");
+        SetCursorPos(at.X, at.Y);
+        Wait(0.5);
         if (At(at) != dock.Window.Handle) Say($"  not checked: {ClassOf(At(at))} covers the Dock");
         else
         {
@@ -1010,8 +1032,14 @@ internal static class Suite
             Check(dock.Menu?.IsOpen == true, "a right click opens the menu of the application");
             var corner = dock.Menu!.PointToScreen(new(0, dock.Menu.ActualHeight));
             Check(corner.Y <= Displays.Primary.ToPixels(new(0, dock.Top, 1, 1)).Y, $"the menu does not cover the Dock, {corner.Y}");
+            Pointed(dock, App());
             Screen("18-dock-menu");
-            dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
+            var options = dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "옵션");
+            options.IsSubmenuOpen = true;
+            Wait(0.5);
+            Check(options.IsSubmenuOpen, "the options open beside the menu");
+            Screen("35-dock-options");
+            options.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
             dock.Menu.IsOpen = false;
             Wait(0.6);
             Say($"  kept as {Settings.Now.DockItems?.LastOrDefault()}");
@@ -1038,6 +1066,7 @@ internal static class Suite
 
             Click(Resting(0), true);
             Check(dock.Menu.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "전원 끄기…"), "the Start button has a menu to turn the PC off");
+            Pointed(dock, 0);
             Screen("19-dock-power");
             dock.Menu.IsOpen = false;
             Wait(0.5);
@@ -1078,14 +1107,21 @@ internal static class Suite
         var image = new RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
         image.Render(visual);
         Save(image, "light-wallpaper");
-        SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper.png")), 3);
-        Wait(8, () => dock.Bright);
-        Check(dock.Bright, "dark marks on a light wallpaper");
-        Wait(0.5);
-        OnWallpaper(dock, "32-dock-light");
-        SystemParametersInfoW(20, 0, before, 3);
-        Wait(8, () => dock.Bright == was);
-        Check(dock.Bright == was, "as before with the first wallpaper");
+        // The file of Windows always has the same name, so an old picture could be shown again.
+        for (var i = 0; i < 4; i++)
+        {
+            SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper.png")), 3);
+            Wait(8, () => dock.Bright);
+            Check(dock.Bright, $"dark marks on a light wallpaper, time {i}");
+            if (i == 0)
+            {
+                Wait(0.5);
+                OnWallpaper(dock, "32-dock-light");
+            }
+            SystemParametersInfoW(20, 0, before, 3);
+            Wait(8, () => dock.Bright == was);
+            Check(dock.Bright == was, $"as before with the first wallpaper, time {i}");
+        }
     }
 
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>

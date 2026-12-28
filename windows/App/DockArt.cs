@@ -168,7 +168,11 @@ internal static class DockArt
 
     // Glass
 
-    private static (string Path, DateTime Written, double Shape) shown;
+    private static (string Path, DateTime Written, DisplayInfo? Screen) shown;
+    private static int tries;
+    private static bool again;
+    /// <summary>The wallpaper behind the Dock.</summary>
+    public static Scenery? Behind { get; private set; }
     /// <summary>The whole wallpaper, small and blurred, or null when it is a plain color.</summary>
     public static ImageSource? Glass { get; private set; }
 
@@ -192,21 +196,26 @@ internal static class DockArt
     }
 
     /// <summary>Returns true when the wallpaper or the monitor is different from the last time.</summary>
-    public static bool Refresh(Box screen)
+    public static bool Refresh(DisplayInfo display)
     {
+        var screen = display.Frame;
         var path = Wallpaper ?? "";
-        var next = (path, path.Length > 0 ? File.GetLastWriteTimeUtc(path) : default, screen.W / screen.H);
-        if (next == shown) return false;
+        var next = (path, path.Length > 0 ? File.GetLastWriteTimeUtc(path) : default, (DisplayInfo?)display);
+        if (next == shown && !again) return false;
+        again = false;
+        if (next.Item1 != shown.Path || next.Item2 != shown.Written) tries = 0;
         shown = next;
         Glass = null;
+        Behind = Bottom(display, null);
         if (path.Length == 0) return true;
         try
         {
             var picture = new BitmapImage();
             picture.BeginInit();
             picture.CacheOption = BitmapCacheOption.OnLoad;
-            picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            picture.DecodePixelWidth = 480;
+            picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile
+                | BitmapCreateOptions.IgnoreImageCache; // The file always has the same name, also when the picture is another one.
+            picture.DecodePixelWidth = (int)Math.Max(480, screen.W * display.Scale / 2);
             picture.UriSource = new(path);
             picture.EndInit();
             const int wide = 320;
@@ -220,9 +229,30 @@ internal static class DockArt
             var middle = new CroppedBitmap(image, new(spare, spare, wide, tall));
             middle.Freeze();
             Glass = middle;
+            Behind = Bottom(display, picture);
         }
-        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException) { }
+        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            again = ++tries < 5; // Windows may still be writing it.
+        }
         return true;
+    }
+
+    /// <summary>The lowest part of the wallpaper in half of its size, or the color of the desktop.</summary>
+    private static Scenery Bottom(DisplayInfo display, BitmapSource? picture)
+    {
+        var (x, y, w, h) = display.ToPixels(display.Frame);
+        int wide = Math.Max(1, w / 2), tall = Math.Max(1, Math.Min(h, (int)(240 * display.Scale)) / 2);
+        var all = Fill(picture?.PixelWidth ?? 1, picture?.PixelHeight ?? 1, w / 2.0, h / 2.0);
+        all.Offset(0, tall - h / 2.0);
+        var image = Draw(wide, tall, g =>
+        {
+            g.DrawRectangle(SystemColors.DesktopBrush, null, new(0, 0, wide, tall));
+            if (picture is not null) g.DrawImage(picture, all);
+        });
+        var bits = new byte[wide * tall * 4];
+        image.CopyPixels(bits, wide * 4, 0);
+        return Scenery.From(bits, wide, tall, x, y + h - tall * 2, 0.5, 13 * display.Scale);
     }
 
     /// <summary>How bright the wallpaper is in an area, from 0 to 1.</summary>
@@ -250,50 +280,11 @@ internal static class DockArt
         const int parts = 8;
         for (var i = 0; i < parts; i++)
         {
-            var seen = Light(new(bar.X + bar.Width * i / parts, bar.Y, bar.Width / parts, bar.Height), screen) * 0.66 + 0.22; // Through the glass.
+            var seen = GlassLook.Bar.Seen(Light(new(bar.X + bar.Width * i / parts, bar.Y, bar.Width / parts, bar.Height), screen));
             (low, high) = (Math.Min(low, seen), Math.Max(high, seen));
         }
-        return Glass is not null && low + high > 1.1;
+        return low + high > 1.1;
     }
-
-    /// <summary>The name of what is under the pointer. It stays between 0 and <paramref name="wide"/>.</summary>
-    public static void Caption(DrawingContext g, double wide, string name, double x, double y)
-    {
-        var text = Paint.Text(name, 14, FontWeights.SemiBold, Paint.Brush(Paint.White));
-        var w = text.Width + 24;
-        x = Math.Max(w / 2 + 2, Math.Min(x, wide - w / 2 - 2));
-        g.Pill(new(x - w / 2, y - 1, w, 28), 9, Paint.Brush(0x2a2f42, 0.97), Paint.Line(Paint.White, 0.27, 1));
-        g.DrawText(text, new(x - text.Width / 2, y + 13 - text.Height / 2));
-    }
-
-    /// <summary>The bar. <paramref name="screen"/> is the monitor in the units that <paramref name="bar"/> has.</summary>
-    public static void Bar(DrawingContext g, Rect bar, Rect screen, double radius)
-    {
-        for (var i = 7; i > 0; i--) // A soft shadow.
-        {
-            var r = bar;
-            r.Inflate(i * 1.3, i * 1.3);
-            r.Offset(0, 3);
-            g.DrawRoundedRectangle(Paint.Brush(0x050a18, 0.022), null, r, radius + i * 1.3, radius + i * 1.3);
-        }
-        if (Glass is null)
-        {
-            g.Card(bar, radius, 0.72);
-            return;
-        }
-        var shape = new RectangleGeometry(bar, radius, radius);
-        g.PushClip(shape);
-        g.DrawImage(Glass, screen);
-        g.Pop();
-        g.DrawGeometry(Paint.Brush(0x141a2c, 0.16), null, shape); // White text stays readable.
-        g.DrawGeometry(Sheen, null, shape);
-        var line = bar;
-        line.Inflate(-0.5, -0.5);
-        g.DrawRoundedRectangle(null, Rim, line, radius - 0.5, radius - 0.5);
-    }
-
-    private static readonly Brush Sheen = Frozen(new LinearGradientBrush(Color.FromArgb(0x52, 255, 255, 255), Color.FromArgb(0x1e, 255, 255, 255), 90));
-    private static readonly Pen Rim = Frozen(new Pen(new LinearGradientBrush(Color.FromArgb(0x9c, 255, 255, 255), Color.FromArgb(0x30, 255, 255, 255), 90), 1));
 
     private static T Frozen<T>(T item) where T : Freezable
     {
