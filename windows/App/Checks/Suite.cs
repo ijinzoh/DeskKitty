@@ -939,6 +939,27 @@ internal static class Suite
         Wait(0.3);
         Same("as before");
         Placed(kitty);
+
+        // With the animation, also when it is interrupted.
+        editor.Fades = true;
+        bool Solid(Piece key) => kitty.Window(key).Opacity == 1 && !kitty.Window(key).HasAnimatedProperties;
+        editor.Begin();
+        editor.Remove(Piece.Weather);
+        Wait(0.6);
+        Check(!kitty.Window(Piece.Weather).IsVisible && Solid(Piece.Weather), "fades away");
+        editor.Add(Piece.Weather);
+        Wait(0.6);
+        Check(kitty.Window(Piece.Weather).IsVisible && Solid(Piece.Weather), "fades in");
+        editor.Remove(Piece.Weather);
+        editor.Add(Piece.Weather);
+        Wait(0.6);
+        Check(kitty.Window(Piece.Weather).IsVisible && Solid(Piece.Weather), "added again at once");
+        editor.Remove(Piece.Focus);
+        editor.End(false);
+        Wait(0.6);
+        Check(start.All(Solid), "cancel while one fades");
+        Same("after the animations");
+        editor.Fades = false;
         Under(kitty, 0, "after adding widgets");
     }
 

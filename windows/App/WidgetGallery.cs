@@ -64,7 +64,8 @@ internal sealed class WidgetGallery : WidgetWindow
 
     private static Button Card(string name, BitmapSource picture)
     {
-        var image = new Image { Source = picture, Width = 184, Height = 106, Margin = new(0, 10, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        var image = new Image { Source = picture, VerticalAlignment = VerticalAlignment.Center };
+        var frame = new Border { Width = 184, Height = 106, Margin = new(0, 10, 0, 0), VerticalAlignment = VerticalAlignment.Top, Child = image };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         var plus = new Grid
         {
@@ -84,7 +85,7 @@ internal sealed class WidgetGallery : WidgetWindow
             Text = name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new(0, 0, 0, 10),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
         };
-        var card = new Button { Width = Wide, Height = Tall, Focusable = false, Content = new Grid { Children = { image, label, plus } } };
+        var card = new Button { Width = Wide, Height = Tall, Focusable = false, Content = new Grid { Children = { frame, label, plus } } };
         card.SetResourceReference(StyleProperty, "Card");
         AutomationProperties.SetName(card, name + " 추가");
         return card;

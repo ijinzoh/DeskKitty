@@ -215,7 +215,9 @@ internal sealed class LayoutEditor
     /// <summary>What the gallery offers. Another terminal can be added until there are four.</summary>
     public static List<Piece> Addable => [.. Kinds.Where(k => !On(k) || (k == Piece.Terminal && !Kitty.TerminalsFull))];
 
-    private static bool Animated => SystemParameters.ClientAreaAnimation && !Kitty.Testing;
+    /// <summary>Off in the checks, except in the one for this animation.</summary>
+    public bool Fades { get; set; } = !Kitty.Testing;
+    private bool Animated => SystemParameters.ClientAreaAnimation && Fades;
 
     /// <summary>Take a widget off the desktop. Its contents and its place are kept.</summary>
     public void Remove(Piece key)

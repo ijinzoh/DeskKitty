@@ -620,8 +620,10 @@ final class LayoutEditor: NSObject {
         }
     }
 
+    /// Off in the checks, except in the one for this animation.
+    private var fades = !testing
     private var animated: Bool {
-        !testing && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        fades && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     /// A reset preview has no frames of its own yet. Hold the widgets where they are.
@@ -1089,9 +1091,77 @@ final class LayoutEditor: NSObject {
             require(!others.contains { $0.intersects(frame(.weather)) })
             cancel()
             require(boxes() == start && !custom)
+            begin()
+            for key in [Piece.garden, .terminal, .today] { remove(key) }
+            openGallery()
+            picture()
+            cancel()
+
+            // With the animation, also when it is interrupted.
+            func pause(_ seconds: Double) {
+                RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+            }
+            fades = true
+            begin()
+            remove(.weather)
+            require(covers[.weather] == nil && fading == [.weather])
+            pause(0.5)
+            require(!shown(.weather) && fading.isEmpty && window(.weather).alphaValue == 1)
+            add(.weather)
+            pause(0.5)
+            require(shown(.weather) && window(.weather).alphaValue == 1)
+            remove(.weather)
+            add(.weather)
+            require(shown(.weather) && covers[.weather] != nil)
+            remove(.focus)
+            cancel()
+            pause(0.5)
+            require(boxes() == start && start.keys.allSatisfy { window($0).alphaValue == 1 })
+            fades = false
             print("PASS remove badge, gallery with previews, free places, terminals, cancel and save")
         }
         private var status: NSMenu { app.status.menu! }
+
+        /// The picture for the README: two widgets in editing, the gallery and the bar.
+        private func picture() {
+            func draw(_ view: NSView, _ x: CGFloat, _ y: CGFloat) {
+                let rep = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width) * 3,
+                    pixelsHigh: Int(view.bounds.height) * 3, bitsPerSample: 8, samplesPerPixel: 4,
+                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0,
+                    bitsPerPixel: 0)!
+                rep.size = view.bounds.size
+                view.cacheDisplay(in: view.bounds, to: rep)
+                let box = R(origin: P(x: x, y: y), size: view.bounds.size)
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(roundedRect: box, xRadius: 22, yRadius: 22).addClip()
+                rep.draw(in: box)
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            let size = NSSize(width: 760, height: 492)
+            let image = bitmap(size) {
+                NSGradient(colors: [color(0x162f49), color(0x387272), color(0x9bb79b)])!
+                    .draw(in: R(origin: .zero, size: size), angle: 28)
+                for (key, tile, x) in [
+                    (Piece.weather, WidgetPreview.weather(), 129.0), (.monitor, sampleMonitor(), 361.0),
+                ] {
+                    let box = R(x: x, y: 342, width: key == .weather ? 212 : 270, height: 120)
+                    WidgetPreview.tile(tile, in: box)
+                    let handle = HandleView(frame: R(origin: .zero, size: box.insetBy(dx: -7, dy: -7).size))
+                    let ctx = NSGraphicsContext.current!.cgContext
+                    ctx.saveGState()
+                    ctx.translateBy(x: box.minX - 7, y: box.minY - 7)
+                    handle.draw(handle.bounds)
+                    ctx.restoreGState()
+                }
+                let list = gallery!.contentView!
+                draw(list, (size.width - list.bounds.width) / 2, 90)
+                draw(bar!.contentView!, 50, 22)
+            }
+            let data = NSBitmapImageRep(cgImage: image).representation(
+                using: .jpeg, properties: [.compressionFactor: 0.92])!
+            try! data.write(to: URL(fileURLWithPath: "widget-add.jpg"))
+        }
 
         func runChecks() {
             guard testing else { return }
