@@ -917,6 +917,7 @@ internal static class Suite
         kitty.Apply();
         Wait(0.6);
         DockCorner(dock);
+        LightWallpaper(dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
     }
@@ -1041,6 +1042,17 @@ internal static class Suite
             dock.Menu.IsOpen = false;
             Wait(0.5);
 
+            foreach (var (name, picture) in new[] { ("빠른 설정 (와이파이, 소리)", "33-quick-settings"), ("알림과 달력", "34-notifications") })
+            {
+                var front = Native.GetForegroundWindow();
+                MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
+                Wait(2.5);
+                Say($"  {name}: foreground {ClassOf(front)} -> {ClassOf(Native.GetForegroundWindow())}, taskbar shown {TaskbarShown}");
+                Screen(picture);
+                Key(0x1B);
+                Wait(0.8);
+            }
+
             var focus = Native.GetForegroundWindow();
             Click(dock.Middle(0));
             Wait(1.5);
@@ -1050,6 +1062,30 @@ internal static class Suite
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
         }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SystemParametersInfoW(uint action, uint size, string path, uint flags);
+
+    /// <summary>Dark marks and letters on a light wallpaper.</summary>
+    private static void LightWallpaper(MainDock dock)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+        var before = key?.GetValue("WallPaper") as string ?? "";
+        var was = dock.Bright;
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xff, 0xf4, 0xe2), Color.FromRgb(0xdc, 0xec, 0xf8), 20), null, new(0, 0, 1600, 900));
+        var image = new RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        Save(image, "light-wallpaper");
+        SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper.png")), 3);
+        Wait(8, () => dock.Bright);
+        Check(dock.Bright, "dark marks on a light wallpaper");
+        Wait(0.5);
+        OnWallpaper(dock, "32-dock-light");
+        SystemParametersInfoW(20, 0, before, 3);
+        Wait(8, () => dock.Bright == was);
+        Check(dock.Bright == was, "as before with the first wallpaper");
     }
 
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>

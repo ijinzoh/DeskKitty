@@ -243,6 +243,19 @@ internal static class DockArt
         return sum / (across * down);
     }
 
+    /// <summary>Whether dark marks are easier to see than white ones everywhere on a bar.</summary>
+    public static bool Bright(Rect bar, Rect screen)
+    {
+        double low = 1, high = 0;
+        const int parts = 8;
+        for (var i = 0; i < parts; i++)
+        {
+            var seen = Light(new(bar.X + bar.Width * i / parts, bar.Y, bar.Width / parts, bar.Height), screen) * 0.66 + 0.22; // Through the glass.
+            (low, high) = (Math.Min(low, seen), Math.Max(high, seen));
+        }
+        return Glass is not null && low + high > 1.1;
+    }
+
     /// <summary>The name of what is under the pointer. It stays between 0 and <paramref name="wide"/>.</summary>
     public static void Caption(DrawingContext g, double wide, string name, double x, double y)
     {

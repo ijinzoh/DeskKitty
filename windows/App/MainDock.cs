@@ -59,7 +59,7 @@ internal sealed class MainDock
     private ContextMenu? menu;
     private double scale = 1, floor, open, swell;
     private double? pointer;
-    private bool running, animating, wanted, binFull;
+    private bool running, animating, wanted, binFull, bright;
     private string drawn = "";
     private DateTime? entered;
     private DateTime last, until;
@@ -202,7 +202,7 @@ internal sealed class MainDock
         Rebuild();
         if (DockArt.Refresh(screen.Frame))
         {
-            face.InvalidateVisual();
+            Fit(); // Also chooses the color of the marks.
             corner.Update();
         }
         status.Refresh(DateTime.UtcNow, () => { if (running) { Rebuild(); Fit(); } });
@@ -241,6 +241,8 @@ internal sealed class MainDock
         var w = Math.Min(2 * (middle - screen.Frame.X), (total + 190) * scale);
         var h = (Below + Tall + Head) * scale;
         window.Place(new(middle - w / 2, floor - h, w, h));
+        var bar = new Rect(middle - total * scale / 2, floor - (Below + Tall) * scale, total * scale, Tall * scale);
+        bright = DockArt.Bright(bar, new(screen.Frame.X, screen.Frame.Y, screen.Frame.W, screen.Frame.H));
         corner.Place(screen.Frame, floor, floor - (Below + Tall / 2) * scale, S.DockAutoHide);
         face.InvalidateVisual();
     }
@@ -571,6 +573,7 @@ internal sealed class MainDock
             var (s, f, k) = (dock.screen.Frame, dock.window.Frame, dock.scale);
             DockArt.Bar(g, new(slots[0].X - Pad, bottom - Tall, slots[^1].X + slots[^1].W - slots[0].X + 2 * Pad, Tall),
                 new((s.X - f.X) / k, (s.Y - f.Y) / k, s.W / k, s.H / k), Round);
+            var ink = dock.bright ? 0x1b2130 : Paint.White;
             for (var i = 0; i < slots.Length; i++)
             {
                 var (x, w) = slots[i];
@@ -578,7 +581,7 @@ internal sealed class MainDock
                 var r = new Rect(x, bottom - Lift - w, w, w);
                 switch (item.Kind)
                 {
-                    case Kind.Rule: g.Pill(new(x, bottom - Tall / 2 - 30, 1, 60), 0.5, Paint.Brush(Paint.White, 0.34)); break;
+                    case Kind.Rule: g.Pill(new(x, bottom - Tall / 2 - 30, 1, 60), 0.5, Paint.Brush(ink, 0.34)); break;
                     case Kind.Start: g.DrawImage(DockArt.Start, r); break;
                     default:
                         if ((item.Kind == Kind.App ? DockArt.Tile(item.Icon) : DockArt.Alone(item.Icon)) is { } image) g.DrawImage(image, r);
@@ -587,7 +590,7 @@ internal sealed class MainDock
                             g.Pill(r, w * DockArt.Corner, Paint.Brush(Paint.White, 0.2));
                             g.Label(item.Name[..1], x + w / 2, r.Y + r.Height / 2, w * 0.4, FontWeights.Bold, align: TextAlignment.Center);
                         }
-                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(Paint.White), null, new(x + w / 2, bottom - 6), 2, 2);
+                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(ink), null, new(x + w / 2, bottom - 6), 2, 2);
                         break;
                 }
             }
@@ -608,6 +611,7 @@ internal sealed class MainDock
 
     public ContextMenu? Menu => menu;
     public DockCorner Corner => corner;
+    public bool Bright => bright;
     public double Scale => scale;
     public double Top => window.Frame.Y + (High - Below - Tall) * scale;
 #endif
