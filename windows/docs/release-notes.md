@@ -1,6 +1,14 @@
-DeskKitty를 Windows에서 쓰는 열네 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 열다섯 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**Dock을 처음 켜면 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.**
+
+- Microsoft Store에서 받은 앱도 빠지지 않고 들어옵니다.
+- 고정한 앱이 있으면 메모장, 계산기 같은 Windows 기본 앱을 덧붙이지 않습니다.
+- Dock에서 앱을 넣고 빼거나 순서를 바꾼 적이 있으면 그 구성을 그대로 씁니다. 작업 표시줄과 맞추려면 Dock을 우클릭하고 **앱 구성을 처음으로 되돌리기**를 누르세요.
+
+## 미리보기 14에서 바뀐 점
 
 **작업 표시줄 대신 쓰는 Dock이 맥의 Liquid Glass처럼 유리로 바뀌었습니다.**
 
