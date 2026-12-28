@@ -39,6 +39,7 @@ internal static class DockArt
         if (Made.TryGetValue((icon, tile), out var known)) return known;
         var image = Shell.Icon(icon, Pixels) as BitmapSource;
         if (image is not null && Framed(image)) image = Shell.Icon(icon, 48) as BitmapSource ?? image;
+        if (tile && image is not null && Plated(image) is { } drawing) image = Logo(icon) ?? Closer(image, drawing);
         return Made[(icon, tile)] = image is null ? null : Make(image, tile);
     }
 
@@ -66,6 +67,52 @@ internal static class DockArt
                 else for (var c = 0; c < 3; c++) (low, high) = (Math.Min(low, bits[i + c]), Math.Max(high, bits[i + c]));
             }
         return clear == count || clear == 0 && low > 200 && high - low < 34;
+    }
+
+    /// <summary>
+    /// Windows puts the logo of a Store app on a square in the color of Windows, often as a very small picture.
+    /// Returns the part with the picture when the rest is a single color.
+    /// </summary>
+    public static Int32Rect? Plated(BitmapSource source)
+    {
+        var image = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        int w = image.PixelWidth, h = image.PixelHeight;
+        if (w < 32 || w != h) return null;
+        var bits = new byte[w * h * 4];
+        image.CopyPixels(bits, w * 4, 0);
+        var first = (h / 2 * w + w / 50) * 4; // Not at the very edge, which can be softer.
+        bool Plain(int x, int y)
+        {
+            var i = (y * w + x) * 4;
+            return bits[i + 3] > 250 && Math.Abs(bits[i] - bits[first]) + Math.Abs(bits[i + 1] - bits[first + 1]) + Math.Abs(bits[i + 2] - bits[first + 2]) < 18;
+        }
+        int left = w, top = h, right = -1, bottom = -1, edge = w / 50;
+        for (var y = edge; y < h - edge; y++)
+            for (var x = edge; x < w - edge; x++)
+                if (!Plain(x, y)) (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
+        var free = w / 12;
+        return right < 0 || left < free || top < free || right >= w - free || bottom >= h - free ? null : new(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    /// <summary>The logo without the square, as the taskbar shows it.</summary>
+    private static BitmapSource? Logo(string icon)
+    {
+        if (Apps.Logo(icon) is not { } path) return null;
+        try
+        {
+            var image = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
+            return image.PixelWidth >= 40 ? image : null;
+        }
+        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException) { return null; }
+    }
+
+    /// <summary>The same square with a larger picture.</summary>
+    private static BitmapSource Closer(BitmapSource image, Int32Rect drawing)
+    {
+        var side = (int)Math.Ceiling(Math.Max(drawing.Width, drawing.Height) / 0.62);
+        if (side >= image.PixelWidth * 0.95) return image;
+        int Start(int from, int length) => Math.Clamp(from + length / 2 - side / 2, 0, image.PixelWidth - side);
+        return new CroppedBitmap(image, new(Start(drawing.X, drawing.Width), Start(drawing.Y, drawing.Height), side, side));
     }
 
     private static BitmapSource Make(BitmapSource image, bool tile)
@@ -109,17 +156,30 @@ internal static class DockArt
         g.DrawRoundedRectangle(null, Paint.Line(Paint.White, 0.35, line), new(line / 2, line / 2, Pixels - line, Pixels - line), Pixels * Corner - line / 2, Pixels * Corner - line / 2);
     }
 
-    /// <summary>The Windows button: four panes on a tile like the others.</summary>
-    public static ImageSource Start { get; } = Draw(Pixels, Pixels, g =>
+    /// <summary>
+    /// The Windows button: only the four panes. Without a tile it does not look like one more application.
+    /// </summary>
+    public static void Start(DrawingContext g, Point middle, double pixels, int ink, double alpha)
     {
-        Plate(g, false);
-        Edge(g);
-        const double side = Pixels * 0.235, gap = Pixels * 0.026;
-        var blue = new LinearGradientBrush(Color.FromRgb(0x35, 0xb4, 0xf5), Color.FromRgb(0x05, 0x6f, 0xd6), new Point(0, 0), new Point(Pixels, Pixels)) { MappingMode = BrushMappingMode.Absolute };
-        foreach (var x in new[] { Pixels / 2 - gap / 2 - side, Pixels / 2 + gap / 2 })
-            foreach (var y in new[] { Pixels / 2 - gap / 2 - side, Pixels / 2 + gap / 2 })
-                g.DrawRoundedRectangle(blue, null, new(x, y, side, side), 5, 5);
-    });
+        var all = Panes(middle, pixels);
+        var side = Side(pixels) / pixels;
+        foreach (var x in new[] { all.X, all.Right - side })
+            foreach (var y in new[] { all.Y, all.Bottom - side })
+                g.Pill(new(x, y, side, side), 1.6, Paint.Brush(ink, alpha));
+    }
+
+    private static double Side(double pixels) => Math.Max(4, Math.Round(12.2 * pixels));
+
+    /// <summary>
+    /// The place of the four panes around a point. They are whole pixels, because at a small size
+    /// a part of a pixel would already make one side look larger than the other.
+    /// </summary>
+    /// <param name="pixels">Pixels for each unit.</param>
+    public static Rect Panes(Point middle, double pixels)
+    {
+        var all = 2 * Side(pixels) + Math.Max(1, Math.Round(1.6 * pixels));
+        return new(Math.Round(middle.X * pixels - all / 2) / pixels, Math.Round(middle.Y * pixels - all / 2) / pixels, all / pixels, all / pixels);
+    }
 
     /// <summary>The part that is not transparent, whether it is a full square, and how bright it is.</summary>
     private static (Int32Rect Seen, bool Filled, double Light) Measure(BitmapSource source)

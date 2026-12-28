@@ -17,9 +17,9 @@ namespace DeskKitty;
 /// <summary>Menu building shared by the tray icon and the widgets.</summary>
 internal static class Menus
 {
-    public static MenuItem Item(string text, Action action, bool check = false, bool enabled = true)
+    public static MenuItem Item(string text, Action action, bool check = false, bool enabled = true, Geometry? icon = null)
     {
-        var item = new MenuItem { Header = text, IsChecked = check, IsEnabled = enabled };
+        var item = new MenuItem { Header = text, IsChecked = check, IsEnabled = enabled, Icon = icon };
         // Let the menu close first so that dialogs receive the keyboard focus.
         item.Click += (_, _) => item.Dispatcher.BeginInvoke(DispatcherPriority.Background, action);
         return item;
@@ -27,9 +27,19 @@ internal static class Menus
 
     public static MenuItem Title(string text) => new() { Header = text, IsEnabled = false, FontWeight = FontWeights.SemiBold };
 
-    public static MenuItem Group(string text, params IEnumerable<object?> items)
+    /// <summary>The first line of the menu of DeskKitty: a pill with a light. Only the menus of glass have it.</summary>
+    public static MenuItem Status(string text, int light)
     {
-        var group = new MenuItem { Header = text };
+        var item = new MenuItem { Header = text, IsEnabled = false, Background = Paint.Brush(light) };
+        item.SetResourceReference(FrameworkElement.StyleProperty, "Status");
+        return item;
+    }
+
+    public static MenuItem Group(string text, params IEnumerable<object?> items) => Group(text, null, items);
+
+    public static MenuItem Group(string text, Geometry? icon, params IEnumerable<object?> items)
+    {
+        var group = new MenuItem { Header = text, Icon = icon };
         foreach (var i in items) if (i is not null) group.Items.Add(i);
         return group;
     }
@@ -38,9 +48,50 @@ internal static class Menus
 
     private static WidgetWindow? anchor;
 
+    /// <summary>An invisible window in the corner of the primary monitor.</summary>
+    private static WidgetWindow Anchor
+    {
+        get
+        {
+            if (anchor is null)
+            {
+                anchor = new("DeskKitty 메뉴", null, Level.Normal, true);
+                anchor.Deactivated += (_, _) => { if (anchor.Tag is ContextMenu open) open.IsOpen = false; };
+            }
+            return anchor;
+        }
+    }
+
     public static ContextMenu Open(params IEnumerable<object?> items) => Open(new ContextMenu { Placement = PlacementMode.MousePoint }, items);
 
     private static readonly Lazy<ResourceDictionary> bubble = new(() => new() { Source = new("pack://application:,,,/DeskKitty;component/Bubble.xaml") });
+
+    /// <summary>The menu of DeskKitty at the pointer, of the same glass as the menus of the Dock.</summary>
+    public static ContextMenu OpenGlass(IEnumerable<object?> items)
+    {
+        var at = Displays.Cursor(out var screen);
+        return Open(new() { Placement = PlacementMode.MousePoint, HorizontalOffset = -Bubble.Shade, VerticalOffset = -Bubble.Shade },
+            "Loose", Shot.Take(screen, new(at.X - 900, at.Y - 700, 1800, 1400)), items);
+    }
+
+    /// <summary>The menu of the cat in the taskbar. It rises from the taskbar as it comes down from the menu bar on a Mac.</summary>
+    public static ContextMenu OpenTray(IEnumerable<object?> items)
+    {
+        var at = Displays.Cursor(out var screen);
+        // The taskbar can be at another edge, hidden, or on a monitor with its own scale.
+        if (screen != Displays.Primary || screen.Work.Bottom > screen.Frame.Bottom - 8) return OpenGlass(items);
+        return OpenAbove(Anchor, new(at.X - screen.Frame.X, screen.Work.Bottom - screen.Frame.Y - 2),
+            Shot.Take(screen, new(at.X - 900, screen.Work.Bottom - 900, 1800, 900)), items);
+    }
+
+    private static ContextMenu Open(ContextMenu menu, string style, Shot? behind, IEnumerable<object?> items)
+    {
+        menu.Resources = bubble.Value;
+        menu.Style = (Style)bubble.Value[style];
+        Bubble.Behind = behind;
+        menu.Closed += (_, _) => { if (Bubble.Behind == behind) Bubble.Behind = null; };
+        return Open(menu, items);
+    }
 
     /// <summary>A menu of the Dock: a bubble right above a point of a window, with its tail at the point.</summary>
     /// <param name="behind">The screen without the menu, for the glass.</param>
@@ -48,29 +99,25 @@ internal static class Menus
     {
         var menu = new ContextMenu
         {
-            Resources = bubble.Value, Style = (Style)bubble.Value["Menu"],
             Placement = PlacementMode.Custom, PlacementTarget = target, PlacementRectangle = new(at.X, at.Y, 1, 1),
             CustomPopupPlacementCallback = (own, part, _) => [new(new((part.Width - own.Width) / 2, -own.Height), PopupPrimaryAxis.Horizontal)],
         };
         // At the edge of the screen the menu is moved, but its tail stays at the point.
         menu.Opened += (_, _) =>
         {
-            Room(menu);
             if (menu.Template.FindName("Shape", menu) is Bubble shape) shape.Tip = shape.PointFromScreen(target.PointToScreen(at)).X;
         };
-        Bubble.Behind = behind;
-        menu.Closed += (_, _) => { if (Bubble.Behind == behind) Bubble.Behind = null; };
-        return Open(menu, items);
+        return Open(menu, "Menu", behind, items);
     }
 
-    /// <summary>The names in a menu with a tick start at the same place.</summary>
+    /// <summary>The names in a menu with icons or a tick start at the same place.</summary>
     private static void Room(ItemsControl menu)
     {
         var items = menu.Items.OfType<MenuItem>().ToList();
-        var ticks = items.Exists(i => i.IsChecked);
+        var room = items.Exists(i => i.IsChecked || i.Icon is not null);
         foreach (var i in items)
         {
-            i.Tag = ticks ? "tick" : null;
+            i.Tag = room ? "room" : null;
             Room(i);
         }
     }
@@ -78,16 +125,13 @@ internal static class Menus
     private static ContextMenu Open(ContextMenu menu, IEnumerable<object?> items)
     {
         foreach (var i in items) if (i is not null) menu.Items.Add(i);
+        Room(menu);
 #if DESKKITTY_TESTS
         Checks.Suite.Menu = menu;
 #endif
         // A menu needs an active window of its own application, or a click elsewhere does not close it.
         // Activating the menu's popup itself makes WPF drop the keyboard focus and close the menu.
-        if (anchor is null)
-        {
-            anchor = new("DeskKitty 메뉴", null, Level.Normal, true);
-            anchor.Deactivated += (_, _) => { if (anchor.Tag is ContextMenu open) open.IsOpen = false; };
-        }
+        var anchor = Anchor;
         anchor.Place(new(Displays.Primary.Frame.X, Displays.Primary.Frame.Y, 1, 1));
         anchor.Tag = null;
         anchor.Show();
@@ -203,7 +247,7 @@ internal sealed class Sheet : WidgetWindow
     private readonly StackPanel body = new() { Margin = new(20, 18, 20, 18) };
     private readonly TextBox? input;
     private readonly TextBlock text;
-    private bool accepted;
+    private bool accepted, optional;
     public Button Accept { get; }
     public Button? Cancel { get; }
 
@@ -249,7 +293,7 @@ internal sealed class Sheet : WidgetWindow
             Native.SetForegroundWindow(Handle);
             Activate();
             if (input is not null) { input.Focus(); input.SelectAll(); }
-            else (danger && Cancel is not null ? Cancel : Accept).Focus();
+            else ((danger || optional) && Cancel is not null ? Cancel : Accept).Focus();
         };
     }
 
@@ -300,6 +344,10 @@ internal sealed class Sheet : WidgetWindow
 
     public static bool Confirm(string title, string message, string accept, Box? anchor = null, bool danger = true) =>
         new Sheet(title, message, accept, "취소", null, danger) { anchor = anchor }.Run();
+
+    /// <summary>Tells something and offers to undo it. Only the button does that, not closing the dialog in any other way.</summary>
+    public static bool Offer(string title, string message, string undo, string keep) =>
+        new Sheet(title, message, undo, keep, null, false) { optional = true }.Run();
 
     public static string? Ask(string title, string message, string value, Func<string, string?> validate)
     {

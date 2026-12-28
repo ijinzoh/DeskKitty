@@ -65,7 +65,7 @@ internal sealed partial class Kitty
         CreateTerminal(Piece.Terminal);
         editor = new(this);
         Dock = new();
-        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu };
+        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = Commands };
 
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
         Weather.Clicked = OpenWeather;
@@ -97,7 +97,7 @@ internal sealed partial class Kitty
 
     public void Start()
     {
-        tray = new(OpenMenu);
+        tray = new(OpenTray);
         Desk.Start();
         load.Sample();
         journal.Sync([], Shell.Desktop); // Undo hiding left by an unclean exit before applying settings.
@@ -110,7 +110,15 @@ internal sealed partial class Kitty
         if (S.Welcomed) return;
         S.Welcomed = true;
         Settings.Save();
-        tray.Welcome();
+        if (!S.BottomDock) tray.Welcome();
+        else Later(() =>
+        {
+            // The cat is in the taskbar, which is away now.
+            if (Sheet.Offer("작업 표시줄 자리에 Dock을 놓았습니다",
+                "앱과 와이파이, 전원은 Dock에서 쓸 수 있습니다. 왼쪽 끝의 창문 모양을 누르면 시작 메뉴가, 우클릭하면 전원과 DeskKitty 메뉴가 열립니다.\n\n"
+                + "나중에 되돌리려면 휴지통 옆의 선을 우클릭하고 ‘Dock 끄기’를 누르세요.",
+                "작업 표시줄로 되돌리기", "Dock 쓰기")) Change(() => S.BottomDock = false);
+        });
     }
 
     public void Stop()
@@ -349,30 +357,40 @@ internal sealed partial class Kitty
 
     // Menu
 
-    public void OpenMenu() => Menus.Open(MenuItems());
+    public void OpenMenu() => Menus.OpenGlass(MenuItems());
+
+    /// <summary>For the cat in the taskbar.</summary>
+    public void OpenTray() => Menus.OpenTray(MenuItems());
 
     public IEnumerable<object?> MenuItems()
     {
         var visible = Pieces.All.Where(S.Shows).ToList();
-        yield return Menus.Title("DeskKitty  ·  " + (editor.Active ? "배치 편집 중" : visible.Count == 0 ? "위젯 꺼짐" : $"위젯 {visible.Count}개"));
+        yield return Menus.Status("DeskKitty  ·  " + (editor.Active ? "배치 편집 중" : visible.Count == 0 ? "위젯 꺼짐" : $"위젯 {visible.Count}개"),
+            editor.Active ? 0x0a84ff : visible.Count == 0 ? 0x8e8e93 : 0x34c759);
         yield return Menus.Line();
+        foreach (var item in Commands()) yield return item;
+    }
+
+    /// <summary>The same three lines as on the Mac. The menu of the Windows button has them in a group.</summary>
+    private IEnumerable<object?> Commands()
+    {
+        var visible = Pieces.All.Where(S.Shows).ToList();
         if (editor.Active)
         {
-            yield return Menus.Item("편집 완료", () => editor.End(true));
-            yield return Menus.Item("편집 취소", () => editor.End(false));
-            yield return Menus.Item("기본 배치 미리보기", editor.ResetPreview);
-            yield return Menus.Group("앞으로 가져오기", visible.Select(k => (object)Menus.Item(k.Label(), () => editor.BringForward(k))));
+            yield return Menus.Item("편집 완료", () => editor.End(true), icon: Icon.Check);
+            yield return Menus.Item("편집 취소", () => editor.End(false), icon: Icon.Cross);
+            yield return Menus.Item("기본 배치 미리보기", editor.ResetPreview, icon: Icon.Widgets);
+            yield return Menus.Group("앞으로 가져오기", Icon.Layers, visible.Select(k => (object)Menus.Item(k.Label(), () => editor.BringForward(k))));
             yield break;
         }
-        yield return Menus.Item("위젯 자유 편집…", editor.Begin, enabled: visible.Count > 0);
-        yield return Menus.Group("위젯 켜고 끄기", Toggles());
-        yield return Menus.Group("위젯 설정", OptionItems());
-        yield return Menus.Group("크기와 배치", LayoutItems());
-        yield return Menus.Group("보관함 관리", FolderItems());
-        yield return Menus.Line();
-        yield return Menus.Item("Windows 시작 시 실행", () => AutoStart.On = !AutoStart.On, AutoStart.On);
-        yield return Menus.Group("더 보기", MoreItems());
-        yield return Menus.Item("DeskKitty 종료", () => Application.Current.Shutdown());
+        yield return Menus.Item("위젯 자유 편집…", editor.Begin, enabled: visible.Count > 0, icon: Icon.Widgets);
+        yield return Menus.Group("위젯 관리", Icon.Sliders, [
+            .. Toggles(), Menus.Line(),
+            Menus.Group("위젯 설정", Icon.Gear, OptionItems()),
+            Menus.Group("크기와 배치", Icon.Expand, LayoutItems()),
+            Menus.Group("보관함 관리", Icon.Folder, FolderItems()),
+        ]);
+        yield return Menus.Group("더 보기", Icon.Dots, MoreItems());
     }
 
     private IEnumerable<object> Toggles()
@@ -435,7 +453,7 @@ internal sealed partial class Kitty
         yield return Menus.Item("새 터미널 창", () => AddTerminal(), enabled: !S.Terminal || !TerminalsFull);
         yield return Menus.Item("터미널 시작 폴더 선택…", () =>
         {
-            var picker = new OpenFolderDialog { Title = "터미널 시작 폴더", InitialDirectory = TerminalView.StartFolder };
+            var picker = new FolderDialog { Title = "터미널 시작 폴더", InitialDirectory = TerminalView.StartFolder };
             if (!Picker.Show(picker)) return;
             Change(() => S.TerminalHome = picker.FolderName);
             foreach (var terminal in terminals.Values) terminal.UseStartFolder();
@@ -487,16 +505,20 @@ internal sealed partial class Kitty
 
     private IEnumerable<object> MoreItems()
     {
-        if (S.Garden) yield return Menus.Item("GitHub 잔디 새로고침", () => Online.Refresh(true));
-        yield return Menus.Item("날씨 제공 · Open-Meteo", () => Shell.Open("https://open-meteo.com/"));
-        yield return Menus.Item("새 버전 확인…", () => Shell.Open("https://github.com/zohijin-k/DeskKitty/releases"));
+        if (S.Garden) yield return Menus.Item("GitHub 잔디 새로고침", () => Online.Refresh(true), icon: Icon.Refresh);
+        yield return Menus.Item("날씨 제공 · Open-Meteo", () => Shell.Open("https://open-meteo.com/"), icon: Icon.CloudShape);
+        yield return Menus.Item("새 버전 확인…", () => Shell.Open("https://github.com/zohijin-k/DeskKitty/releases"), icon: Icon.Get);
         yield return Menus.Line();
         yield return Menus.Item("버그 기록…", () =>
         {
             try { Shell.Open(BugNotes.Create()); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Sheet.Notice("기록을 만들지 못했습니다", e.Message); }
-        });
-        yield return Menus.Item("저장 폴더 열기", () => Shell.Open(Store.Folder));
+        }, icon: Icon.Pencil);
+        yield return Menus.Item("저장 폴더 열기", () => Shell.Open(Store.Folder), icon: Icon.Folder);
+        yield return Menus.Line();
+        yield return Menus.Item("Windows 시작 시 실행", () => AutoStart.On = !AutoStart.On, AutoStart.On);
+        yield return Menus.Item("DeskKitty 종료", () => Application.Current.Shutdown(), icon: Icon.Power);
+        yield return Menus.Line();
         yield return Menus.Title("버전 " + Program.Version);
     }
 

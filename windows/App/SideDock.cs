@@ -20,6 +20,7 @@ internal sealed class SideDock
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(42) };
     private DateTime? entered;
     private DateTime until;
+    private Native.POINT seen;
     private string screenId = "";
 
     public bool Visible => window.IsVisible;
@@ -79,6 +80,8 @@ internal sealed class SideDock
     private void Poll()
     {
         Native.GetCursorPos(out var p);
+        if (!Visible && entered is null && p.X == seen.X && p.Y == seen.Y) return;
+        seen = p;
         if (Displays.At(p.X, p.Y) is not { } screen) { Hide(); return; }
         if (Visible && screen.Id != screenId) Hide();
         Track(screen, screen.ToLayout(p.X, p.Y), DateTime.UtcNow);

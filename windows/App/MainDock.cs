@@ -10,7 +10,6 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DeskKitty.Core;
-using Forms = System.Windows.Forms;
 
 namespace DeskKitty;
 
@@ -48,6 +47,9 @@ internal sealed class MainDock
     private readonly Face face;
     private readonly Strip strip;
     private readonly DockCorner corner;
+    /// <summary>The windows of the application under the pointer.</summary>
+    private readonly DockWindows list;
+    private readonly DockFiles files;
     private readonly SystemStatus status = new();
     private readonly DispatcherTimer watch = new() { Interval = TimeSpan.FromMilliseconds(42) };
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
@@ -65,15 +67,27 @@ internal sealed class MainDock
     private Shot? clean;
     private Scenery? behind;
     private DateTime covered;
-    private bool running, animating, wanted, binFull, bright;
+    private bool running, animating, touching, wanted, binFull, bright;
     private string drawn = "";
     private DateTime? entered;
-    private DateTime last, until;
+    private DateTime last, until, judged, stirred, counted;
+    private Native.POINT seen;
+    private Vec? followed;
+    /// <summary>The icon under the pointer, since when, and whether its list was closed by a click.</summary>
+    private Item? aimed;
+    private DateTime aimedAt, touched;
+    private bool dismissed;
+    /// <summary>When the list of downloads opened, and the window that was in front then.</summary>
+    private DateTime filesAt;
+    private nint filesFront;
+    private bool reading;
 
     /// <summary>The widget editor needs the whole screen.</summary>
     public Func<bool> Paused { get; init; } = () => false;
     public Action Settled { get; init; } = () => { };
     public Action OpenKitty { get; init; } = () => { };
+    /// <summary>The menu of DeskKitty, for the Windows button. The cat is in the taskbar, which is away.</summary>
+    public Func<IEnumerable<object?>> KittyItems { get; init; } = () => [];
     public WidgetWindow Window => window;
     public IReadOnlyList<Item> Items => items;
     public bool Visible => window.IsVisible && open > 0.5;
@@ -85,6 +99,12 @@ internal sealed class MainDock
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
         corner = new(status) { Options = (over, at) => menu = Menus.OpenAbove(over, at, Scene(over.Window.Frame.X + at.X, over.Window.Frame.Y + at.Y, over.Clean), [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)]) };
+        list = new()
+        {
+            Choose = h => { Dismiss(); Apps.Show(h); },
+            Ask = () => { if (Aimed is >= 0 and var i) OpenMenu(i, 0); },
+        };
+        files = new() { Closed = () => { asked = null; face.InvalidateVisual(); } };
         HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
         {
             if (message == explorerStarted && running)
@@ -92,7 +112,7 @@ internal sealed class MainDock
                 strip.Forget();
                 window.Dispatcher.BeginInvoke(Apply);
             }
-            return 0;
+            return IntPtr.Zero;
         });
         watch.Tick += (_, _) => Poll();
         scan.Tick += (_, _) => Look();
@@ -126,6 +146,9 @@ internal sealed class MainDock
             scan.Stop();
             Animate(false);
             (open, swell, pointer, wanted) = (0, 0, null, false);
+            list.Close();
+            files.Close();
+            aimed = null;
             window.SetVisible(false);
             corner.Show(0);
             strip.Release();
@@ -165,9 +188,11 @@ internal sealed class MainDock
         List<(nint Window, DockTarget App)> windows = Apps.Open();
         var next = new List<Item>
         {
-            new(Kind.Start, "Windows 시작"),
+            // It is not an application, so it is behind a line and stays in the middle of the bar while icons grow.
+            new(Kind.Start, "Windows 시작") { Slot = new(DockLayout.Icon, false) },
+            new(Kind.Rule, "") { Slot = new(1, false) },
         };
-        foreach (var kept in Kept.Where(Apps.Exists))
+        foreach (var kept in Kept.Where(k => Apps.Exists(k) && !(Off && Same(k, dragged!))))
             next.Add(new(Kind.App, Apps.Name(kept), kept) { Start = kept, App = Apps.Target(kept), Kept = true });
         // Open applications that are not kept come after the others behind a line, in the order in which they were opened.
         var guests = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
@@ -186,13 +211,18 @@ internal sealed class MainDock
         visitors.AddRange(guests.Keys.Where(k => !visitors.Contains(k, StringComparer.OrdinalIgnoreCase)));
         if (visitors.Count > 0) next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
         next.AddRange(visitors.Select(v => guests[v]));
-        if (S.DockDownloads) next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
+        if (S.DockDownloads) next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Bin, "휴지통", BinFolder));
-        var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
-        var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
-        if (full != binFull) DockArt.Forget(BinFolder);
-        binFull = full;
+        // Windows counts every deleted file for the answer.
+        if ((DateTime.UtcNow - counted).TotalSeconds > 3)
+        {
+            counted = DateTime.UtcNow;
+            var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
+            var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
+            if (full != binFull) DockArt.Forget(BinFolder);
+            binFull = full;
+        }
         items = next;
         var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}"))
             + $"{DateTime.Now:yyyyMMddHHmm}{binFull}{status.Network}{status.Muted}{status.Battery}{status.Charging}";
@@ -259,7 +289,15 @@ internal sealed class MainDock
     private void Poll()
     {
         Taskbar.Keep();
-        if (!animating) Step(DateTime.UtcNow);
+        if (animating) return;
+        var now = DateTime.UtcNow;
+        Native.GetCursorPos(out var p);
+        var still = p.X == seen.X && p.Y == seen.Y && open == (wanted ? 1 : 0) && swell == 0 && !touching && !(S.DockAutoHide && wanted)
+            && !list.Open && !Asking && dragged is null && entered is null;
+        // Nothing happens most of the time. Another application can still fill the screen.
+        if (still && (now - judged).TotalSeconds < 0.25) return;
+        (seen, judged) = (p, now);
+        Step(now);
     }
 
     private void Rendered(object? sender, EventArgs e) => Step(DateTime.UtcNow);
@@ -284,7 +322,9 @@ internal sealed class MainDock
     {
         var elapsed = Math.Clamp((now - last).TotalSeconds, 0, 0.05);
         last = now;
-        var busy = menu?.IsOpen == true || dragged is not null;
+        if (Asking || dragged is not null || Paused()) list.Close();
+        if (Elsewhere(at, pressed)) files.Close();
+        var busy = Asking || dragged is not null || list.Open;
         wanted = Wanted(at, now, pressed, busy);
         if (wanted && !window.IsVisible)
         {
@@ -294,30 +334,119 @@ internal sealed class MainDock
             window.Raise();
         }
         var over = false;
-        if (wanted && open > 0.5 && menu?.IsOpen != true && at is { } q)
+        // On the way from the icon to the list and in it, the icon stays as it is.
+        var held = wanted && list.Open && at is { } t && list.Covers(t, floor - (Below + Tall) * scale);
+        if (held) over = true;
+        else if (wanted && open > 0.5 && !Asking && at is { } q)
         {
             var slots = Slots;
             var (x, y) = ((q.X - window.Frame.X) / scale, (q.Y - window.Frame.Y) / scale);
-            over = dragged is not null || (x > slots[0].X - Pad && x < slots[^1].X + slots[^1].W + Pad
+            over = (dragged is not null && !Off) || (dragged is null && x > slots[0].X - Pad && x < slots[^1].X + slots[^1].W + Pad
                 && y >= High - Below - Tall - (swell > 0.1 ? 34 : 0) && q.Y <= floor + 1);
             if (over) pointer = x;
         }
+        if (over) touched = now;
+        else if (wanted && list.Open && (now - touched).TotalSeconds < 0.25) over = held = true; // The pointer may come back.
         if (over && (now - covered).TotalSeconds > 0.12)
         {
             clean = Shot.Take(screen, new(window.Frame.X, window.Frame.Y, window.Frame.W, Head * scale));
             behind = clean?.Behind(clean.X, clean.Y, clean.W * 2, clean.H * 2, Bubble.Blur * scale * screen.Scale);
         }
-        if (over || swell > 0 || menu?.IsOpen == true) covered = now;
+        if (over || swell > 0 || Asking) covered = now;
         var (oldOpen, oldSwell) = (open, swell);
         open = Near(open, wanted ? 1 : 0, elapsed, 13);
         swell = Near(swell, over && S.DockGrow ? 1 : 0, elapsed, 16);
         if (swell == 0 && !over) pointer = null;
-        var hover = over ? Hit((at!.Value.X - window.Frame.X) / scale) : -1;
-        face.Hover = hover >= 0 && items[hover].Slot.Grows ? hover : -1;
+        var hover = held ? Aimed : over ? Hit((at!.Value.X - window.Frame.X) / scale) : -1;
+        face.Hover = hover >= 0 && items[hover].Kind != Kind.Rule ? hover : -1;
+        Aim(hover, now);
         if (open == 0 && !wanted) window.SetVisible(false);
         corner.Show(Clock ? open : 0);
-        if (over || open != oldOpen || swell != oldSwell) face.InvalidateVisual();
-        Animate(running && (over || open != (wanted ? 1 : 0) || swell > 0));
+        touching = over;
+        if (at != followed) (followed, stirred) = (at, now);
+        var moving = over && (now - stirred).TotalSeconds < 0.4; // A pointer that rests on the Dock costs nothing.
+        if (moving || open != oldOpen || swell != oldSwell) face.InvalidateVisual();
+        Animate(running && (moving || open != (wanted ? 1 : 0) || swell != (over && S.DockGrow ? 1 : 0)));
+    }
+
+    private int Aimed => items.FindIndex(i => Alike(aimed, i));
+
+    /// <summary>Shows the windows of an application with more than one while the pointer is on its icon.</summary>
+    private void Aim(int hover, DateTime now)
+    {
+        if (hover < 0 || items[hover] is not { Kind: Kind.App } item || dragged is not null || Asking)
+        {
+            aimed = null;
+            Unlist();
+            return;
+        }
+        if (!Alike(aimed, item)) (aimed, aimedAt, dismissed) = (item, now, false);
+        var windows = item.Windows.Where(Native.IsWindow).ToList();
+        if (windows.Count < 2 || dismissed) Unlist();
+        // Not while the pointer only passes. Once a list is open, the next one comes at once.
+        else if (list.Open || (now - aimedAt).TotalSeconds > 0.2)
+        {
+            var was = list.Open;
+            var (x, w) = Slots[hover];
+            var rest = DockLayout.Place([.. items.Select(i => i.Slot)], Left, null, 0)[hover];
+            var top = floor - (Below + Lift + DockLayout.Icon + (S.DockGrow ? DockLayout.Swell : 0) + 3) * scale;
+            list.Show(screen, item.Name, windows, window.Frame.X + (x + w / 2) * scale, window.Frame.X + (rest.X + rest.W / 2) * scale, top, () => Above(DockWindows.Tallest));
+            if (!was) face.InvalidateVisual();
+        }
+    }
+
+    /// <summary>The screen above the bar before a list covers it, without the name.</summary>
+    private Shot? Above(double tall)
+    {
+        var high = Math.Min(tall + 40, floor - screen.Frame.Y);
+        var shot = Shot.Take(screen, new(window.Frame.X - 200, floor - (Below + Tall) * scale - high, window.Frame.W + 400, high));
+        if (clean is not null) shot?.Put(clean);
+        return shot;
+    }
+
+    /// <summary>A menu or the list of downloads is open. The icons are small meanwhile.</summary>
+    private bool Asking => menu?.IsOpen == true || files.Open;
+
+    /// <summary>Something else was clicked or came to the front, which closes the list of downloads.</summary>
+    private bool Elsewhere(Vec? at, bool pressed)
+    {
+        if (!files.Open || files.Dragging) return false;
+        if (Paused() || !items.Exists(i => i.Kind == Kind.Downloads)) return true;
+        if (Native.GetForegroundWindow() is not 0 and var front && front != filesFront) return true;
+        if (!pressed && (Native.GetAsyncKeyState(2) & 0x8000) == 0) return false;
+        // The Dock itself closes it when it gets the click, because another click on the folder must not open it again.
+        return at is not { } p || !files.Covers(p, floor) && !(p.Y >= floor - (Below + Tall) * scale && p.X >= window.Frame.X && p.X <= window.Frame.Right);
+    }
+
+    private async void OpenFiles()
+    {
+        if (reading) return;
+        reading = true;
+        try
+        {
+            var (found, icons, drawn) = await DockFiles.Read(Shell.Downloads);
+            var i = items.FindIndex(n => n.Kind == Kind.Downloads);
+            if (i < 0 || !running || !wanted || menu?.IsOpen == true) return;
+            var rest = DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i];
+            (asked, filesAt, filesFront) = (items[i], DateTime.UtcNow, Native.GetForegroundWindow());
+            files.Show(screen, found, icons, drawn, window.Frame.X + (rest.X + rest.W / 2) * scale, floor - (Below + Tall) * scale - 1, () => Above(DockFiles.Tallest));
+            face.InvalidateVisual();
+        }
+        finally { reading = false; }
+    }
+
+    private void Unlist()
+    {
+        if (!list.Open) return;
+        list.Close();
+        face.InvalidateVisual();
+    }
+
+    /// <summary>The list stays away until the pointer has left the icon.</summary>
+    private void Dismiss()
+    {
+        dismissed = true;
+        Unlist();
     }
 
     private static double Near(double value, double goal, double elapsed, double speed)
@@ -368,15 +497,26 @@ internal sealed class MainDock
     /// <summary>The item at a horizontal position, with half of the gap on both sides.</summary>
     public int Hit(double x) => Array.FindIndex(Slots, s => x >= s.X - DockLayout.Gap / 2 && x < s.X + s.W + DockLayout.Gap / 2);
 
+    /// <summary>The middle between the lower and the upper edge of the bar at an item.</summary>
+    private Point Heart(int i, (double X, double W)[] slots) => new(slots[i].X + slots[i].W / 2, High - Below - Tall / 2);
+
     // Actions
 
     private void Click(int i)
     {
         var item = items[i];
+        Dismiss();
+        if (files.Open)
+        {
+            // Many people click a folder twice.
+            if (item.Kind == Kind.Downloads && (DateTime.UtcNow - filesAt).TotalSeconds < 0.5) return;
+            files.Close();
+            if (item.Kind == Kind.Downloads) return;
+        }
         switch (item.Kind)
         {
             case Kind.Start: Native.Press(0x5B); break;
-            case Kind.Downloads: Shell.Open(Shell.Downloads); break;
+            case Kind.Downloads: OpenFiles(); break;
             case Kind.Bin: Shell.Open(BinFolder); break;
             case Kind.App: Switch(item); break;
         }
@@ -396,12 +536,15 @@ internal sealed class MainDock
     private void OpenMenu(int i, double x)
     {
         var item = i >= 0 ? items[i] : null;
+        var (listed, filed) = (list.Clean, files.Clean);
+        Unlist();
+        files.Close();
         // Icons are small again while a menu is open.
-        if (item?.Slot.Grows == true && DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i] is var rest) x = rest.X + rest.W / 2;
+        if (item is not (null or { Kind: Kind.Rule }) && DockLayout.Place([.. items.Select(n => n.Slot)], Left, null, 0)[i] is var rest) x = rest.X + rest.W / 2;
         var at = new Point(x * scale, (High - Below - Tall) * scale - 1);
-        menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, clean), item?.Kind switch
+        menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, filed, clean), item?.Kind switch
         {
-            Kind.Start => Power(),
+            Kind.Start => [.. Power(), Menus.Line(), Menus.Group("DeskKitty", Icon.Cat, KittyItems())],
             Kind.App => AppMenu(item),
             Kind.Bin => [Menus.Item("열기", () => Shell.Open(BinFolder)), Menus.Item("휴지통 비우기…", () => Native.SHEmptyRecycleBinW(0, null, 0), enabled: binFull)],
             _ => [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)],
@@ -417,10 +560,10 @@ internal sealed class MainDock
     }
 
     /// <summary>The screen where a menu and what opens beside it can be, without the name that is shown now.</summary>
-    private Shot? Scene(double x, double y, Shot? clean)
+    private Shot? Scene(double x, double y, params Shot?[] clean)
     {
         var shot = Shot.Take(screen, new(x - 560, y - 860, 1400, 870));
-        if (clean is not null) shot?.Put(clean);
+        foreach (var part in clean) if (part is not null) shot?.Put(part);
         return shot;
     }
 
@@ -433,17 +576,18 @@ internal sealed class MainDock
         {
             if (Sheet.Confirm(title, "저장하지 않은 작업이 있으면 먼저 저장하세요.", accept)) Shell.Open(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), command, hidden: true);
         }
-        yield return Menus.Item("시작 메뉴 열기", () => Native.Press(0x5B));
-        yield return Menus.Item("빠른 설정 (와이파이, 소리)", () => Native.Press(0x5B, 0x41));
-        yield return Menus.Item("알림과 달력", () => Shell.Open("ms-actioncenter:"));
-        yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"));
-        yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")));
+        // What is used most is at the top. A click on the button opens the Start menu, so that is not here.
+        yield return Menus.Item("전원 끄기…", () => Sure("PC를 끌까요?", "전원 끄기", "/s /hybrid /t 0"), icon: Icon.Power);
+        yield return Menus.Group("잠금, 절전, 다시 시작", Icon.Moon,
+            Menus.Item("잠금", () => Native.LockWorkStation(), icon: Icon.Lock),
+            Menus.Item("절전", () => Native.SetSuspendState(false, false, false), icon: Icon.Moon),
+            Menus.Item("다시 시작…", () => Sure("PC를 다시 시작할까요?", "다시 시작", "/r /t 0"), icon: Icon.Restart),
+            Menus.Item("로그아웃…", () => Sure("로그아웃할까요?", "로그아웃", "/l"), icon: Icon.Leave));
         yield return Menus.Line();
-        yield return Menus.Item("잠금", () => Native.LockWorkStation());
-        yield return Menus.Item("절전", () => Forms.Application.SetSuspendState(Forms.PowerState.Suspend, false, false));
-        yield return Menus.Item("로그아웃…", () => Sure("로그아웃할까요?", "로그아웃", "/l"));
-        yield return Menus.Item("다시 시작…", () => Sure("PC를 다시 시작할까요?", "다시 시작", "/r /t 0"));
-        yield return Menus.Item("전원 끄기…", () => Sure("PC를 끌까요?", "전원 끄기", "/s /hybrid /t 0"));
+        yield return Menus.Item("빠른 설정 (와이파이, 소리)", () => Native.Press(0x5B, 0x41), icon: Icon.Wireless);
+        yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
+        yield return Menus.Item("알림과 달력", () => Shell.Open("ms-actioncenter:"), icon: Icon.Bell);
+        yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
     }
 
     private IEnumerable<object?> AppMenu(Item item)
@@ -456,10 +600,8 @@ internal sealed class MainDock
             yield return Menus.Item(title.Length > 44 ? title[..43] + "…" : title.Length == 0 ? item.Name : title, () => Apps.Show(h), h == front);
         }
         if (windows.Count > 0) yield return Menus.Line();
-        yield return Menus.Group("옵션",
-            Menus.Item("Dock에 유지", () => { if (item.Kept) Remove(item.Start); else Add(item.Start); }, item.Kept),
-            Menus.Line(),
-            Menus.Group("Dock 설정", Options()));
+        yield return item.Kept ? Menus.Item("Dock에서 제거", () => Remove(item.Start)) : Menus.Item("Dock에 추가", () => Add(item.Start));
+        yield return Menus.Group("Dock 설정", Options());
         yield return Menus.Line();
         yield return Menus.Item(windows.Count > 0 ? "새로 열기" : "열기", () => Shell.Open(item.Start));
         if (windows.Count > 0) yield return Menus.Item(windows.Count > 1 ? "창 모두 닫기" : "닫기", () =>
@@ -494,11 +636,34 @@ internal sealed class MainDock
     // Order
 
     private string? dragged;
+    /// <summary>The icon under the pointer after it was dragged off the Dock.</summary>
+    private WidgetWindow? loose;
+    private bool Off => loose is not null;
 
-    /// <summary>Kept applications change places while one of them is dragged.</summary>
-    private void Drag(string item, double x)
+    /// <summary>Kept applications change places while one of them is dragged. Far above the Dock it leaves.</summary>
+    /// <param name="y">How far the pointer is above the bar.</param>
+    private void Drag(Item icon, double x, double y)
     {
+        var item = icon.Start;
         dragged = item;
+        // The way back is a little longer, so that it does not flicker at the border.
+        if (y > (Off ? 40 : 60) || (Off && x < 0) || (Off && x > Wide))
+        {
+            if (!Off)
+            {
+                loose = new("Dock 앱", new Loose(icon), Level.Top) { Transient = true };
+                loose.PassThrough(true);
+                Rebuild();
+                Fit();
+            }
+            Native.GetCursorPos(out var p);
+            if (Displays.At(p.X, p.Y) is not { } d) return;
+            var at = d.ToLayout(p.X, p.Y);
+            loose!.Place(new(at.X - Loose.W / 2, at.Y - Loose.H + Loose.Size / 2, Loose.W, Loose.H));
+            loose.SetVisible(true);
+            return;
+        }
+        if (Off) Back();
         var over = Hit(x);
         if (over < 0 || items[over] is not { Kept: true } other || Same(other.Start, item)) return;
         List<string> list = [.. Kept];
@@ -510,10 +675,36 @@ internal sealed class MainDock
         Rebuild();
     }
 
-    private void Dropped()
+    private void Back()
     {
+        loose?.Close();
+        loose = null;
+        Rebuild();
+        Fit();
+    }
+
+    /// <summary>Only letting go removes an application. When something else takes the mouse away, it returns.</summary>
+    private void Dropped(bool letGo)
+    {
+        if (dragged is not { } item) return;
+        var gone = Off && letGo;
         dragged = null;
-        Settings.Save();
+        if (Off) Back();
+        if (gone) Remove(item); else Settings.Save();
+    }
+
+    private sealed class Loose(Item item) : FrameworkElement
+    {
+        public const double W = 120, H = 116, Size = 60;
+        private readonly Pane label = new();
+
+        protected override void OnRender(DrawingContext g)
+        {
+            var r = new Rect((W - Size) / 2, H - Size, Size, Size);
+            if (DockArt.Tile(item.Icon) is { } image) g.DrawImage(image, r);
+            else g.Pill(r, Size * DockArt.Corner, Paint.Brush(Paint.White, 0.6));
+            Bubble.Label(g, label, null, new(), VisualTreeHelper.GetDpi(this).DpiScaleX, W, "제거", W / 2, H - Size - 3);
+        }
     }
 
     private sealed class Face(MainDock dock) : Tile("Dock")
@@ -551,27 +742,33 @@ internal sealed class MainDock
         {
             if (e.LeftButton != MouseButtonState.Pressed || pressed is not { Kept: true }) return;
             var p = e.GetPosition(this);
-            if (!moved && Math.Abs(p.X - start.X) < 10) return;
+            if (!moved && Math.Abs(p.X - start.X) < 10 && Math.Abs(p.Y - start.Y) < 14) return;
             moved = true;
-            dock.Drag(pressed.Start, X(p));
+            dock.Drag(pressed, X(p), dock.High - Below - Tall - p.Y / dock.scale);
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
-            base.OnMouseLeftButtonUp(e); // Also ends a drag, because the mouse is no longer captured.
+            dock.Dropped(true);
+            base.OnMouseLeftButtonUp(e);
             (pressed, moved) = (null, false);
         }
 
         protected override void OnLostMouseCapture(MouseEventArgs e)
         {
-            if (dock.dragged is not null) dock.Dropped();
+            dock.Dropped(false);
             held = false;
             InvalidateVisual();
         }
 
         protected override void OnClick(Point p)
         {
-            if (moved || dock.Hit(X(p)) is not (>= 0 and var i)) return;
+            if (moved) return;
+            if (dock.Hit(X(p)) is not (>= 0 and var i))
+            {
+                dock.files.Close();
+                return;
+            }
             // The list may have changed between pressing and letting go.
             if (pressed is { } first && (first.Kind != dock.items[i].Kind || first.Start != dock.items[i].Start)) return;
             dock.Click(i);
@@ -603,6 +800,9 @@ internal sealed class MainDock
             foreach (var file in Programs(e)) dock.Add(file, at);
         }
 
+        /// <summary>It is pressed or its menu is open, so it is darker.</summary>
+        private bool Down(int i, Item item) => Alike(dock.asked, item) || (held && !moved && hover == i && Alike(pressed, item));
+
         protected override void OnRender(DrawingContext g)
         {
             if (dock.items.Count == 0 || dock.open == 0) return;
@@ -622,7 +822,10 @@ internal sealed class MainDock
                 switch (item.Kind)
                 {
                     case Kind.Rule: g.Pill(new(x, bottom - Tall / 2 - 30, 1, 60), 0.5, Paint.Brush(ink, 0.34)); break;
-                    case Kind.Start: g.DrawImage(DockArt.Start, r); break;
+                    case Kind.Start:
+                        if (hover == i) g.Pill(r, w * DockArt.Corner, Paint.Brush(ink, 0.13)); // It does not grow, so this shows that it can be clicked.
+                        DockArt.Start(g, dock.Heart(i, slots), scale, ink, Down(i, item) ? 0.5 : 0.95);
+                        break;
                     default:
                         if ((item.Kind == Kind.App ? DockArt.Tile(item.Icon) : DockArt.Alone(item.Icon)) is { } image) g.DrawImage(image, r);
                         else
@@ -633,16 +836,16 @@ internal sealed class MainDock
                         if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(ink), null, new(x + w / 2, bottom - 6), 2, 2);
                         break;
                 }
-                // Darker while it is pressed or its menu is open.
-                if (Alike(dock.asked, item) || (held && !moved && hover == i && Alike(pressed, item)))
+                if (item.Kind != Kind.Start && Down(i, item))
                 {
-                    var icon = item.Kind switch { Kind.Start => DockArt.Start, Kind.App => DockArt.Tile(item.Icon), _ => DockArt.Alone(item.Icon) };
+                    var icon = item.Kind == Kind.App ? DockArt.Tile(item.Icon) : DockArt.Alone(item.Icon);
                     if (icon is not null) g.PushOpacityMask(new ImageBrush(icon));
                     g.DrawRectangle(Paint.Brush(0x000000, 0.42), null, r);
                     if (icon is not null) g.Pop();
                 }
             }
-            if (hover >= 0 && hover < slots.Length) Bubble.Label(g, name, dock.behind, origin, scale, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 3);
+            if (hover >= 0 && hover < slots.Length && !dock.list.Open) Bubble.Label(g, name, dock.behind, origin, scale, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2,
+                bottom - (dock.items[hover].Kind == Kind.Start ? Tall : Lift + slots[hover].W) - 3);
             g.Pop();
             g.Pop();
         }
@@ -657,7 +860,22 @@ internal sealed class MainDock
         return new() { X = (int)p.X, Y = (int)p.Y };
     }
 
+    /// <summary>How far the Windows logo is from the end of the bar, the line beside it and the upper and lower edge, in pixels.</summary>
+    public (double Left, double Right, double Up, double Down) Around
+    {
+        get
+        {
+            var (slots, k) = (Slots, scale * screen.Scale);
+            var logo = DockArt.Panes(Heart(0, slots), k);
+            var low = High - Below;
+            return ((logo.X - slots[0].X + Pad) * k, (slots[1].X - logo.Right) * k, (logo.Y - low + Tall) * k, (low - logo.Bottom) * k);
+        }
+    }
+
     public ContextMenu? Menu => menu;
+    public bool Leaving => Off;
+    public DockWindows Windows => list;
+    public DockFiles Files => files;
     public DockCorner Corner => corner;
     public bool Bright => bright;
     public double Scale => scale;

@@ -68,6 +68,10 @@ internal static class Suite
         app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
         {
             Kitty? kitty = null;
+            // The Dock takes as long as everything else, so GitHub runs both halves at the same time.
+            var part = args.Length > 1 ? args[1] : "";
+            void Dock(string name, Action action) { if (part != "widgets") Step(name, action); }
+            void Widgets(string name, Action action) { if (part != "dock") Step(name, action); }
             void Step(string name, Action action)
             {
                 var before = failures;
@@ -76,29 +80,30 @@ internal static class Suite
                 Say((failures == before ? "PASS " : "FAILED ") + name);
             }
             Step("settings and displays", Start);
-            Step("Show desktop without widgets", () => WithApplication(ShowDesktopAlone));
+            Widgets("Show desktop without widgets", () => WithApplication(ShowDesktopAlone));
             Step("first launch arrangement", () => { kitty = new(); FirstRun(kitty); });
             if (kitty is not null)
             {
-                Step("weather, calendar and to-dos separately", () => Separately(kitty));
-                Step("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
-                Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
-                Step("to-do categories", () => Categories(kitty));
-                Step("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
-                Step("any date from the calendar", () => WithApplication(_ => AnyDate(kitty)));
-                Step("terminal", () => Terminal(kitty));
-                Step("several terminals", () => Terminals(kitty));
-                Step("folders", () => Folders(kitty));
-                Step("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
-                Step("layout editor", () => Editing(kitty));
-                Step("pomodoro buttons", () => Pomodoro(kitty));
-                Step("side Dock", () => SideDockOpens(kitty));
-                Step("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
-                Step("menus and dialogs", () => MenusAndDialogs(kitty));
-                Step("150% scaling", () => Scaling(kitty));
-                Step("sample pictures", Pictures);
+                Widgets("weather, calendar and to-dos separately", () => Separately(kitty));
+                Widgets("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
+                Widgets("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
+                Widgets("to-do categories", () => Categories(kitty));
+                Widgets("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
+                Widgets("any date from the calendar", () => WithApplication(_ => AnyDate(kitty)));
+                Widgets("terminal", () => Terminal(kitty));
+                Widgets("several terminals", () => Terminals(kitty));
+                Widgets("folders", () => Folders(kitty));
+                Widgets("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
+                Widgets("layout editor", () => Editing(kitty));
+                Widgets("pomodoro buttons", () => Pomodoro(kitty));
+                Dock("logos of Store apps", StoreLogos);
+                Dock("side Dock", () => SideDockOpens(kitty));
+                Dock("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
+                Widgets("menus and dialogs", () => MenusAndDialogs(kitty));
+                Widgets("150% scaling", () => Scaling(kitty));
+                Widgets("sample pictures", Pictures);
                 kitty.Stop();
-                Step("the taskbar comes back after a crash", TaskbarReturns); // A running copy would restore it first.
+                Dock("the taskbar comes back after a crash", TaskbarReturns); // A running copy would restore it first.
             }
             Say(failures == 0 ? "ALL PASSED" : $"{failures} FAILURES");
             app.Shutdown(failures == 0 ? 0 : 1);
@@ -111,6 +116,9 @@ internal static class Suite
     private static void Start()
     {
         Settings.Load();
+        Check(Settings.Now is { BottomDock: true, Dock: false }, "a new installation starts with the Dock");
+        Settings.Now.BottomDock = false;
+        Settings.Now.Dock = true;
         Check(Displays.Refresh() && !Displays.Refresh());
         foreach (var d in Displays.All) Say($"  display {d.Frame} work {d.Work} scale {d.Scale} built-in {d.BuiltIn}");
         Say($"  Windows {Environment.OSVersion.Version}, shell {CommandJob.Name}, desktop host {Desk.Host}");
@@ -127,6 +135,7 @@ internal static class Suite
             File.WriteAllText(Store.At("settings.json"), $"{{ \"Cards\": {(old ? "true" : "false")}, \"City\": \"부산\" }}");
             Settings.Load();
             Check(Settings.Now.Weather == old && Settings.Now.Calendar == old && Settings.Now.Todo == old && Settings.Now.City == "부산");
+            Check(!Settings.Now.BottomDock, "an update leaves the taskbar where it is");
             Settings.Now.Calendar = !old;
             Settings.Save();
             Settings.Load();
@@ -175,7 +184,7 @@ internal static class Suite
     {
         void Flip(string name)
         {
-            var menu = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
+            var menu = Group(kitty.MenuItems(), "위젯 관리");
             menu.Items.OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
             Wait(0.3);
         }
@@ -223,7 +232,7 @@ internal static class Suite
             Wait(1.2);
             work(window);
         }
-        finally { app.Kill(true); }
+        finally { app.KillAll(); }
         Wait(0.5);
     }
 
@@ -406,7 +415,7 @@ internal static class Suite
             Check(Menu is { IsOpen: true }, $"{when}: menu opens");
             if (Menu is { IsOpen: true } menu)
             {
-                var group = menu.Items.OfType<MenuItem>().First(i => (string)i.Header == "위젯 설정");
+                var group = Group(menu.Items, "위젯 관리");
                 SetCursorPos(Pixel(group, 60, 12).X, Pixel(group, 60, 12).Y);
                 Wait(0.9);
                 Check(group.IsSubmenuOpen, $"{when}: submenu opens");
@@ -757,7 +766,7 @@ internal static class Suite
         {
             Check(kitty.Shelf.Entries.Count == 0, "the shelf starts empty");
             Choose(() => Tap(kitty.Shelf, new(0, 0, kitty.Shelf.ActualWidth, kitty.Shelf.ActualHeight)), "첫 폴더", "19-choose-folder");
-            var add = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "보관함 관리").Items.OfType<MenuItem>().First(i => (string)i.Header == "폴더 추가…");
+            var add = Group(Group(kitty.MenuItems(), "위젯 관리").Items, "보관함 관리").Items.OfType<MenuItem>().First(i => (string)i.Header == "폴더 추가…");
             Choose(() =>
             {
                 add.RaiseEvent(new(MenuItem.ClickEvent));
@@ -895,11 +904,19 @@ internal static class Suite
 
         // A program with one window that the Dock does not keep.
         using var program = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
-        Wait(8, () => { program.Refresh(); return program.MainWindowHandle != 0; });
+        var opening = System.Diagnostics.Stopwatch.StartNew();
+        Wait(20, () => { program.Refresh(); return program.HasExited || program.MainWindowHandle != IntPtr.Zero; });
+        Say($"  charmap: {opening.Elapsed.TotalSeconds:0.0} s, ended {program.HasExited}");
+        Check(!program.HasExited && program.MainWindowHandle != IntPtr.Zero, "the test application opens");
         window = program.MainWindowHandle;
         Native.SetWindowPos(window, 0, 200, 200, 0, 0, 1 | 0x40);
-        try { UseDock(kitty, dock, window); }
+        try
+        {
+            UseDock(kitty, dock, window);
+            SeveralWindows(dock, window);
+        }
         finally { program.Kill(); }
+        OverFullScreen(dock);
 
         var picker = AppPicker.Open(dock, d);
         Wait(1);
@@ -911,7 +928,7 @@ internal static class Suite
         picker.Close();
         var sure = 0;
         OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { sure++; Wait(0.3); Screen("22-dock-turn-off"); s.Close(); });
-        MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
+        Group(MainDock.Power(), "전원 끄기…").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(1.5, () => sure > 0);
         OnSheet = null;
         Check(sure == 1, "turning the PC off asks first");
@@ -921,8 +938,42 @@ internal static class Suite
         Wait(0.6);
         DockCorner(dock);
         LightWallpaper(dock);
+        SmallDock(kitty, dock);
+        DownloadList(kitty, dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
+    }
+
+    /// <summary>A video that fills the screen puts the Dock away. It comes when the pointer is at the bottom, as on the Mac.</summary>
+    private static void OverFullScreen(MainDock dock)
+    {
+        const string film = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'DeskKitty-Film'; $f.FormBorderStyle = 'None'; "
+            + "$f.StartPosition = 'Manual'; $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 'MidnightBlue'; [void]$f.ShowDialog()";
+        using var player = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"{film}\"") { UseShellExecute = false, CreateNoWindow = true })!;
+        try
+        {
+            nint window = 0;
+            Wait(15, () => (window = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h) == "DeskKitty-Film")) != 0);
+            Check(window != 0, "a window fills the screen");
+            var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
+            SetCursorPos(x + w / 2, y + h / 2);
+            Native.SetForegroundWindow(window);
+            Wait(1);
+            if (Native.GetForegroundWindow() != window) { Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front of the video"); return; }
+            Wait(3, () => !dock.Window.IsVisible);
+            Check(!dock.Window.IsVisible, "the Dock is away while something fills the screen");
+            Screen("50-dock-video-away");
+            SetCursorPos(x + w / 2, y + h - 1);
+            Wait(1.2);
+            Check(dock.Window.IsVisible, "the pointer at the bottom brings the Dock");
+            Screen("51-dock-video");
+            SetCursorPos(x + w / 2, y + h / 2);
+            Wait(2);
+            Check(!dock.Window.IsVisible, "the Dock goes away again");
+        }
+        finally { player.KillAll(); }
+        Wait(1);
+        Check(dock.Window.IsVisible, "the Dock is back after the video");
     }
 
     /// <summary>The Dock at twice its size, also where a setup page covers the desktop.</summary>
@@ -996,6 +1047,7 @@ internal static class Suite
     {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
         Wait(3, () => App() >= 0);
+        if (App() < 0) Say($"  window {window}, exists {Native.IsWindow(window)}, visible {Native.IsWindowVisible(window)}, title '{TitleOf(window)}', in the list {Apps.Open().Any(o => o.Window == window)}");
         Check(App() >= 0, "an open application is in the Dock");
         if (App() < 0) return;
         var at = dock.Middle(App());
@@ -1038,13 +1090,13 @@ internal static class Suite
             Check(corner.Y <= Displays.Primary.ToPixels(new(0, dock.Top, 1, 1)).Y, $"the menu does not cover the Dock, {corner.Y}");
             Pointed(dock, App());
             Screen("18-dock-menu");
-            var options = dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "옵션");
+            var options = dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock 설정");
             options.IsSubmenuOpen = true;
             Wait(0.5);
             Check(options.IsSubmenuOpen, "the options open beside the menu");
             Check(((Bubble)options.Template.FindName("Beside", options)).Placed, "the glass of the options shows what is behind it");
             Screen("35-dock-options");
-            options.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
+            dock.Menu.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 추가").RaiseEvent(new(MenuItem.ClickEvent));
             dock.Menu.IsOpen = false;
             Wait(0.6);
             Say($"  kept as {Settings.Now.DockItems?.LastOrDefault()}");
@@ -1069,10 +1121,47 @@ internal static class Suite
             Check(App() == first, $"dragging changes the order, {App()} instead of {first}");
             Check(!Native.IsIconic(window), "dragging does not click");
 
+            // Drag it off the Dock. It comes back when it returns, and goes when it is let go far away.
+            var count = dock.Items.Count(i => i.Kept);
+            void Pull(bool back)
+            {
+                var icon = Resting(App());
+                var up = (int)(300 * dock.Scale);
+                SetCursorPos(icon.X, icon.Y);
+                Wait(0.4);
+                mouse_event(2, 0, 0, 0, 0);
+                for (var i = 1; i <= 15; i++) { SetCursorPos(icon.X, icon.Y - up * i / 15); Wait(0.03); }
+                Wait(0.3);
+                Check(dock.Leaving && !dock.Items[App()].Kept, "an icon far above the Dock leaves it");
+                if (!back) Screen("49-dock-remove");
+                for (var i = 14; back && i >= 0; i--) { SetCursorPos(icon.X, icon.Y - up * i / 15); Wait(0.03); }
+                mouse_event(4, 0, 0, 0, 0);
+                Wait(0.5);
+                Check(!dock.Leaving, "nothing stays under the pointer");
+            }
+            Pull(true);
+            Check(dock.Items.Count(i => i.Kept) == count && dock.Items[App()].Kept, "an icon that returns is still kept");
+            Pull(false);
+            Check(dock.Items.Count(i => i.Kept) == count - 1 && !dock.Items[App()].Kept, "an icon that is dragged off is removed, and its open window stays");
+            Check(!Native.IsIconic(window), "dragging off does not click");
+            dock.Add(dock.Items[App()].Start, 0);
+            Wait(0.5);
+
             Click(Resting(0), true);
-            Check(dock.Menu.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "전원 끄기…"), "the Start button has a menu to turn the PC off");
+            Check(dock.Menu.IsOpen && (string)((MenuItem)dock.Menu.Items[0]!).Header == "전원 끄기…", "the first line of the menu of the Start button turns the PC off");
             Pointed(dock, 0);
+            Check(Group(Group(dock.Menu.Items, "DeskKitty").Items, "위젯 관리").HasItems, "the menu of DeskKitty can be reached without the taskbar");
             Screen("19-dock-power");
+            foreach (var (name, picture) in new[] { ("DeskKitty", "44-dock-deskkitty"), ("잠금, 절전, 다시 시작", "48-dock-turn-off") })
+            {
+                var group = Group(dock.Menu.Items, name);
+                group.IsSubmenuOpen = true;
+                Wait(0.5);
+                Check(group.IsSubmenuOpen && ((Bubble)group.Template.FindName("Beside", group)).Placed, $"{name} opens beside the menu");
+                Screen(picture);
+                group.IsSubmenuOpen = false;
+                Wait(0.2);
+            }
             dock.Menu.IsOpen = false;
             Wait(0.5);
 
@@ -1095,6 +1184,103 @@ internal static class Suite
             Key(0x1B);
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
+        }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetWindowTextW(nint window, string text);
+
+    /// <summary>An application with three windows shows them above its icon, and a click goes to one of them.</summary>
+    private static void SeveralWindows(MainDock dock, nint first)
+    {
+        int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(first));
+        var list = dock.Windows;
+        var more = new List<Process>();
+        void Away() { SetCursorPos(900, 300); Wait(0.8); }
+        try
+        {
+            Away();
+            var at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(0.8);
+            Check(!list.Open, "one window only shows the name");
+            Away();
+            for (var i = 0; i < 2; i++)
+            {
+                var next = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
+                more.Add(next);
+                Wait(8, () => { next.Refresh(); return next.MainWindowHandle != IntPtr.Zero; });
+                Native.SetWindowPos(next.MainWindowHandle, 0, 320 + 120 * i, 200, 0, 0, 1 | 0x40);
+            }
+            string[] titles = ["유튜브", "네이버 메일", "과제 자료 검색"];
+            nint[] windows = [first, .. more.Select(m => m.MainWindowHandle)];
+            for (var i = 0; i < 3; i++) SetWindowTextW(windows[i], titles[i]);
+            Wait(4, () => dock.Items[App()].Windows.Count == 3);
+            Check(dock.Items[App()].Windows.Count == 3, "three windows of one application");
+
+            at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(0.1);
+            Check(!list.Open, "not while the pointer only passes");
+            Wait(0.9);
+            Check(list.Open && list.Titles.Select(r => r.Title).Order().SequenceEqual(titles.Order()), $"the windows are above the icon: {string.Join(", ", list.Titles.Select(r => r.Title))}");
+            if (!list.Open) return;
+            Check(Math.Abs(list.Tip - dock.Middle(App()).X) <= 3, $"the list points at the icon, {list.Tip:0} and {dock.Middle(App()).X}");
+            Screen("36-dock-windows");
+            var to = list.Middle(1);
+            if (At(to) != list.Window.Handle)
+            {
+                Say($"  not checked: {ClassOf(At(to))} covers the list");
+                return;
+            }
+            // Slowly, so that it also crosses what is between the icon and the list.
+            var from = dock.Middle(App());
+            for (var i = 1; i <= 30; i++) { SetCursorPos(from.X + (to.X - from.X) * i / 30, from.Y + (to.Y - from.Y) * i / 30); Wait(0.03); }
+            Wait(0.6);
+            Check(list.Open && list.Hover == 1, $"the pointer reaches a window in the list, {list.Hover}");
+            Check(dock.Slots[App()].W > DockLayout.Icon + DockLayout.Swell * 0.8, "the icon stays large meanwhile");
+            Screen("37-dock-windows-chosen");
+            var chosen = list.Titles[1].Window;
+            Check(Native.GetForegroundWindow() != chosen, "another window is in front");
+            Click(to);
+            Wait(1);
+            Check(Native.GetForegroundWindow() == chosen && !list.Open, "a click goes to the window and closes the list");
+
+            // A minimized window comes back.
+            Away();
+            ShowWindow(chosen, 6);
+            Wait(1);
+            at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(1);
+            var row = list.Titles.ToList().FindIndex(r => r.Window == chosen);
+            Check(list.Open && row >= 0, "a minimized window is in the list");
+            Click(list.Middle(row));
+            Wait(1);
+            Check(!Native.IsIconic(chosen), "a click brings a minimized window back");
+
+            Away();
+            SetCursorPos(at.X, at.Y);
+            Wait(1);
+            Check(list.Open, "the list opens again");
+            Click(dock.Middle(App()), true);
+            Wait(0.5);
+            Check(!list.Open && dock.Menu!.IsOpen, "a right click opens the menu instead");
+            Pointed(dock, App());
+            Screen("38-dock-menu-after-windows");
+            dock.Menu!.IsOpen = false;
+            Away();
+            at = dock.Middle(App());
+            SetCursorPos(at.X, at.Y);
+            Wait(1);
+            Check(list.Open);
+            Away();
+            Check(!list.Open, "the list goes away with the pointer");
+        }
+        finally
+        {
+            foreach (var m in more) m.Kill();
+            SetCursorPos(900, 300);
+            Wait(0.8);
         }
     }
 
@@ -1129,6 +1315,224 @@ internal static class Suite
         }
     }
 
+    /// <summary>The Windows logo has the same room on both sides, and above and below.</summary>
+    private static void Centered(MainDock dock, string when)
+    {
+        var (left, right, up, down) = dock.Around;
+        Check(Math.Abs(left - right) <= 1.5 && Math.Abs(up - down) <= 1.5, $"the Windows logo is in the middle {when}: {left:0.0} | {right:0.0}, {up:0.0} | {down:0.0}");
+    }
+
+    /// <summary>A Dock with two applications in every size, where the Windows button is always near the pointer.</summary>
+    private static void SmallDock(Kitty kitty, MainDock dock)
+    {
+        Settings.Now.DockClock = false;
+        Settings.Now.DockItems = [.. Apps.Standard().Take(2)];
+        foreach (var size in new[] { 100, 85, 70, 60 })
+        {
+            Settings.Now.DockSize = size;
+            SetCursorPos(900, 300);
+            kitty.Apply();
+            Wait(0.8);
+            Centered(dock, $"at {size}%");
+            if (size is 100 or 60) OnWallpaper(dock, $"39-dock-small-{size}");
+            foreach (var i in new[] { 0, 2 })
+            {
+                var at = dock.Middle(i);
+                SetCursorPos(at.X, at.Y);
+                Wait(0.6);
+                Centered(dock, $"at {size}% with the pointer on item {i}");
+                if (size is 100 or 60) OnWallpaper(dock, $"39-dock-small-{size}-{i}");
+            }
+        }
+        var (left, right, up, down) = dock.Around;
+        Say($"  Windows logo at 60%: {left:0.0} | {right:0.0}, {up:0.0} | {down:0.0} pixels");
+        SetCursorPos(900, 300);
+        Settings.Now.DockSize = 100;
+        Settings.Now.DockItems = null;
+        Settings.Now.DockClock = true;
+        kitty.Apply();
+        Wait(0.6);
+    }
+
+    /// <summary>Used instead of the real folder.</summary>
+    public static string? Downloads { get; private set; }
+
+    /// <summary>The newest downloads above their folder, a click elsewhere, and a file dragged into another window.</summary>
+    private static void DownloadList(Kitty kitty, MainDock dock)
+    {
+        Check(dock.Items.All(i => i.Kind != MainDock.Kind.Downloads), "the downloads are not in the Dock at first");
+        Downloads = Path.Combine(output, "sample-downloads");
+        Directory.CreateDirectory(Downloads);
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x5a, 0xb0, 0xf0), Color.FromRgb(0xff, 0xd9, 0xa0), 90), null, new(0, 0, 640, 420));
+            g.DrawEllipse(Paint.Brush(0x3f8f5a), null, new(320, 470), 420, 190);
+        }
+        var photo = new RenderTargetBitmap(640, 420, 96, 96, PixelFormats.Pbgra32);
+        photo.Render(visual);
+        var now = DateTime.Now;
+        (string Name, int Kilobytes, double Minutes)[] sample = [("운영체제_과제3.pdf", 1229, 0), ("여행사진.jpg", 0, 20), ("5주차_강의자료_최종본_수정_진짜마지막_배포용.pptx", 8294, 170), ("자기소개서_초안.docx", 48, 1500), ("프로젝트_자료.zip", 25600, 1600), ("오래된 파일.txt", 1, 90000), ("받는 중.zip.crdownload", 5, 0)];
+        foreach (var (name, kilobytes, minutes) in sample)
+        {
+            var path = Path.Combine(Downloads, name);
+            if (kilobytes > 0) File.WriteAllBytes(path, new byte[kilobytes * 1024]);
+            else
+            {
+                using var file = File.Create(path);
+                new JpegBitmapEncoder { Frames = { BitmapFrame.Create(photo) } }.Save(file);
+            }
+            File.SetCreationTime(path, now.AddMinutes(-minutes));
+            File.SetLastWriteTime(path, now.AddMinutes(-minutes));
+        }
+        Settings.Now.DockClock = false;
+        Settings.Now.DockDownloads = true;
+        SetCursorPos(900, 300);
+        kitty.Apply();
+        Wait(0.8);
+        var list = dock.Files;
+        int Folder() => dock.Items.ToList().FindIndex(i => i.Kind == MainDock.Kind.Downloads);
+        var drop = new Border { Background = Brushes.LightSteelBlue, AllowDrop = true };
+        var target = new WidgetWindow("DeskKitty-Drop", drop, Level.Top) { Transient = true };
+        try
+        {
+            Check(Folder() == dock.Items.Count - 2, "the folder is beside the Recycle Bin");
+            var at = dock.Middle(Folder());
+            if (At(at) != dock.Window.Handle)
+            {
+                Say($"  not checked: {ClassOf(At(at))} covers the Dock");
+                return;
+            }
+            Click(at);
+            var asked = System.Diagnostics.Stopwatch.StartNew();
+            Wait(3, () => list.Open);
+            Say($"  the list of downloads opened {(list.Open ? $"after {asked.ElapsedMilliseconds} ms" : "not at all")}");
+            Wait(0.6);
+            Say("  downloads: " + string.Join(", ", list.Files.Select(f => $"{f.Name} ({f.Details(DateTime.Now)})")));
+            Check(list.Open && list.Files.Select(f => f.Name).SequenceEqual(sample.Take(5).Select(s => s.Name)), "the five newest files, without one that is not complete");
+            if (!list.Open) return;
+            Check(Math.Abs(list.Tip - dock.Middle(Folder()).X) <= 3, $"the list points at the folder, {list.Tip:0} and {dock.Middle(Folder()).X}");
+            var first = list.Middle(0);
+            SetCursorPos(first.X, first.Y);
+            Wait(0.8);
+            Check(list.Open && list.Hover == 0, "the list stays while the pointer is in it");
+            Screen("40-dock-downloads");
+            Click(dock.Middle(Folder()));
+            Check(!list.Open, "another click on the folder closes the list");
+            Click(dock.Middle(Folder()));
+            Wait(0.6);
+            Check(list.Open, "and one more opens it");
+            Click(new() { X = 700, Y = 300 });
+            Check(!list.Open, "a click elsewhere closes it");
+
+            // Another thread moves the mouse, because dragging waits until the button is released.
+            target.Place(new(300, 420, 360, 220));
+            target.SetVisible(true);
+            string[]? dropped = null;
+            var over = 0;
+            drop.DragOver += (_, e) =>
+            {
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+                if (++over == 12) Screen("41-dock-downloads-drag");
+            };
+            drop.Drop += (_, e) => dropped = e.Data.GetData(DataFormats.FileDrop) as string[];
+            void Pull(Native.POINT from, Native.POINT to) => System.Threading.Tasks.Task.Run(() =>
+            {
+                SetCursorPos(from.X, from.Y);
+                System.Threading.Thread.Sleep(200);
+                mouse_event(2, 0, 0, 0, 0);
+                for (var i = 1; i <= 40; i++)
+                {
+                    System.Threading.Thread.Sleep(20);
+                    SetCursorPos(from.X + (to.X - from.X) * i / 40, from.Y + (to.Y - from.Y) * i / 40);
+                }
+                for (var i = 0; i < 20; i++)
+                {
+                    System.Threading.Thread.Sleep(40);
+                    SetCursorPos(to.X + i % 2, to.Y);
+                }
+                mouse_event(4, 0, 0, 0, 0);
+            });
+            Click(dock.Middle(Folder()));
+            Wait(0.8);
+            Check(list.Open);
+            Pull(list.Middle(1), new() { X = 480, Y = 520 });
+            Wait(6, () => dropped is not null);
+            Wait(0.5);
+            var photoPath = Path.Combine(Downloads, "여행사진.jpg");
+            Check(dropped is [var one] && one == photoPath, $"the file arrives in the other window, {dropped?.FirstOrDefault()}");
+            Check(File.Exists(photoPath) && !list.Open && !list.Dragging, "the file is still in the folder, and the list is closed");
+
+            Click(dock.Middle(Folder()), true);
+            Check(dock.Menu!.IsOpen && dock.Menu.Items.OfType<MenuItem>().Any(i => (string)i.Header == "다운로드 폴더 보이기"), "a right click has the option to hide it");
+            dock.Menu.IsOpen = false;
+            Wait(0.4);
+            foreach (var path in Directory.GetFiles(Downloads)) File.Delete(path);
+            Click(dock.Middle(Folder()));
+            Wait(0.8);
+            Check(list.Open && list.Files.Count == 0, "an empty folder says so");
+            Screen("42-dock-downloads-empty");
+        }
+        finally
+        {
+            target.Close();
+            Settings.Now.DockDownloads = false;
+            Settings.Now.DockClock = true;
+            SetCursorPos(900, 300);
+            kitty.Apply();
+            Wait(0.6);
+            Check(!list.Open, "without the folder there is no list");
+            Directory.Delete(Downloads, true);
+            Downloads = null;
+        }
+    }
+
+    /// <summary>Logos of Store apps are large enough, with a picture of every one before and after.</summary>
+    private static void StoreLogos()
+    {
+        // What Windows 10 gives for its settings: a small white drawing on a blue square.
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(Paint.Brush(0x0078d7), null, new(0, 0, 256, 256));
+            g.DrawEllipse(null, Paint.Line(Paint.White, 1, 14), new(128, 128), 24, 24);
+        }
+        var plate = new RenderTargetBitmap(256, 256, 96, 96, PixelFormats.Pbgra32);
+        plate.Render(visual);
+        Check(DockArt.Plated(plate) is { Width: > 55 and < 70 }, $"a small drawing on a square is noticed, {DockArt.Plated(plate)}");
+
+        var apps = Apps.Installed().Where(a => Apps.Target(a.Item).Package is not null).ToList();
+        var rows = new List<(string Name, ImageSource Before, ImageSource After)>();
+        foreach (var (name, item) in apps)
+        {
+            if (Shell.Icon(item, 256) is not BitmapSource before || DockArt.Tile(item) is not BitmapSource after) continue;
+            var plated = DockArt.Plated(before);
+            Say($"  {name}: {(plated is { } d ? $"drawing of {d.Width} on a square" : "no square")}, {Path.GetFileName(Apps.Logo(item)) ?? "no logo"}");
+            if (plated is null) continue;
+            rows.Add((name, before, after));
+            Check(DockArt.Plated(after) is not { } small || Math.Max(small.Width, small.Height) > 256 * 0.5, $"the drawing of {name} is large enough");
+        }
+        Say($"  {apps.Count} Store apps, {rows.Count} on a square");
+        if (rows.Count == 0) return;
+        var sheet = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(sheet, BitmapScalingMode.HighQuality);
+        using (var g = sheet.RenderOpen())
+        {
+            g.DrawRectangle(Paint.Brush(0x6b5548), null, new(0, 0, 900, 90 * ((rows.Count + 2) / 3)));
+            for (var i = 0; i < rows.Count; i++)
+            {
+                double x = i % 3 * 300 + 12, y = i / 3 * 90 + 13;
+                g.DrawImage(rows[i].Before, new(x, y, 64, 64));
+                g.DrawImage(rows[i].After, new(x + 76, y, 64, 64));
+                g.Label(rows[i].Name, x + 150, y + 32, 13, FontWeights.Medium, max: 135);
+            }
+        }
+        var image = new RenderTargetBitmap(1800, 180 * ((rows.Count + 2) / 3), 192, 192, PixelFormats.Pbgra32);
+        image.Render(sheet);
+        Save(image, "43-store-logos");
+    }
+
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>
     private static void FullDock(Kitty kitty, MainDock dock)
     {
@@ -1153,7 +1557,8 @@ internal static class Suite
             Check(from >= 0 && to <= Wide(), $"both ends are on the screen with the pointer at {i} of 8: {from:0} to {to:0} of {Wide():0}");
             var end = dock.Window.Frame.X + to * dock.Scale;
             Check(end <= d.Frame.Right - dock.Corner.Room + 1, $"beside the clock, {end:0}");
-            if (i == 0) Check(slots[0].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the Start button has grown, {slots[0].W:0}");
+            if (i == 0) Check(slots[0].W == DockLayout.Icon && slots[2].W > DockLayout.Icon + 4, $"icons beside the Start button grow, but not the button itself, {slots[2].W:0}");
+            Centered(dock, $"in a full Dock with the pointer at {i} of 8");
             if (i is 0 or 4) OnWallpaper(dock, i == 0 ? "26-dock-full-start" : "27-dock-full");
             if (i == 4)
             {
@@ -1212,10 +1617,10 @@ internal static class Suite
         Wait(1.5, () => { Taskbar.Keep(); return false; });
         Check(!TaskbarShown);
         var note = Store.At("taskbar.json");
-        using var guard = Process.Start(Environment.ProcessPath!, [Taskbar.Watch, $"{app.Id}", note]);
+        using var guard = Process.Start(Environment.ProcessPath!, [Taskbar.Watch, $"{app.Id}", note])!;
         Wait(2);
         Check(!guard.HasExited && !TaskbarShown, "it waits");
-        app.Kill(true);
+        app.KillAll();
         Wait(8, () => guard.HasExited);
         Check(guard.HasExited && TaskbarShown && Taskbar.State == before && !File.Exists(note), $"the taskbar is back, {before} {Taskbar.State}");
         Taskbar.Show();
@@ -1247,7 +1652,7 @@ internal static class Suite
         var general = kitty.Todos.Open.Count;
         var before = kitty.Frames;
         Check(!kitty.Window(Piece.Today).IsVisible, "today's list starts switched off");
-        var toggles = kitty.MenuItems().OfType<MenuItem>().First(i => (string)i.Header == "위젯 켜고 끄기");
+        var toggles = Group(kitty.MenuItems(), "위젯 관리");
         toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "To do list").RaiseEvent(new(MenuItem.ClickEvent));
         Wait(0.5);
         Check(kitty.Window(Piece.Today).IsVisible && kitty.Window(Piece.Reminders).IsVisible, "both lists are visible");
@@ -1698,11 +2103,43 @@ internal static class Suite
         Check(!kitty.Window(Piece.Today).IsVisible, "switched off again");
     }
 
+    private static MenuItem Group(System.Collections.IEnumerable items, string name) => items.OfType<MenuItem>().First(i => (string)i.Header == name);
+
     private static void MenusAndDialogs(Kitty kitty)
     {
-        var menu = Menus.Open(kitty.MenuItems());
-        Wait(0.3);
+        SetCursorPos(500, 200);
+        kitty.OpenMenu();
+        var menu = Menu!;
+        Wait(0.5);
+        Screen("45-menu");
+        foreach (var (name, picture) in new[] { ("위젯 관리", "46-menu-widgets"), ("더 보기", "47-menu-more") })
+        {
+            var group = Group(menu.Items, name);
+            group.IsSubmenuOpen = true;
+            Wait(0.5);
+            Check(group.IsSubmenuOpen, $"{name} opens beside the menu");
+            Screen(picture);
+            group.IsSubmenuOpen = false;
+            Wait(0.2);
+        }
         menu.IsOpen = false;
+        Wait(0.3);
+        // The cat is at the right end of the taskbar.
+        var bar = Displays.Primary;
+        var cat = bar.ToPixels(new(bar.Frame.Right - 190, (bar.Work.Bottom + bar.Frame.Bottom) / 2, 1, 1));
+        SetCursorPos(cat.Item1, cat.Item2);
+        kitty.OpenTray();
+        Wait(0.6);
+        Screen("49-menu-cat");
+        if (bar.Work.Bottom > bar.Frame.Bottom - 8) Say("  not checked: there is no taskbar at the bottom");
+        else
+        {
+            var shape = (Bubble)Menu!.Template.FindName("Shape", Menu);
+            var tail = shape.PointToScreen(new(shape.Tip, shape.ActualHeight - 5));
+            var edge = bar.ToPixels(new(0, bar.Work.Bottom, 1, 1)).Item2;
+            Check(Math.Abs(tail.X - cat.Item1) <= 3 && tail.Y <= edge && tail.Y > edge - 12 * bar.Scale, $"the menu of the cat rises from the taskbar, {tail.X:0},{tail.Y:0} for {cat.Item1},{edge}");
+        }
+        Menu!.IsOpen = false;
         Wait(0.3);
         // Opening a menu from any item must not throw while building the lists.
         void Walk(ItemsControl c) { foreach (var i in c.Items.OfType<MenuItem>()) { Check(i.Header is string { Length: > 0 }); Walk(i); } }
@@ -1745,10 +2182,10 @@ internal static class Suite
         var path = new byte[paths * 72];
         if (Native.QueryDisplayConfig(2, ref paths, path, ref modes, new byte[modes * 64], 0) != 0) return false;
         var packet = new byte[24];
-        BitConverter.TryWriteBytes(packet.AsSpan(0), -4);
-        BitConverter.TryWriteBytes(packet.AsSpan(4), 24);
-        path.AsSpan(0, 12).CopyTo(packet.AsSpan(8));
-        BitConverter.TryWriteBytes(packet.AsSpan(20), steps);
+        BitConverter.GetBytes(-4).CopyTo(packet, 0);
+        BitConverter.GetBytes(24).CopyTo(packet, 4);
+        Array.Copy(path, 0, packet, 8, 12);
+        BitConverter.GetBytes(steps).CopyTo(packet, 20);
         return DisplayConfigSetDeviceInfo(packet) == 0;
     }
 
@@ -1785,9 +2222,8 @@ internal static class Suite
     {
         var d = Displays.Primary;
         int w = (int)Math.Round(d.Frame.W * d.Scale), h = (int)Math.Round(d.Frame.H * d.Scale);
-        using var bitmap = new System.Drawing.Bitmap(w, h);
-        using (var g = System.Drawing.Graphics.FromImage(bitmap)) g.CopyFromScreen((int)d.Frame.X, (int)d.Frame.Y, 0, 0, new(w, h));
-        bitmap.Save(Path.Combine(output, name + ".png"));
+        if (Shot.Read((int)d.Frame.X, (int)d.Frame.Y, w, h) is { } bits) Save(BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, bits, w * 4), name);
+        else Say($"  no picture {name}: the screen cannot be read");
     }
 
     private static BitmapSource Render(FrameworkElement view, double scale)

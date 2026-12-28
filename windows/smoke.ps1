@@ -7,8 +7,18 @@ if (Test-Path $setup) {
     $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -PassThru -Wait
     if ($p.ExitCode) { throw "setup exit $($p.ExitCode)" }
 } else { $exe = Resolve-Path out/app/DeskKitty.exe }
+# With the Dock on, the taskbar must come back however the app ends.
+Add-Type -Namespace Check -Name Bar -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern System.IntPtr FindWindowW(string c, string n); [DllImport("user32.dll")] static extern bool IsWindowVisible(System.IntPtr w); public static bool Shown() { return IsWindowVisible(FindWindowW("Shell_TrayWnd", null)); }'
+function Assert-Bar([bool]$shown, [string]$when) {
+    for ($i = 0; $i -lt 40 -and [Check.Bar]::Shown() -ne $shown; $i++) { Start-Sleep -Milliseconds 250 }
+    if ([Check.Bar]::Shown() -ne $shown) { throw "taskbar shown is not $shown $when" }
+    Start-Sleep 1 # The note goes right after the taskbar returns.
+    if ($shown -and (Test-Path "$env:LOCALAPPDATA\DeskKitty\taskbar.json")) { throw "the taskbar was not fully restored $when" }
+    Write-Host "taskbar shown: $shown $when"
+}
 $app = Start-Process $exe -PassThru
 Start-Sleep 12
+Assert-Bar $false 'right after installing'
 if ($app.HasExited) { throw "app exited with $($app.ExitCode)" }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -29,16 +39,7 @@ if (Test-Path $setup) {
     # Installing again and uninstalling must close the running copy first.
     Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
     if (-not $app.WaitForExit(5000)) { throw 'update did not close the app' }
-    # With the Dock on, the taskbar must come back however the app ends.
-    Add-Type -Namespace Check -Name Bar -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern System.IntPtr FindWindowW(string c, string n); [DllImport("user32.dll")] static extern bool IsWindowVisible(System.IntPtr w); public static bool Shown() { return IsWindowVisible(FindWindowW("Shell_TrayWnd", null)); }'
-    function Assert-Bar([bool]$shown, [string]$when) {
-        for ($i = 0; $i -lt 40 -and [Check.Bar]::Shown() -ne $shown; $i++) { Start-Sleep -Milliseconds 250 }
-        if ([Check.Bar]::Shown() -ne $shown) { throw "taskbar shown is not $shown $when" }
-        Start-Sleep 1 # The note goes right after the taskbar returns.
-        if ($shown -and (Test-Path "$data\taskbar.json")) { throw "the taskbar was not fully restored $when" }
-        Write-Host "taskbar shown: $shown $when"
-    }
-    Assert-Bar $true 'before the Dock'
+    Assert-Bar $true 'after the first update'
     $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
     $settings | Add-Member BottomDock $true -Force
     $settings | ConvertTo-Json -Depth 20 | Set-Content "$data\settings.json"

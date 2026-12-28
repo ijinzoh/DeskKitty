@@ -68,13 +68,13 @@ internal static class Displays
         if (Native.QueryDisplayConfig(2, ref paths, path, ref modes, new byte[modes * modeSize], 0) != 0) return result;
         for (var i = 0; i < paths; i++)
         {
-            var p = path.AsSpan(i * pathSize, pathSize);
+            var at = i * pathSize;
             // LVDS, embedded DisplayPort, embedded UDI and "internal".
-            if (BitConverter.ToUInt32(p[36..]) is not (6 or 11 or 13 or 0x80000000)) continue;
+            if (BitConverter.ToUInt32(path, at + 36) is not (6 or 11 or 13 or 0x80000000)) continue;
             var packet = new byte[84];
-            BitConverter.TryWriteBytes(packet.AsSpan(0), 1);
-            BitConverter.TryWriteBytes(packet.AsSpan(4), packet.Length);
-            p[..12].CopyTo(packet.AsSpan(8));
+            BitConverter.GetBytes(1).CopyTo(packet, 0);
+            BitConverter.GetBytes(packet.Length).CopyTo(packet, 4);
+            Array.Copy(path, at, packet, 8, 12);
             if (Native.DisplayConfigGetDeviceInfo(packet) == 0)
                 result.Add(Encoding.Unicode.GetString(packet, 20, 64).TrimEnd('\0'));
         }

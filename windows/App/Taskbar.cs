@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -88,7 +87,7 @@ internal static class Taskbar
     {
         if (!File.Exists(note) || Bar is not (not 0 and var bar)) return;
         var hidden = false;
-        try { hidden = JsonSerializer.Deserialize<Before>(File.ReadAllText(note))?.AutoHide == true; }
+        try { hidden = Json.Read<Before>(File.ReadAllText(note))?.AutoHide == true; }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
         Native.ShowWindow(bar, 8); // Without activating it.
         State = hidden ? State | AutoHide : State & ~AutoHide;

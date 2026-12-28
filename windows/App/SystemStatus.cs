@@ -3,7 +3,6 @@ using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using Forms = System.Windows.Forms;
 
 namespace DeskKitty;
 
@@ -28,10 +27,9 @@ internal sealed class SystemStatus
         try
         {
             var before = (Network, Muted, Battery, Charging);
-            var power = Forms.SystemInformation.PowerStatus;
-            var none = (power.BatteryChargeStatus & Forms.BatteryChargeStatus.NoSystemBattery) != 0 || power.BatteryLifePercent > 1;
-            Battery = none ? null : power.BatteryLifePercent;
-            Charging = power.PowerLineStatus == Forms.PowerLineStatus.Online;
+            var known = Native.GetSystemPowerStatus(out var power) && (power.BatteryFlag & 128) == 0 && power.BatteryLifePercent <= 100;
+            Battery = known ? power.BatteryLifePercent / 100.0 : null;
+            Charging = power.ACLineStatus == 1;
             (Network, Muted) = await Task.Run(() => (Connection(), Silent())); // Both can take a moment.
             if (before != (Network, Muted, Battery, Charging)) changed();
         }

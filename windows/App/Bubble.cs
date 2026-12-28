@@ -89,7 +89,7 @@ internal sealed class Bubble : Decorator
     private Point place;
 
     /// <summary>The tail is never in a rounded corner.</summary>
-    private static double Between(double x, Rect body, double round) => Math.Max(body.Left + round + 11, Math.Min(x, body.Right - round - 11));
+    public static double Between(double x, Rect body, double round) => Math.Max(body.Left + round + 11, Math.Min(x, body.Right - round - 11));
 
     /// <summary>A name above <paramref name="x"/>, <paramref name="y"/>. It stays between 0 and <paramref name="wide"/>.</summary>
     public static void Label(DrawingContext g, Pane pane, Scenery? behind, Point origin, double scale, double wide, string name, double x, double y)

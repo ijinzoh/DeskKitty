@@ -54,7 +54,7 @@ internal static class Program
         app.SessionEnding += (_, _) => kitty.Stop();
         app.Exit += (_, _) => kitty.Stop();
         var wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => app.Dispatcher.BeginInvoke(kitty.OpenMenu), null, -1, false);
-        var leave = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => app.Dispatcher.BeginInvoke(app.Shutdown), null, -1, true);
+        var leave = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => app.Dispatcher.BeginInvoke((Action)app.Shutdown), null, -1, true);
         app.Startup += (_, _) => kitty.Start();
         var code = app.Run();
         wait.Unregister(null);

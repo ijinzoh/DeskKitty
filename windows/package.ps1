@@ -3,10 +3,11 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
 Remove-Item out/app, out/DeskKitty-Windows*, out/SHA256SUMS -Recurse -Force -ErrorAction SilentlyContinue
-dotnet publish App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishReadyToRun=true -o out/app
+dotnet publish App -c Release -o out/app
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
+# Everything else that it needs is a part of Windows.
 Get-ChildItem out/app -Exclude DeskKitty.exe | Remove-Item -Recurse -Force
+if ((Get-Item out/app/DeskKitty.exe).Length -gt 2MB) { throw 'DeskKitty has to stay small' }
 Copy-Item ../LICENSE out/app/LICENSE.txt
 Copy-Item ../Resources/ARTWORK.md out/app/ARTWORK.txt
 Compress-Archive out/app/* out/DeskKitty-Windows.zip

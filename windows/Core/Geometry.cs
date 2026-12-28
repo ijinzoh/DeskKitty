@@ -66,7 +66,7 @@ public static class Pieces
 public sealed class Arrangement : Dictionary<Piece, Box>
 {
     public Arrangement() { }
-    public Arrangement(IEnumerable<KeyValuePair<Piece, Box>> other) : base(other) { }
+    public Arrangement(IEnumerable<KeyValuePair<Piece, Box>> other) { foreach (var pair in other) Add(pair.Key, pair.Value); }
 
     public bool Same(Arrangement other)
     {

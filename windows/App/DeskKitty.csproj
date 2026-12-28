@@ -1,18 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <!-- This .NET is a part of Windows 10 and 11, so nothing has to be installed or shipped with the app. -->
+    <TargetFramework>net48</TargetFramework>
     <RootNamespace>DeskKitty</RootNamespace>
     <AssemblyName>DeskKitty</AssemblyName>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>DeskKitty.ico</ApplicationIcon>
     <StartupObject>DeskKitty.Program</StartupObject>
-    <NoWarn>$(NoWarn);WFO0003;CA1416</NoWarn>
-    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- No settings file beside the app. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DeskKittyTests)' == 'true'">
     <DefineConstants>$(DefineConstants);DESKKITTY_TESTS</DefineConstants>
@@ -21,6 +22,10 @@
     <Compile Remove="Checks/**" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Core/DeskKitty.Core.csproj" />
+    <!-- The logic is compiled into the app, so that it stays a single small file. -->
+    <Compile Include="../Core/**/*.cs" Exclude="../Core/obj/**;../Core/bin/**" LinkBase="Core" />
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Net.Http" />
   </ItemGroup>
 </Project>

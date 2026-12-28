@@ -165,8 +165,34 @@ internal static class Apps
             try { name = FileVersionInfo.GetVersionInfo(item).FileDescription?.Trim(); }
             catch (IOException) { }
         }
-        if (string.IsNullOrEmpty(name)) name = Path.GetFileNameWithoutExtension(item);
+        if (name is not { Length: > 0 }) name = Path.GetFileNameWithoutExtension(item);
         return Names[item] = name;
+    }
+
+    /// <summary>The logo a Store app has for the taskbar, or null for other programs.</summary>
+    public static string? Logo(string item)
+    {
+        if (Target(item).Package is not { } package) return null;
+        var iid = typeof(Native.IPropertyStore).GUID;
+        if (Native.SHGetPropertyStoreFromParsingName(Folder + package, 0, 0, ref iid, out var store) != 0) return null;
+        try
+        {
+            string? Text(string id, uint number)
+            {
+                var key = new Native.PROPERTYKEY { Id = new(id), Pid = number };
+                if (store.GetValue(ref key, out var value) != 0) return null;
+                var text = value.vt == 31 ? Marshal.PtrToStringUni(value.pointer) : null;
+                Native.PropVariantClear(ref value);
+                return text;
+            }
+            // Where the app is installed, and its small logo.
+            if (Text("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3", 15) is not { Length: > 0 } home || Text("86D40B4D-9069-443C-819A-2A54090DCCEC", 2) is not { Length: > 0 } logo) return null;
+            if (Path.GetDirectoryName(Path.GetFullPath(Path.Combine(home, logo))) is not { } folder || !Directory.Exists(folder)) return null;
+            var files = FolderTree.Files(folder, "*", 2);
+            return StoreLogo.Best(logo, files.Select(f => f.Substring(folder.Length).TrimStart('\\'))) is { } best ? Path.Combine(folder, best) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+        finally { Marshal.ReleaseComObject(store); }
     }
 
     /// <summary>What starts an application that is already open.</summary>
@@ -188,12 +214,10 @@ internal static class Apps
             ?? (item.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? links.FirstOrDefault() : null) ?? item;
     }
 
-    private static readonly EnumerationOptions Deep = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
-
     private static IEnumerable<string> Links() =>
         new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu }
             .Select(f => Path.Combine(Environment.GetFolderPath(f), "Programs")).Where(Directory.Exists)
-            .SelectMany(f => Directory.EnumerateFiles(f, "*.lnk", Deep))
+            .SelectMany(f => FolderTree.Files(f, "*.lnk", 16))
             .Where(f => !f.Contains("uninstall", StringComparison.OrdinalIgnoreCase) && !f.Contains("제거", StringComparison.Ordinal));
 
     /// <summary>Everything the Start menu lists, including Store apps.</summary>
@@ -261,7 +285,7 @@ internal static class Apps
     private static string? Pin(byte[] entry)
     {
         // The path of a shortcut or the identity of a Store app.
-        if (Native.SHGetNameFromIDList(entry, 0x80028000, out var name) != 0 || string.IsNullOrEmpty(name)) return null;
+        if (Native.SHGetNameFromIDList(entry, 0x80028000, out var name) != 0 || name is not { Length: > 0 }) return null;
         if (Path.IsPathFullyQualified(name)) return File.Exists(name) ? Lasting(name) : null;
         return Folder + name[(name.LastIndexOf('\\') + 1)..];
     }

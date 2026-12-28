@@ -18,7 +18,19 @@ internal static class Shell
 {
     public static readonly string Desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
     public static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-    public static string Downloads => Path.Combine(Home, "Downloads");
+    /// <summary>Many people move this folder to another drive.</summary>
+    public static string Downloads
+    {
+        get
+        {
+#if DESKKITTY_TESTS
+            if (Checks.Suite.Downloads is { } sample) return sample;
+#endif
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders");
+            return key?.GetValue("{374DE290-123F-4565-9164-39C4925E467B}") is string { Length: > 0 } moved && Path.IsPathFullyQualified(moved)
+                ? moved : Path.Combine(Home, "Downloads");
+        }
+    }
 
     public static bool Open(string target, string? arguments = null, string? directory = null, bool hidden = false)
     {
@@ -76,7 +88,10 @@ internal static class Shell
         foreach (var key in Icons.Keys.Where(k => k.Item1 == path).ToList()) Icons.Remove(key);
     }
 
-    private static BitmapSource? Load(string path, int size)
+    /// <summary>The icon of a file or, for photos and the like, a small picture of what is in it. Any thread can ask for it.</summary>
+    public static BitmapSource? Picture(string path, int size, bool contents) => Load(path, size, contents ? 0x8 : 0x4); // Only a thumbnail, or only an icon.
+
+    private static BitmapSource? Load(string path, int size, int kind = 0x4)
     {
         var iid = typeof(Native.IShellItemImageFactory).GUID;
         if (Native.SHCreateItemFromParsingName(path, 0, ref iid, out Native.IShellItemImageFactory item) != 0) return null;
@@ -84,7 +99,7 @@ internal static class Shell
         var dc = Native.GetDC(0);
         try
         {
-            if (item.GetImage(new() { Width = size, Height = size }, 0x4, out bitmap) != 0) return null; // SIIGBF_ICONONLY
+            if (item.GetImage(new() { Width = size, Height = size }, kind, out bitmap) != 0) return null;
             if (Native.GetObjectW(bitmap, Marshal.SizeOf<Native.BITMAP>(), out var info) == 0) return null;
             var (w, h) = (info.bmWidth, Math.Abs(info.bmHeight));
             var bits = new byte[w * h * 4];
@@ -157,8 +172,10 @@ internal sealed class FolderAccess : IFolderAccess
 
     public string? Identity(string path)
     {
-        if (new DirectoryInfo(path).LinkTarget is not null) return null;
+        const uint link = 0xA000000C, mountPoint = 0xA0000003;
         using var handle = Open(path, ReadAttributes);
+        if (handle.IsInvalid || (Native.GetFileInformationByHandleEx(handle, 9, out Native.FILE_TAG_INFO tag, Marshal.SizeOf<Native.FILE_TAG_INFO>())
+            && tag.Tag is link or mountPoint)) return null;
         return Identity(handle, out _);
     }
 

@@ -22,6 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
+        part: [widgets, dock]
+        include: # The shell of Windows 10.
+          - { os: windows-2022, part: dock }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -36,16 +39,16 @@ jobs:
       - name: Check widgets on a real desktop
         timeout-minutes: 8
         run: |
-          dotnet publish App -c Release -r win-x64 --self-contained -p:DeskKittyTests=true -o out/checks
+          dotnet publish App -c Release -p:DeskKittyTests=true -o out/checks
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution unchanged: $_" }
-          $p = Start-Process out/checks/DeskKitty.exe -ArgumentList "out/pictures" -PassThru
+          $p = Start-Process out/checks/DeskKitty.exe -ArgumentList "out/pictures", "${{ matrix.part }}" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill($true); Write-Host "timed out" }
           Get-Content out/pictures/checks.txt
           if ($p.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-${{ matrix.os }}
+          name: pictures-${{ matrix.part }}-${{ matrix.os }}
           path: windows/out/pictures
   package:
     runs-on: windows-2025
@@ -61,7 +64,10 @@ jobs:
           persist-credentials: false
       - name: Layout, timer, parser and recovery tests
         timeout-minutes: 4
-        run: dotnet run --project Tests -c Release
+        run: |
+          dotnet run --project Tests -c Release -f net48
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet run --project Tests -c Release -f net10.0
       - name: Build the app and the installer
         timeout-minutes: 6
         run: ./package.ps1
@@ -76,6 +82,22 @@ jobs:
             windows/out/DeskKitty-Windows*
             windows/out/SHA256SUMS
             windows/out/installed.png
+  # What it costs while nobody uses it, in the log.
+  weight:
+    strategy:
+      fail-fast: false
+      matrix:
+        with: [nothing on, clock only, as installed, with the Dock, only the Dock]
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          dotnet publish App -c Release -o out/app
+          Write-Host "WEIGHT file: $((Get-Item out/app/DeskKitty.exe).Length / 1MB) MB"
+          ./weigh.ps1 -Only "${{ matrix.with }}"
   # Pushing a tag such as v1.4.0-windows.1 publishes a pre-release, so the macOS release stays "Latest".
   release:
     if: startsWith(github.ref, 'refs/tags/')
