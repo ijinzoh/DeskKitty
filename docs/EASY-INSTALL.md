@@ -49,11 +49,40 @@
 
 </details>
 
+<details>
+<summary><strong>‘스마트 앱 컨트롤이 안전하지 않을 수 있는 앱을 차단했습니다’라고 나올 때</strong></summary>
+
+**이 PC에는 아직 설치할 수 없습니다.** **확인**을 눌러 창을 닫으세요.
+
+스마트 앱 컨트롤은 인증서가 없는 앱을 막는 Windows 보안 기능입니다. DeskKitty에는 아직 유료 인증서가 없어서 막힌 것입니다. 이 앱만 따로 허용하는 방법은 없고, 압축 파일이나 Codex로 받아도 똑같이 막힐 수 있습니다. 보안 기능은 끄지 마세요.
+
+</details>
+
 **3. 설치를 누릅니다.** 끝나면 마지막 버튼을 눌러 창을 닫습니다.
 
 바탕화면에 시계와 위젯이 나타나면 끝입니다. 🎉 화면 아래에는 작업 표시줄 대신 Dock이 나타납니다. 원래대로 쓰고 싶으면 처음에 나오는 창에서 **작업 표시줄로 되돌리기**를 누르세요. 위젯이 보이지 않으면 **Windows 키 + D**를 눌러 바탕화면을 확인해 보세요.
 
 > 백신이 **악성 프로그램**이라고 알리면 열지 말고 [도움을 요청](#도움이-필요할-때)해 주세요.
+
+### Codex에게 설치 맡기기
+
+Windows에서 Codex를 쓰고 있다면 아래 내용을 복사해서 붙여 넣어도 됩니다. Codex가 없으면 위의 순서대로 설치하세요.
+
+<details>
+<summary><strong>Codex에 붙여 넣을 내용 보기</strong></summary>
+
+```text
+내 Windows PC에 DeskKitty를 설치해 줘.
+
+1. 아래 두 파일을 받아 줘. 다른 사이트에서 받지 마.
+   https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows-Setup.exe
+   https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/SHA256SUMS
+2. 설치 파일의 SHA-256 값이 SHA256SUMS에 적힌 값과 같은지 확인해 줘. 다르면 실행하지 말고 멈춰.
+3. 값이 같으면 설치 파일을 실행해 줘. 관리자 권한은 필요 없어. 설치 창의 버튼은 내가 누를게.
+4. Windows 보안 기능을 끄거나 경고를 우회하지 마. 막히면 멈추고 어떤 경고가 나왔는지 알려 줘.
+```
+
+</details>
 
 ### Windows에서 더 알아보기
 
@@ -79,7 +108,7 @@
 <details>
 <summary><strong>계속 막힐 때 쓰는 다른 방법</strong></summary>
 
-설치하지 않고 압축 파일로 바로 실행할 수 있습니다.
+설치하지 않고 압축 파일로 바로 실행할 수 있습니다. 스마트 앱 컨트롤이 막은 PC에서는 이 방법도 막힐 수 있습니다.
 
 1. [압축 파일 받기](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.16/DeskKitty-Windows.zip)를 누릅니다.
 2. 받은 파일을 마우스 오른쪽 버튼으로 누르고 **압축 풀기**를 누릅니다. 압축을 풀지 않고 열면 실행되지 않을 수 있습니다.
