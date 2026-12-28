@@ -88,14 +88,14 @@ extension DeskApp {
                 more.command(key.label + " 앞으로 가져오기") { [weak self] in self?.editor.bringForward(key) }
             }
         } else {
-            menu.command("위젯 자유 편집…", symbol: "rectangle.3.group") { [weak self] in
+            menu.command("위젯 편집…", symbol: "rectangle.3.group") { [weak self] in
                 guard let self else { return }
                 if self.editing {
                     self.editing = false
                     self.apply()
                 }
                 self.editor.begin()
-            }.isEnabled = !visible.isEmpty
+            }
             let widgets = menu.group("위젯 관리", "slider.horizontal.3")
             configureWidgets(widgets)
             let more = menu.group("더 보기", "ellipsis.circle")

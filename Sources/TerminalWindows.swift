@@ -59,24 +59,31 @@ extension DeskApp {
     func closeTerminal(_ key: Piece) {
         let list = TerminalWindows.list
         guard !editor.active, list.count > 1, list.contains(key) else { return }
-        let console = terminal(key)
-        if console.busy {
-            let alert = NSAlert()
-            alert.messageText = "실행 중인 명령이 있습니다"
-            alert.informativeText = "이 터미널을 닫으면 명령을 중지합니다."
-            alert.addButton(withTitle: "중지하고 닫기")
-            alert.addButton(withTitle: "취소")
-            guard testing || alert.runModal() == .alertFirstButtonReturn else { return }
-        }
+        guard mayClose(key) else { return }
         // The remaining widgets keep their spots.
         for peer in Piece.terminals + [.focus, .today] where peer != key && editor.shown(peer) {
             editor.pin(peer)
         }
-        console.stop()
-        console.show(false)
-        consoles[key] = nil
+        endTerminal(key)
         TerminalWindows.save(list.filter { $0 != key })
         editor.resetPlacement(key)
         apply()
+    }
+
+    /// Ask before a running command is stopped.
+    func mayClose(_ key: Piece) -> Bool {
+        guard terminal(key).busy else { return true }
+        let alert = NSAlert()
+        alert.messageText = "실행 중인 명령이 있습니다"
+        alert.informativeText = "이 터미널을 닫으면 명령을 중지합니다."
+        alert.addButton(withTitle: "중지하고 닫기")
+        alert.addButton(withTitle: "취소")
+        return testing || alert.runModal() == .alertFirstButtonReturn
+    }
+
+    func endTerminal(_ key: Piece) {
+        consoles[key]?.stop()
+        consoles[key]?.show(false)
+        consoles[key] = nil
     }
 }

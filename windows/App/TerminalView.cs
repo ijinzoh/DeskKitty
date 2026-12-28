@@ -15,7 +15,7 @@ namespace DeskKitty;
 /// <summary>A command box on the desktop. It runs only what the user submits.</summary>
 internal sealed class TerminalView : Decorator
 {
-    private const int Blue = 0x78d5ff;
+    public const int Blue = 0x78d5ff;
     private readonly DockPanel layout = new() { LastChildFill = true };
     private readonly TextBox input = new()
     {

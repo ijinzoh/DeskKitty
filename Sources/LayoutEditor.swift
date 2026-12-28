@@ -8,7 +8,7 @@ private final class EditBar: NSPanel {
         if e.type == .flagsChanged { editor?.updateModifiers(e.modifierFlags) }
         if e.type == .keyDown {
             if e.keyCode == 53 {
-                editor?.cancel()
+                editor?.escape()
                 return
             }
             if e.keyCode == 36 || e.keyCode == 76 {
@@ -27,6 +27,7 @@ private final class HandleView: NSView {
     var original = R.zero
     var corner: Int?
     var tracking = false
+    private var pressing = false
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     var dots: [P] {
         let r = bounds.insetBy(dx: 7, dy: 7)
@@ -35,10 +36,16 @@ private final class HandleView: NSView {
             P(x: r.maxX, y: r.maxY),
         ]
     }
-    func grip(_ p: P) -> Int? { dots.firstIndex { abs($0.x - p.x) <= 12 && abs($0.y - p.y) <= 12 } }
+    /// The remove button takes the place of the top left grip.
+    var badge: R { R(x: 0, y: bounds.maxY - 22, width: 22, height: 22) }
+    private let grips = [0, 1, 3]
+    func grip(_ p: P) -> Int? {
+        grips.first { abs(dots[$0].x - p.x) <= 12 && abs(dots[$0].y - p.y) <= 12 }
+    }
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .openHand)
-        for dot in dots {
+        addCursorRect(badge, cursor: .pointingHand)
+        for dot in grips.map({ dots[$0] }) {
             addCursorRect(R(x: dot.x - 12, y: dot.y - 12, width: 24, height: 24), cursor: .crosshair)
         }
     }
@@ -48,12 +55,20 @@ private final class HandleView: NSView {
         pill(bounds, 0, color(0xffffff, 0.004))
         pill(r, 14, color(0xffffff, tracking ? 0.055 : 0.01), color(0x242331, 0.3), 2.6)
         pill(r, 14, .clear, tint.withAlphaComponent(0.9), 1.2)
-        for p in dots {
+        for p in grips.map({ dots[$0] }) {
             pill(R(x: p.x - 5, y: p.y - 5, width: 10, height: 10), 5, tint, color(0x131620, 0.62), 0.8)
         }
+        let spot = badge.insetBy(dx: 1, dy: 1)
+        pill(spot, spot.width / 2, color(pressing ? 0xb9bcc6 : 0xeceef3), color(0x131620, 0.4), 0.8)
+        pill(R(x: spot.midX - 5, y: spot.midY - 1.1, width: 10, height: 2.2), 1.1, color(0x20232c))
     }
     override func mouseDown(with event: NSEvent) {
         guard let editor else { return }
+        if badge.contains(convert(event.locationInWindow, from: nil)) {
+            pressing = true
+            needsDisplay = true
+            return
+        }
         editor.startDrag()
         original = editor.frame(key)
         origin = NSEvent.mouseLocation
@@ -71,6 +86,12 @@ private final class HandleView: NSView {
             event.modifierFlags.contains(.shift), free: event.modifierFlags.contains(.option))
     }
     override func mouseUp(with event: NSEvent) {
+        if pressing {
+            pressing = false
+            needsDisplay = true
+            if badge.contains(convert(event.locationInWindow, from: nil)) { editor?.remove(key) }
+            return
+        }
         tracking = false
         needsDisplay = true
         editor?.stopDrag()
@@ -92,6 +113,11 @@ final class LayoutEditor: NSObject {
     private var dirty = false
     private var savedLevel: [Piece: NSWindow.Level] = [:]
     private var ignore = [Piece: Bool]()
+    /// The switches before editing. Cancel puts them back.
+    private var before: (on: [String: Bool], terminals: [Piece])?
+    private var fading = Set<Piece>()
+    private var gallery: WidgetGallery?
+    private let more = NSButton()
     private let layer = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
     var custom: Bool { !saved.isEmpty }
     init(_ app: DeskApp) {
@@ -343,6 +369,7 @@ final class LayoutEditor: NSObject {
 
     func startDrag() {
         finishMotion()
+        closeGallery()
         var origin = staged
         // Reset preview intentionally has no saved frames yet.
         for key in covers.keys where origin[key] == nil { origin[key] = frame(key) }
@@ -525,37 +552,219 @@ final class LayoutEditor: NSObject {
         dirty = false
         staged = saved
         draftHistory = history
+        before = (
+            Dictionary(
+                uniqueKeysWithValues: Piece.kinds.map { ($0.switchKey, prefs.bool(forKey: $0.switchKey)) }),
+            TerminalWindows.list
+        )
         for key in Piece.allCases where shown(key) {
-            let panel = window(key)
             staged[key] = frame(key)
-            savedLevel[key] = panel.level
-            ignore[key] = panel.ignoresMouseEvents
-            panel.ignoresMouseEvents = true
-            panel.level = .floating
-            panel.orderFrontRegardless()
-            let rect = frame(key).insetBy(dx: -7, dy: -7)
-            let cover = NSPanel(
-                contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-                defer: false)
-            cover.title = key.label + " 편집"
-            cover.isReleasedWhenClosed = false
-            cover.hidesOnDeactivate = false
-            cover.isOpaque = false
-            cover.backgroundColor = .clear
-            cover.level = layer
-            cover.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
-            let handle = HandleView(frame: R(origin: .zero, size: rect.size))
-            handle.key = key
-            handle.editor = self
-            handle.toolTip = "드래그해서 이동 · 모서리를 끌어서 크기 조절"
-            handle.setAccessibilityLabel(cover.title)
-            cover.contentView = handle
-            cover.orderFrontRegardless()
-            covers[key] = cover
+            cover(key)
         }
         showBar()
         app.rebuild()
+        if covers.isEmpty { openGallery() }
     }
+
+    /// Lift a widget over other windows and put the handles on it.
+    private func cover(_ key: Piece) {
+        let panel = window(key)
+        if savedLevel[key] == nil {
+            savedLevel[key] = panel.level
+            ignore[key] = panel.ignoresMouseEvents
+        }
+        lift(panel)
+        panel.orderFrontRegardless()
+        let rect = frame(key).insetBy(dx: -7, dy: -7)
+        let cover = NSPanel(
+            contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+            defer: false)
+        cover.title = key.label + " 편집"
+        cover.isReleasedWhenClosed = false
+        cover.hidesOnDeactivate = false
+        cover.isOpaque = false
+        cover.backgroundColor = .clear
+        cover.level = layer
+        cover.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
+        let handle = HandleView(frame: R(origin: .zero, size: rect.size))
+        handle.key = key
+        handle.editor = self
+        handle.toolTip = "드래그해서 이동 · 모서리를 끌어서 크기 조절 · −를 눌러 빼기"
+        handle.setAccessibilityLabel(cover.title)
+        handle.setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: "위젯 빼기") { [weak self] in
+                self?.remove(key)
+                return true
+            }
+        ])
+        cover.contentView = handle
+        cover.orderFrontRegardless()
+        covers[key] = cover
+    }
+
+    private func lift(_ panel: NSWindow) {
+        panel.ignoresMouseEvents = true
+        panel.level = .floating
+    }
+
+    // Adding and removing. The switches change at once, and Cancel puts them back.
+
+    private func wanted(_ key: Piece) -> Bool {
+        key.isTerminal ? TerminalWindows.open.contains(key) : prefs.bool(forKey: key.switchKey)
+    }
+
+    /// What the gallery offers. Another terminal can be added until there are four.
+    var addable: [Piece] {
+        Piece.kinds.filter {
+            $0 == .terminal ? TerminalWindows.open.isEmpty || !TerminalWindows.full : !wanted($0)
+        }
+    }
+
+    private var animated: Bool {
+        !testing && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    /// A reset preview has no frames of its own yet. Hold the widgets where they are.
+    private func hold() {
+        finishMotion()
+        for key in covers.keys where staged[key] == nil { staged[key] = frame(key) }
+        dirty = true
+    }
+
+    /// Take a widget off the desktop. Its contents and its place are kept.
+    func remove(_ key: Piece) {
+        guard active, covers[key] != nil else { return }
+        let several = key.isTerminal && TerminalWindows.open.count > 1
+        if several && !app.mayClose(key) { return }
+        hold()
+        if several {
+            TerminalWindows.save(TerminalWindows.list.filter { $0 != key })
+        } else {
+            prefs.set(false, forKey: key.switchKey)
+        }
+        covers.removeValue(forKey: key)?.orderOut(nil)
+        guard animated else { return refresh() }
+        let panel = window(key)
+        fading.insert(key)
+        updateBar()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.16
+            panel.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            guard let self, self.fading.contains(key) else { return }
+            if self.active { self.refresh() }
+            self.endFade(key)
+        }
+    }
+
+    private func endFade(_ key: Piece) {
+        guard fading.remove(key) != nil else { return }
+        window(key).alphaValue = 1
+    }
+
+    func add(_ kind: Piece) {
+        guard active, addable.contains(kind) else { return }
+        if kind == .garden && Profile.login.isEmpty && !testing {
+            app.chooseGitHub { [weak self] in self?.turnOn(.garden) }
+        } else {
+            turnOn(kind)
+        }
+    }
+
+    private func turnOn(_ kind: Piece) {
+        guard active else { return }
+        for key in fading { endFade(key) }
+        hold()
+        if kind == .terminal && !TerminalWindows.open.isEmpty {
+            let list = TerminalWindows.list
+            guard let key = Piece.terminals.first(where: { !list.contains($0) }) else { return }
+            TerminalWindows.save(list + [key])
+            newTerminal = (key, list[0])
+        } else {
+            prefs.set(true, forKey: kind.switchKey)
+        }
+        refresh()
+        newTerminal = nil
+    }
+
+    /// Show what is switched on, give new widgets a free place and handles.
+    private func refresh() {
+        app.apply()
+        let new = Piece.allCases.filter { covers[$0] == nil && shown($0) }
+        var occupied = covers.keys.map(frame)
+        for key in new {
+            draftHistory.forget(key)
+            let r = staged[key] ?? frame(key)
+            let region = areaFor(P(x: r.midX, y: r.midY))
+            let small = bounded(key, R(origin: r.origin, size: key.minimum), within: region)
+            let free =
+                occupied.contains { $0.intersects(r) }
+                ? DisplayLayout.vacant(r, within: region, occupied: occupied)
+                    ?? DisplayLayout.vacant(small, within: region, occupied: occupied) : nil
+            let spot = free ?? bounded(key, r, within: region)
+            staged[key] = spot
+            put(key, spot)
+            occupied.append(spot)
+            cover(key)
+            if animated {
+                let panel = window(key)
+                panel.alphaValue = 0
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.2
+                    panel.animator().alphaValue = 1
+                }
+            }
+        }
+        // Switching a widget also resets the level of its neighbours.
+        for key in covers.keys { lift(window(key)) }
+        updateBar()
+    }
+
+    func revertVisibility() {
+        guard active, let before else { return }
+        for (key, on) in before.on where prefs.bool(forKey: key) != on { prefs.set(on, forKey: key) }
+        if TerminalWindows.list != before.terminals { TerminalWindows.save(before.terminals) }
+    }
+
+    private func updateBar() {
+        more.isEnabled = !addable.isEmpty
+        more.toolTip = more.isEnabled ? "바탕화면에 없는 위젯을 미리 보고 넣습니다." : "모든 위젯이 나와 있습니다."
+        if gallery != nil { if addable.isEmpty { closeGallery() } else { fillGallery() } }
+        hint()
+    }
+
+    @objc private func toggleGallery() { if gallery == nil { openGallery() } else { closeGallery() } }
+
+    private func openGallery() {
+        guard active, gallery == nil, !addable.isEmpty, let bar else { return }
+        let panel = WidgetGallery(level: bar.level) { [weak self] in self?.add($0) }
+        gallery = panel
+        fillGallery()
+        if animated {
+            panel.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                panel.animator().alphaValue = 1
+            }
+        }
+        bar.addChildWindow(panel, ordered: .above)  // It follows the bar when that is dragged.
+    }
+
+    private func fillGallery() {
+        guard let bar else { return }
+        gallery?.show(
+            addable, several: !TerminalWindows.open.isEmpty, beside: bar.frame,
+            within: areaFor(P(x: bar.frame.midX, y: bar.frame.midY)))
+    }
+
+    private func closeGallery() {
+        guard let panel = gallery else { return }
+        gallery = nil
+        bar?.removeChildWindow(panel)
+        panel.orderOut(nil)
+    }
+
+    func escape() { if gallery != nil { closeGallery() } else { cancel() } }
     func bringForward(_ key: Piece) {
         window(key).orderFrontRegardless()
         covers[key]?.orderFrontRegardless()
@@ -566,16 +775,20 @@ final class LayoutEditor: NSObject {
     }
     func hint() {
         mode.selectItem(at: smart ? 0 : 1)
+        if covers.isEmpty {
+            info.stringValue = "위젯 추가를 눌러 고르세요"
+            return
+        }
         info.stringValue = smart ? "⌥ 누르는 동안 자유 배치" : "모서리를 끌어 크기 조절"
     }
     private func showBar() {
-        let rect = R(x: round(area.midX - 274), y: area.minY + 16, width: 548, height: 52)
+        let rect = R(x: round(area.midX - 330), y: area.minY + 16, width: 660, height: 52)
         let p = EditBar(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
         p.editor = self
         p.isReleasedWhenClosed = false
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.title = "위젯 자유 편집"
+        p.title = "위젯 편집"
         p.hidesOnDeactivate = false
         p.isMovableByWindowBackground = true
         p.hasShadow = true
@@ -601,15 +814,24 @@ final class LayoutEditor: NSObject {
         hint()
         base.addSubview(info)
         for (title, x, w, action) in [
-            ("초기화", 335, 68, #selector(resetPreview)), ("취소", 405, 60, #selector(cancel)),
-            ("완료", 467, 68, #selector(save)),
+            ("초기화", 447, 68, #selector(resetPreview)), ("취소", 517, 60, #selector(cancel)),
+            ("완료", 579, 68, #selector(save)),
         ] {
             let button = NSButton(title: title, target: self, action: action)
             button.frame = R(x: x, y: 10, width: w, height: 32)
             if title == "완료" { button.keyEquivalent = "\r" }
             base.addSubview(button)
         }
+        more.title = "위젯 추가"
+        more.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
+        more.imagePosition = .imageLeading
+        more.bezelStyle = .rounded
+        more.target = self
+        more.action = #selector(toggleGallery)
+        more.frame = R(x: 337, y: 10, width: 108, height: 32)
+        base.addSubview(more)
         bar = p
+        updateBar()
         if !testing { NSApp.activate(ignoringOtherApps: true) }
         p.makeKeyAndOrderFront(nil)
     }
@@ -635,7 +857,21 @@ final class LayoutEditor: NSObject {
         guard active else { return }
         finishMotion()
         stopDrag()
+        closeGallery()
+        if !commit { revertVisibility() }
         active = false
+        before = nil
+        for key in fading { endFade(key) }
+        for (key, level) in savedLevel {
+            let panel = window(key)
+            panel.level = level
+            panel.ignoresMouseEvents = ignore[key] ?? false
+        }
+        // Removed terminals end now, and those added before Cancel go again.
+        for key in Piece.terminals where !TerminalWindows.list.contains(key) {
+            app.endTerminal(key)
+            staged[key] = nil
+        }
         if commit && dirty && displays == WidgetDisplay.current() {
             saved = staged
             history = draftHistory
@@ -643,12 +879,7 @@ final class LayoutEditor: NSObject {
         }
         bar?.orderOut(nil)
         bar = nil
-        for (key, cover) in covers {
-            cover.orderOut(nil)
-            let panel = window(key)
-            panel.level = savedLevel[key] ?? .normal
-            panel.ignoresMouseEvents = ignore[key] ?? false
-        }
+        for cover in covers.values { cover.orderOut(nil) }
         covers.removeAll()
         savedLevel.removeAll()
         ignore.removeAll()
@@ -750,6 +981,118 @@ final class LayoutEditor: NSObject {
             app.apply()
             print("PASS smart drag, Option bypass, reverse, cancel, persisted preset and display isolation")
         }
+        /// Remove, add, cancel and save. The pictures of the editor are looked at by hand.
+        private func checkGallery() {
+            func require(_ flag: Bool, _ line: Int = #line) {
+                if !flag {
+                    print("Gallery test failure", line)
+                    exit(45)
+                }
+            }
+            func shot(_ view: NSView, _ name: String) {
+                view.layoutSubtreeIfNeeded()
+                let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+                view.cacheDisplay(in: view.bounds, to: rep)
+                let data = rep.representation(using: .png, properties: [:])!
+                try! data.write(to: URL(fileURLWithPath: name + ".png"))
+            }
+            func click(_ view: NSView, _ at: P) {
+                for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let e = NSEvent.mouseEvent(
+                        with: kind, location: at, modifierFlags: [], timestamp: 0,
+                        windowNumber: view.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                        pressure: 1)!
+                    if kind == .leftMouseDown { view.mouseDown(with: e) } else { view.mouseUp(with: e) }
+                }
+            }
+            func boxes() -> Geometry {
+                Dictionary(uniqueKeysWithValues: Piece.allCases.filter(shown).map { ($0, frame($0)) })
+            }
+            func minus(_ key: Piece) {
+                let handle = covers[key]!.contentView as! HandleView
+                require(handle.grip(P(x: handle.badge.midX, y: handle.badge.midY)) == nil)
+                click(handle, P(x: handle.badge.midX, y: handle.badge.midY))
+            }
+            let start = boxes()
+            require(start.count == Piece.kinds.count)
+            begin()
+            shot(bar!.contentView!, "edit-bar")
+            shot(covers[.monitor]!.contentView!, "edit-handle")
+            require(more.isEnabled && addable == [.terminal])
+            for key in Piece.kinds {
+                let peers = boxes().filter { $0.key != key }
+                minus(key)
+                require(!shown(key) && covers[key] == nil && boxes() == peers && active)
+                for peer in peers.keys { require(window(peer).level == .floating) }
+            }
+            require(covers.isEmpty && addable == Piece.kinds && info.stringValue.contains("위젯 추가"))
+            cancel()
+            require(boxes() == start && !custom)
+
+            begin()
+            for key in Piece.kinds { remove(key) }
+            save()
+            require(Piece.kinds.allSatisfy { window($0).level < .floating })
+            require(boxes().isEmpty && Piece.kinds.allSatisfy { !prefs.bool(forKey: $0.switchKey) })
+            require(status.items[2].isEnabled)
+            begin()
+            require(gallery?.isVisible == true && gallery!.cards.map(\.key) == Piece.kinds)
+            require(area.contains(gallery!.frame) && !gallery!.frame.intersects(bar!.frame))
+            shot(gallery!.contentView!, "gallery-all")
+            for key in Piece.kinds {
+                gallery!.cards.first { $0.key == key }!.performClick(nil)
+                require(shown(key) && covers[key] != nil && window(key).level == .floating)
+            }
+            require(boxes() == start)
+            shot(gallery!.contentView!, "gallery-terminal")
+            require(gallery!.cards.map(\.key) == [.terminal])
+            escape()
+            require(gallery == nil && active)
+
+            // Terminals are added one by one. Cancel ends the new ones, Save the removed ones.
+            for count in 2...4 {
+                add(.terminal)
+                require(TerminalWindows.open.count == count && covers.count == start.count + count - 1)
+            }
+            require(!more.isEnabled && addable.isEmpty)
+            let first = app.console
+            minus(.terminal)
+            require(TerminalWindows.open == [.terminal2, .terminal3, .terminal4] && more.isEnabled)
+            save()
+            require(app.console !== first && !shown(.terminal))
+            begin()
+            remove(.terminal3)
+            add(.terminal)
+            require(shown(.terminal) && app.consoles[.terminal3] != nil)
+            cancel()
+            require(TerminalWindows.open == [.terminal2, .terminal3, .terminal4])
+            require(!shown(.terminal) && shown(.terminal3))
+            begin()
+            for key in [Piece.terminal2, .terminal3, .terminal4] { remove(key) }
+            require(!prefs.bool(forKey: "terminalOn"))
+            save()
+            TerminalWindows.save([.terminal])
+            prefs.set(true, forKey: "terminalOn")
+            resetAll()
+
+            // A place that was taken meanwhile is not used again.
+            begin()
+            remove(.weather)
+            let old = staged[.weather]!
+            startDrag()
+            drag(
+                .monitor, frame(.monitor), nil,
+                P(x: old.minX - frame(.monitor).minX, y: old.minY - frame(.monitor).minY), free: true)
+            stopDrag()
+            add(.weather)
+            let others = boxes().filter { $0.key != .weather }.values
+            require(!others.contains { $0.intersects(frame(.weather)) })
+            cancel()
+            require(boxes() == start && !custom)
+            print("PASS remove badge, gallery with previews, free places, terminals, cancel and save")
+        }
+        private var status: NSMenu { app.status.menu! }
+
         func runChecks() {
             guard testing else { return }
             ScreenProfiles.checkLayouts()
@@ -763,6 +1106,7 @@ final class LayoutEditor: NSObject {
                 Dictionary(uniqueKeysWithValues: Piece.allCases.filter(shown).map { ($0, frame($0)) })
             }
             SmartLayout.check()
+            checkGallery()
             checkSmartGesture()
             let initial = boxes()
             setSmart(false)

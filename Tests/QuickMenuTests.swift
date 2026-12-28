@@ -6,7 +6,7 @@ extension DeskApp {
         precondition(menu.items.count == 5 && menu.items[1].isSeparatorItem)
         precondition(menu.items[0].title == "DeskKitty  ·  위젯 10개")
         precondition(menu.items[0].view?.frame.size == NSSize(width: 254, height: 44))
-        precondition(menu.items.suffix(3).map(\.title) == ["위젯 자유 편집…", "위젯 관리", "더 보기"])
+        precondition(menu.items.suffix(3).map(\.title) == ["위젯 편집…", "위젯 관리", "더 보기"])
         precondition(menu.items.suffix(3).allSatisfy { $0.image != nil })
         let widgets = menu.items[3].submenu!
         let extras = menu.items[4].submenu!

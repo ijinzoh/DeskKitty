@@ -20,6 +20,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var tickTimer: Timer?, motionTimer: Timer?
 
     func applicationWillTerminate(_ note: Notification) {
+        editor.revertVisibility()
         for console in consoles.values { console.stop() }
         todo.finish()
         if !testing { shelf.syncIcons([]) }

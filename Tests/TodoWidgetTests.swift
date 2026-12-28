@@ -1,19 +1,5 @@
 import Cocoa
 
-/// Invented examples only.
-func sampleTodo() -> TodoList {
-    var list = TodoList()
-    let study = list.addGroup("학교 공부")
-    let plants = list.addGroup("식물 관찰")
-    list.addGroup("수영")
-    list.add("과학사 책 읽기", to: study)
-    list.add("발표 자료 만들기", to: study)
-    let moss = list.add("이끼 사진 정리", to: plants)!
-    list.add("관찰 일지 쓰기", to: plants)
-    list.toggle(moss)
-    return list
-}
-
 extension TodoWidget {
     func check() {
         func require(_ ok: Bool, _ line: Int = #line) {

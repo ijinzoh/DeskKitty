@@ -72,7 +72,7 @@ enum Profile {
 
 extension DeskApp {
     /// Menus invoke these actions after tracking ends so that the picker receives keyboard focus.
-    func chooseGitHub() {
+    func chooseGitHub(then done: (() -> Void)? = nil) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             NSApp.activate(ignoringOtherApps: true)
@@ -93,8 +93,12 @@ extension DeskApp {
                     continue
                 }
                 self.insights.selectLogin(name)
-                prefs.set(!name.isEmpty, forKey: "gardenOn")
-                self.apply()
+                if let done, !name.isEmpty {
+                    done()
+                } else {
+                    prefs.set(!name.isEmpty, forKey: "gardenOn")
+                    self.apply()
+                }
                 break
             }
         }

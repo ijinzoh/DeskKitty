@@ -148,4 +148,22 @@ internal sealed class Settings
         Piece.Focus => Focus,
         _ => Shelf,
     };
+
+    /// <summary>All terminals share one switch.</summary>
+    public void Show(Piece piece, bool on)
+    {
+        switch (piece)
+        {
+            case Piece.Clock: Clock = on; break;
+            case Piece.Weather: Weather = on; break;
+            case Piece.Calendar: Calendar = on; break;
+            case Piece.Reminders: Todo = on; break;
+            case Piece.Today: Today = on; break;
+            case Piece.Garden: Garden = on; break;
+            case Piece.Monitor: Monitor = on; break;
+            case Piece.Focus: Focus = on; break;
+            case Piece.Shelf: Shelf = on; break;
+            default: Terminal = on; break;
+        }
+    }
 }

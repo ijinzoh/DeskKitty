@@ -88,6 +88,9 @@ internal sealed partial class Kitty
     }
 
     public WidgetWindow Window(Piece key) => windows[key];
+#if DESKKITTY_TESTS
+    public ICollection<Piece> Windows => windows.Keys;
+#endif
     public Extent ShelfSize => DefaultLayout.ShelfSize(S.ShelfPlace, Shelf.Entries.Count);
     public Arrangement Frames => new(windows.Select(p => new KeyValuePair<Piece, Box>(p.Key, terminals.TryGetValue(p.Key, out var t) ? t.Compact : p.Value.Frame)));
 
@@ -128,6 +131,7 @@ internal sealed partial class Kitty
         if (stopped) return;
         stopped = true;
         tick.Stop();
+        editor.Revert();
         MainDock.Stop(); // First, because nothing else may keep the taskbar away.
         searchKey.Stop();
         foreach (var terminal in terminals.Values) terminal.Stop();
@@ -226,21 +230,32 @@ internal sealed partial class Kitty
         Shelf.Horizontal = DefaultLayout.Horizontal(S.ShelfPlace);
         Shelf.InvalidateVisual();
         SyncIcons();
-        foreach (var key in Pieces.Terminals) if (S.Shows(key) && !terminals.ContainsKey(key)) CreateTerminal(key);
+        CreateTerminals();
         foreach (var (key, box) in editor.Resolve()) Put(key, box);
+        ShowWidgets();
+        Dock.Enable(S.Dock);
+        MainDock.Apply();
+        searchKey.Apply(S.Search);
+        Desk.Sync();
+    }
+
+    public void CreateTerminals()
+    {
+        foreach (var key in Pieces.Terminals) if (S.Shows(key) && !terminals.ContainsKey(key)) CreateTerminal(key);
+    }
+
+    /// <summary>Show what is switched on and hide the rest. The places are not touched.</summary>
+    public void ShowWidgets()
+    {
         foreach (var (key, terminal) in terminals)
         {
             if (!S.Shows(key)) terminal.Collapse();
             terminal.SetPeers(S.TerminalWindows.Count > 1, TerminalsFull);
         }
         foreach (var (key, window) in windows) window.SetVisible(S.Shows(key));
-        Dock.Enable(S.Dock);
-        MainDock.Apply();
-        searchKey.Apply(S.Search);
         ShowLoad();
         ShowOnline();
         Online.Refresh();
-        Desk.Sync();
     }
 
     private void Change(Action edit)
@@ -252,7 +267,7 @@ internal sealed partial class Kitty
 
     // Terminals
 
-    private static bool TerminalsFull => S.TerminalWindows.Count == Pieces.Terminals.Length;
+    public static bool TerminalsFull => S.TerminalWindows.Count == Pieces.Terminals.Length;
 
     private void CreateTerminal(Piece key)
     {
@@ -283,16 +298,24 @@ internal sealed partial class Kitty
     {
         bool Can() => !editor.Active && S.TerminalWindows.Count > 1 && S.Shows(key);
         if (!Can()) return;
-        var view = terminals[key];
-        if (view.Busy && !Sheet.Confirm("실행 중인 명령이 있습니다", "이 터미널을 닫으면 명령을 중지합니다.", "중지하고 닫기", view.Window.Frame)) return;
-        if (!Can()) return;
-        view.Stop();
+        if (!MayClose(key) || !Can()) return;
         editor.CloseTerminal(key, () => S.TerminalWindows = [.. S.TerminalWindows.Where(k => k != key)]);
+        EndTerminal(key);
+        Apply();
+    }
+
+    /// <summary>Ask before a running command is stopped.</summary>
+    public bool MayClose(Piece key) => !terminals[key].Busy
+        || Sheet.Confirm("실행 중인 명령이 있습니다", "이 터미널을 닫으면 명령을 중지합니다.", "중지하고 닫기", terminals[key].Window.Frame);
+
+    public void EndTerminal(Piece key)
+    {
+        if (!terminals.TryGetValue(key, out var view)) return;
+        view.Stop();
         terminals.Remove(key);
         windows.Remove(key);
         view.Window.Discard();
-        if (key == Piece.Terminal) CreateTerminal(key);
-        Apply();
+        if (key == Piece.Terminal) CreateTerminal(key); // The first one always exists.
     }
 
     // Cards
@@ -387,7 +410,7 @@ internal sealed partial class Kitty
             yield return Menus.Group("앞으로 가져오기", Icon.Layers, visible.Select(k => (object)Menus.Item(k.Label(), () => editor.BringForward(k))));
             yield break;
         }
-        yield return Menus.Item("위젯 자유 편집…", editor.Begin, enabled: visible.Count > 0, icon: Icon.Widgets);
+        yield return Menus.Item("위젯 편집…", editor.Begin, icon: Icon.Widgets);
         yield return Menus.Group("위젯 관리", Icon.Sliders, [
             .. Toggles(), Menus.Line(),
             Menus.Group("위젯 설정", Icon.Gear, OptionItems()),
@@ -445,7 +468,7 @@ internal sealed partial class Kitty
     private IEnumerable<object> OptionItems()
     {
         yield return Menus.Group("날씨 지역", Cities());
-        yield return Menus.Item(S.GitHubUser.Length == 0 ? "GitHub 사용자 이름…" : $"GitHub · @{S.GitHubUser}…", ChooseGitHub);
+        yield return Menus.Item(S.GitHubUser.Length == 0 ? "GitHub 사용자 이름…" : $"GitHub · @{S.GitHubUser}…", () => ChooseGitHub());
         yield return Menus.Group("일정 미리보기", TodoList.Modes.Select((name, i) => (object)Menus.Item(name, () => Change(() => S.TodoMode = i), S.TodoMode == i)));
         if (S.Today) yield return Menus.Item("To do list 분류 추가…", () =>
         {
@@ -530,11 +553,19 @@ internal sealed partial class Kitty
         yield return Menus.Title("버전 " + Program.Version);
     }
 
-    private void ChooseGitHub()
+    /// <param name="then">Runs after a name was entered, in place of showing the widget here.</param>
+    public void ChooseGitHub(Action? then = null)
     {
         var name = Sheet.Ask("GitHub 잔디", "공개 기여 기록을 불러올 사용자 이름만 입력하세요. 비워 두면 연결을 해제합니다.", S.GitHubUser,
             v => v.Length == 0 || Core.Garden.ValidLogin(v) ? null : "영문, 숫자, 하이픈만 사용해 주세요. 사용자 이름은 최대 39자입니다.");
         if (name is null) return;
+        if (then is not null)
+        {
+            if (name.Length == 0) return;
+            Online.SelectAccount(name);
+            then();
+            return;
+        }
         Change(() =>
         {
             if (name != S.GitHubUser) Online.SelectAccount(name);

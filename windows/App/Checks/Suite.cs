@@ -427,7 +427,7 @@ internal static class Suite
             if (raised) Under(kitty, 0, when);
 
             Click(Pixel(kitty.Clock, kitty.Clock.ActualWidth / 4, 40), true);
-            Click(Pixel(Menu!.Items.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith("위젯 자유 편집")), 60, 12));
+            Click(Pixel(Menu!.Items.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith("위젯 편집")), 60, 12));
             Check(kitty.Editor.Active, $"{when}: choosing a menu item starts editing");
             EditingOnTop(kitty);
             var home = kitty.Window(Piece.Focus).Frame;
@@ -843,6 +843,103 @@ internal static class Suite
         editor.ResetPreview();
         editor.End(true);
         Check(!editor.Custom && shown.All(k => kitty.Window(k).Frame == before[k]), "reset");
+        AddingWidgets(kitty);
+    }
+
+    /// <summary>The remove buttons and the gallery, with the real mouse when nothing covers the desktop.</summary>
+    private static void AddingWidgets(Kitty kitty)
+    {
+        var editor = kitty.Editor;
+        var s = Settings.Now;
+        var before = kitty.Frames;
+        List<Piece> Shown() => [.. Pieces.All.Where(k => kitty.Windows.Contains(k) && kitty.Window(k).IsVisible)];
+        var start = Shown();
+        void Same(string when) => Check(Shown().SequenceEqual(start) && start.All(k => kitty.Window(k).Frame == before[k]) && !editor.Custom, $"{when}: {string.Join(", ", Shown())}");
+        void Press(Button b)
+        {
+            var spot = Pixel(b, b.ActualWidth / 2, b.ActualHeight / 2);
+            if (At(spot) == ((WidgetWindow)Window.GetWindow(b)!).Handle) Click(spot);
+            else
+            {
+                Say($"  pressed without the mouse: {ClassOf(At(spot))} covers {b}");
+                b.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Wait(0.3);
+            }
+        }
+        void Minus(Piece key)
+        {
+            var face = editor.Face(key);
+            var spot = Pixel(face, 11, 11);
+            if (At(spot) == ((WidgetWindow)Window.GetWindow(face)!).Handle) Click(spot);
+            else
+            {
+                Say($"  removed without the mouse: {ClassOf(At(spot))} covers {key}");
+                editor.Remove(key);
+            }
+        }
+
+        editor.Begin();
+        Wait(0.5);
+        foreach (var key in start)
+        {
+            Minus(key);
+            Check(!kitty.Window(key).IsVisible && !s.Shows(key) && editor.Active, $"the minus takes {key} away");
+            Check(Shown().All(k => kitty.Window(k).Frame == before[k]), $"nothing moves without {key}");
+        }
+        Check(editor.CoverCount == 0 && Shown().Count == 0);
+        Settings.Load();
+        s = Settings.Now;
+        Check(start.All(s.Shows), "nothing is saved before Done");
+        editor.End(false);
+        Same("cancel brings all widgets back");
+
+        editor.Begin();
+        foreach (var key in start) editor.Remove(key);
+        editor.End(true);
+        Settings.Load();
+        s = Settings.Now;
+        Check(Shown().Count == 0 && !Pieces.All.Any(s.Shows), "done keeps them away");
+        editor.Begin();
+        Wait(0.6);
+        var gallery = editor.Gallery!;
+        Check(gallery is { IsVisible: true } && gallery.Cards.Count == Pieces.Kinds.Length, "the gallery opens by itself on an empty desktop");
+        Check(Displays.Primary.Work.Contains(gallery.Frame) && !gallery.Frame.Intersects(editor.Bar!.Frame), $"{gallery.Frame} {editor.Bar!.Frame}");
+        Screen("07-gallery");
+        foreach (var key in gallery.Cards.Select(c => c.Key).ToList())
+        {
+            if (editor.Gallery is null) Press(editor.More!); // Everything else is out by now.
+            Press(gallery.Cards.First(c => c.Key == key).Card);
+            Check(kitty.Window(key).IsVisible && s.Shows(key) && kitty.Window(key).Level == Level.Top, $"the gallery adds {key}");
+        }
+        Check(gallery.Cards.Select(c => c.Key).SequenceEqual([Piece.Terminal]), "only another terminal is left");
+        Check(Pieces.Kinds.All(a => Pieces.Kinds.All(b => a >= b || !kitty.Window(a).Frame.Intersects(kitty.Window(b).Frame))), "each found a free place");
+        Screen("07-gallery-added");
+        Native.SetForegroundWindow(editor.Bar!.Handle);
+        Key(0x1B);
+        if (editor.Gallery is not null) Press(editor.More!);
+        Check(editor.Active && editor.Gallery is null, "Esc closes the gallery first");
+        editor.Add(Piece.Terminal);
+        Check(s.TerminalWindows.Count == 2 && kitty.Window(Piece.Terminal2).IsVisible);
+        editor.Remove(Piece.Terminal);
+        Check(s.TerminalWindows is [Piece.Terminal2] && s.Terminal);
+        editor.End(true);
+        Check(kitty.Terminals.Count == 2 && kitty.Window(Piece.Terminal2).IsVisible && !kitty.Window(Piece.Terminal).IsVisible, "done closes one terminal");
+        editor.Begin();
+        editor.Add(Piece.Terminal);
+        editor.Remove(Piece.Terminal2);
+        editor.End(false);
+        Check(s.TerminalWindows is [Piece.Terminal2] && kitty.Window(Piece.Terminal2).IsVisible, "cancel keeps the terminals");
+
+        foreach (var key in Pieces.Kinds) s.Show(key, start.Contains(key));
+        s.TerminalWindows = [Piece.Terminal];
+        kitty.EndTerminal(Piece.Terminal2);
+        editor.ResetAll();
+        Settings.Save();
+        kitty.Apply();
+        Wait(0.3);
+        Same("as before");
+        Placed(kitty);
+        Under(kitty, 0, "after adding widgets");
     }
 
     private static void Pomodoro(Kitty kitty)
@@ -1953,18 +2050,6 @@ internal static class Suite
     }
 
     /// <summary>Adds sample categories.</summary>
-    private static TodoGroup Group(TodoList list)
-    {
-        var study = list.AddGroup("학교 공부")!;
-        var moss = list.AddGroup("식물 관찰")!;
-        list.AddGroup("수영");
-        list.Add("과학사 책 읽기", null, study);
-        list.Add("발표 자료 만들기", null, study);
-        list.Add("이끼 사진 정리", null, moss)!.Done = DateTime.Now;
-        list.Add("관찰 일지 쓰기", null, moss);
-        return study;
-    }
-
     private static void Tap(Tile tile, Rect at)
     {
         // Same path as a click without moving the real pointer.
@@ -1985,7 +2070,7 @@ internal static class Suite
         foreach (var k in Pieces.Kinds.Where(k => k != Piece.Today)) Check(kitty.Frames[k] == before[k], $"{k} stays in place");
         Placed(kitty);
         Screen("15-today-empty");
-        var study = Group(list);
+        var study = Samples.Group(list);
         for (var i = 0; i < 12; i++) list.Add($"예시 {i + 1}", null, study);
         kitty.Today.InvalidateVisual();
         Wait(0.4);
@@ -2575,20 +2660,17 @@ internal static class Suite
         var day = new DateTime(2025, 4, 16);
         var clock = new ClockView();
         clock.Show(day.AddHours(9).AddMinutes(41), false);
-        var load = new SystemLoad();
-        const ulong gb = 1073741824;
-        load.Show(24, 40, new(16 * gb, 7 * gb, 12 * gb, 24 * gb, false));
         var todos = new TodoList();
         for (var i = 0; i < Samples.Titles.Length; i++) todos.Add(Samples.Titles[i], i == 0 ? DateTime.Today : null)!.Created = day.AddMinutes(-i);
         var groups = new TodoList();
-        Group(groups);
+        Samples.Group(groups);
         ShelfEntry[] folders = [.. new[] { "여행 사진", "드로잉", "독서 노트" }.Select(n => new ShelfEntry(new(), n))];
         (string, string, FrameworkElement, double, double, int)[] items =
         [
             ("clock", "플립 시계", clock, 334, 173, 0), ("calendar", "달력", new CalendarTile { Day = day }, 344, 90, 1),
             ("weather", "날씨", new WeatherTile { Weather = Samples.Weather }, 230, 116, 2), ("todo", "일정", new TodoTile { List = todos }, 280, 160, 2),
             ("github", "GitHub 잔디", new GardenTile { Garden = Samples.Garden(day), Today = day }, 340, 146, 0),
-            ("monitor", "시스템 모니터", new MonitorTile { Load = load }, 300, 150, 1),
+            ("monitor", "시스템 모니터", new MonitorTile { Load = Samples.Load() }, 300, 150, 1),
             ("folders", "폴더 보관함", new ShelfView { Entries = folders }, 370, 96, 1), ("focus", "포모도로", new FocusView(), 320, 102, 1),
             ("today", "To do list", new TodayTile { List = groups }, 270, 218, 2),
         ];
@@ -2661,7 +2743,7 @@ internal static class Suite
             }
             Add(new CalendarTile { Day = day }, 146, 60, 130);
             Add(new WeatherTile { Weather = new(-12.4, 71, false, -3, -14) }, 122, 62, 130);
-            Add(new MonitorTile { Load = load }, 146, 98, 130);
+            Add(new MonitorTile { Load = Samples.Load() }, 146, 98, 130);
             Add(new GardenTile { Garden = Samples.Garden(day), Today = day }, 218, 98, 130);
             Add(new FocusView(), 200, 64, 130);
             Add(new WeatherTile(), 188, 94, 130);
@@ -2673,7 +2755,7 @@ internal static class Suite
             Add(new TodoTile { List = stress }, 164, 82, 250);
             Add(new GardenTile(), 250, 138, 250);
             var grouped = new TodoList();
-            Group(grouped);
+            Samples.Group(grouped);
             grouped.Add("분류 없는 일");
             x = 1230;
             Add(new TodayTile { List = grouped }, 240, 290, 130);
@@ -2704,23 +2786,5 @@ internal static class Suite
         var all = new RenderTargetBitmap(2400, 1140, 144, 144, PixelFormats.Pbgra32);
         all.Render(states);
         Save(all, "states");
-    }
-}
-
-internal static class Samples
-{
-    public static readonly string[] Titles = ["도서관에 책 반납하기", "작은 화분에 물 주기", "자전거 타이어 점검", "전시회 입장권 예매", "새 원두 주문하기", "산책 코스 찾아보기"];
-    public static readonly Conditions Weather = new(21.2, 2, true, 24, 14);
-
-    public static Garden Garden(DateTime? today = null)
-    {
-        var random = new Random(7);
-        var g = new Garden();
-        for (var i = 0; i < 370; i++)
-        {
-            var n = Math.Max(0, random.Next(-3, 14));
-            g.Days[Core.Garden.Key((today ?? DateTime.Today).AddDays(-i))] = new(i == 0 ? 4 : n == 0 ? 0 : Math.Min(4, 1 + n / 4), i == 0 ? 12 : n);
-        }
-        return g;
     }
 }
