@@ -59,6 +59,8 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 보조 Dock의 앱 바꾸기 | 보조 Dock을 우클릭하고 **앱 추가…**를 누릅니다. 빼려면 앱을 우클릭하고 **보조 Dock에서 제거**를 누릅니다. 6개까지 넣을 수 있고, 파일 탐색기와 다운로드는 항상 있습니다. |
 | PC를 켤 때 자동 실행 | 메뉴 → **더 보기 → Windows 시작 시 실행** (처음에는 꺼져 있습니다) |
 
+<img src="docs/widget-add.jpg" width="640" alt="위젯 추가를 눌러 연 창에 위젯 열 가지가 미리보기 그림과 함께 나온 모습">
+
 <details>
 <summary><strong>‘일정’과 ‘To do list’의 차이와 사용법</strong></summary>
 
