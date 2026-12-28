@@ -79,6 +79,8 @@ internal sealed class Settings
     public bool DockGrow { get; set; } = true;
     public bool DockTaskbar { get; set; }
     public bool DockDownloads { get; set; }
+    /// <summary>The downloads were put in the Dock once. Up to preview 20 they were off, and few people found them.</summary>
+    public bool OfferedDownloads { get; set; }
     /// <summary>The clock, network and sound in the corner of the screen.</summary>
     public bool DockClock { get; set; }
     /// <summary>The Dock has a Recycle Bin, so the one on the desktop is put away.</summary>
@@ -117,6 +119,7 @@ internal sealed class Settings
         Now = Store.Load<Settings>("settings.json");
         // Only a new installation starts with the Dock. An update never takes the taskbar of someone away.
         if (first) (Now.BottomDock, Now.Dock) = (true, false);
+        if (!Now.OfferedDownloads) Now.DockDownloads = Now.OfferedDownloads = true;
         if (Now.Cards == false) Now.Weather = Now.Calendar = Now.Todo = false;
         Now.Cards = null;
         if (Now.CardSize is not { Length: 3 }) Now.CardSize = [0, 0, 2];

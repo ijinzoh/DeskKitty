@@ -117,7 +117,7 @@ internal static class Suite
     private static void Start()
     {
         Settings.Load();
-        Check(Settings.Now is { BottomDock: true, Dock: false }, "a new installation starts with the Dock");
+        Check(Settings.Now is { BottomDock: true, Dock: false, DockDownloads: true }, "a new installation starts with the Dock and the downloads in it");
         Settings.Now.BottomDock = false;
         Settings.Now.Dock = true;
         Check(Displays.Refresh() && !Displays.Refresh());
@@ -142,6 +142,14 @@ internal static class Suite
             Settings.Load();
             Check(Settings.Now.Weather == old && Settings.Now.Calendar == !old && !File.ReadAllText(Store.At("settings.json")).Contains("Cards"));
         }
+        // Everyone gets the downloads in the Dock once. Whoever takes them out does not get them again.
+        File.WriteAllText(Store.At("settings.json"), "{ \"BottomDock\": true, \"DockDownloads\": false }");
+        Settings.Load();
+        Check(Settings.Now is { BottomDock: true, DockDownloads: true }, "an update puts the downloads in the Dock");
+        Settings.Now.DockDownloads = false;
+        Settings.Save();
+        Settings.Load();
+        Check(!Settings.Now.DockDownloads, "the downloads stay out of the Dock when the user took them out");
         File.WriteAllText(Store.At("settings.json"), "{ broken");
         Settings.Load();
         Check(Settings.Now.TodoMode == TodoList.Automatic && File.ReadAllText(Store.At("settings.json.broken")) == "{ broken");
@@ -1258,6 +1266,7 @@ internal static class Suite
         Placed(kitty);
         Say("  items: " + string.Join(", ", dock.Items.Where(i => i.Name.Length > 0).Select(i => i.Name + (i.Windows.Count > 0 ? $" ({i.Windows.Count})" : ""))));
         Check(dock.Items.Count(i => i.App?.Path == Apps.Explorer) == 1, "File Explorer is there once");
+        Check(dock.Items[^1].Kind == MainDock.Kind.Bin && dock.Items[^2].Kind == MainDock.Kind.Downloads, "the downloads are beside the Recycle Bin from the start");
         foreach (var item in dock.Items.Where(i => i.Icon.Length > 0)) Check(DockArt.Tile(item.Icon) is not null, $"icon of {item.Name}");
         Screen("16-dock");
         var pins = Apps.Pinned();
@@ -1299,6 +1308,7 @@ internal static class Suite
         Check(sure == 1, "turning the PC off asks first");
         Check(!dock.Corner.Window.IsVisible && Math.Abs(dock.Window.Frame.MidX - d.Frame.MidX) <= 1, "only the Dock, in the middle");
         Settings.Now.DockClock = true;
+        Settings.Now.DockDownloads = false;
         kitty.Apply();
         Wait(0.6);
         DockCorner(dock);
@@ -1803,7 +1813,7 @@ internal static class Suite
     /// <summary>The newest downloads above their folder, a click elsewhere, and a file dragged into another window.</summary>
     private static void DownloadList(Kitty kitty, MainDock dock)
     {
-        Check(dock.Items.All(i => i.Kind != MainDock.Kind.Downloads), "the downloads are not in the Dock at first");
+        Check(dock.Items.All(i => i.Kind != MainDock.Kind.Downloads), "the downloads are not in the Dock while they are switched off");
         Downloads = Path.Combine(output, "sample-downloads");
         Directory.CreateDirectory(Downloads);
         var visual = new DrawingVisual();
