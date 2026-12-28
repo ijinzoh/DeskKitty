@@ -117,7 +117,10 @@ internal sealed class Settings
     public static Settings Now { get; private set; } = new();
     public static void Load()
     {
+        var first = !File.Exists(Store.At("settings.json"));
         Now = Store.Load<Settings>("settings.json");
+        // Only a new installation starts with the Dock. An update never takes the taskbar of someone away.
+        if (first) (Now.BottomDock, Now.Dock) = (true, false);
         if (Now.Cards == false) Now.Weather = Now.Calendar = Now.Todo = false;
         Now.Cards = null;
         if (Now.CardSize is not { Length: 3 }) Now.CardSize = [0, 0, 2];

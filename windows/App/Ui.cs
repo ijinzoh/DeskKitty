@@ -247,7 +247,7 @@ internal sealed class Sheet : WidgetWindow
     private readonly StackPanel body = new() { Margin = new(20, 18, 20, 18) };
     private readonly TextBox? input;
     private readonly TextBlock text;
-    private bool accepted;
+    private bool accepted, optional;
     public Button Accept { get; }
     public Button? Cancel { get; }
 
@@ -293,7 +293,7 @@ internal sealed class Sheet : WidgetWindow
             Native.SetForegroundWindow(Handle);
             Activate();
             if (input is not null) { input.Focus(); input.SelectAll(); }
-            else (danger && Cancel is not null ? Cancel : Accept).Focus();
+            else ((danger || optional) && Cancel is not null ? Cancel : Accept).Focus();
         };
     }
 
@@ -344,6 +344,10 @@ internal sealed class Sheet : WidgetWindow
 
     public static bool Confirm(string title, string message, string accept, Box? anchor = null, bool danger = true) =>
         new Sheet(title, message, accept, "취소", null, danger) { anchor = anchor }.Run();
+
+    /// <summary>Tells something and offers to undo it. Only the button does that, not closing the dialog in any other way.</summary>
+    public static bool Offer(string title, string message, string undo, string keep) =>
+        new Sheet(title, message, undo, keep, null, false) { optional = true }.Run();
 
     public static string? Ask(string title, string message, string value, Func<string, string?> validate)
     {

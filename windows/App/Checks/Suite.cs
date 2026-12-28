@@ -116,6 +116,9 @@ internal static class Suite
     private static void Start()
     {
         Settings.Load();
+        Check(Settings.Now is { BottomDock: true, Dock: false }, "a new installation starts with the Dock");
+        Settings.Now.BottomDock = false;
+        Settings.Now.Dock = true;
         Check(Displays.Refresh() && !Displays.Refresh());
         foreach (var d in Displays.All) Say($"  display {d.Frame} work {d.Work} scale {d.Scale} built-in {d.BuiltIn}");
         Say($"  Windows {Environment.OSVersion.Version}, shell {CommandJob.Name}, desktop host {Desk.Host}");
@@ -132,6 +135,7 @@ internal static class Suite
             File.WriteAllText(Store.At("settings.json"), $"{{ \"Cards\": {(old ? "true" : "false")}, \"City\": \"부산\" }}");
             Settings.Load();
             Check(Settings.Now.Weather == old && Settings.Now.Calendar == old && Settings.Now.Todo == old && Settings.Now.City == "부산");
+            Check(!Settings.Now.BottomDock, "an update leaves the taskbar where it is");
             Settings.Now.Calendar = !old;
             Settings.Save();
             Settings.Load();

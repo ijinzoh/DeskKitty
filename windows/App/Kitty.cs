@@ -110,7 +110,15 @@ internal sealed partial class Kitty
         if (S.Welcomed) return;
         S.Welcomed = true;
         Settings.Save();
-        tray.Welcome();
+        if (!S.BottomDock) tray.Welcome();
+        else Later(() =>
+        {
+            // The cat is in the taskbar, which is away now.
+            if (Sheet.Offer("작업 표시줄 자리에 Dock을 놓았습니다",
+                "앱과 와이파이, 전원은 Dock에서 쓸 수 있습니다. 왼쪽 끝의 창문 모양을 누르면 시작 메뉴가, 우클릭하면 전원과 DeskKitty 메뉴가 열립니다.\n\n"
+                + "나중에 되돌리려면 휴지통 옆의 선을 우클릭하고 ‘Dock 끄기’를 누르세요.",
+                "작업 표시줄로 되돌리기", "Dock 쓰기")) Change(() => S.BottomDock = false);
+        });
     }
 
     public void Stop()
