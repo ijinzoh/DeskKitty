@@ -16,11 +16,11 @@ namespace DeskKitty;
 
 /// <summary>
 /// The Dock at the bottom of the main monitor. It takes the place of the taskbar, so it also has the
-/// Start button, the open applications and the clock.
+/// Start button and the open applications. The clock is beside it in the corner of the screen.
 /// </summary>
 internal sealed class MainDock
 {
-    public enum Kind { Start, App, Downloads, Bin, Status, Rule }
+    public enum Kind { Start, App, Downloads, Bin, Rule }
 
     public sealed class Item(Kind kind, string name, string icon = "")
     {
@@ -35,19 +35,19 @@ internal sealed class MainDock
         public DockSlot Slot { get; init; } = new(DockLayout.Icon, true);
     }
 
-    // In units of the largest size, measured from the bottom of the window.
-    private const double Below = 8, Tall = 76, Lift = 13, Head = 80, Round = 24;
+    // The proportions of the Dock of a Mac, in units of the largest size, measured from the bottom of the window.
+    private const double Below = 6, Tall = 80, Lift = 16, Head = 80, Round = 24;
     /// <summary>Between the first icon and the end of the bar.</summary>
-    public const double Pad = 11;
+    public const double Pad = 16;
     /// <summary>What maximized windows leave free.</summary>
     public const double Drop = Below + Tall + 4;
     private const string BinFolder = "shell:RecycleBinFolder";
-    private static readonly CultureInfo Korean = CultureInfo.GetCultureInfo("ko-KR");
     private static Settings S => Settings.Now;
 
     private readonly WidgetWindow window;
     private readonly Face face;
     private readonly Strip strip;
+    private readonly DockCorner corner;
     private readonly SystemStatus status = new();
     private readonly DispatcherTimer watch = new() { Interval = TimeSpan.FromMilliseconds(42) };
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
@@ -60,7 +60,7 @@ internal sealed class MainDock
     private double scale = 1, floor, open, swell;
     private double? pointer;
     private bool running, animating, wanted, binFull;
-    private string clock = "", day = "", drawn = "";
+    private string drawn = "";
     private DateTime? entered;
     private DateTime last, until;
 
@@ -78,6 +78,7 @@ internal sealed class MainDock
         RenderOptions.SetBitmapScalingMode(face, BitmapScalingMode.HighQuality); // Icons would have rough edges.
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
+        corner = new(status) { Options = (over, at) => menu = Menus.OpenAbove(over, at, [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)]) };
         HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
         {
             if (message == explorerStarted && running)
@@ -119,6 +120,7 @@ internal sealed class MainDock
             Animate(false);
             (open, swell, pointer, wanted) = (0, 0, null, false);
             window.SetVisible(false);
+            corner.Show(0);
             strip.Release();
         }
         Taskbar.Show(); // Also after a crash of the previous run.
@@ -156,11 +158,11 @@ internal sealed class MainDock
         List<(nint Window, DockTarget App)> windows = Apps.Open();
         var next = new List<Item>
         {
-            new(Kind.Start, "Windows 시작"), new(Kind.Rule, "") { Slot = new(1, false) },
+            new(Kind.Start, "Windows 시작"),
         };
         foreach (var kept in Kept.Where(Apps.Exists))
             next.Add(new(Kind.App, Apps.Name(kept), kept) { Start = kept, App = Apps.Target(kept), Kept = true });
-        // Open applications that are not kept come after the others, in the order in which they were opened.
+        // Open applications that are not kept come after the others behind a line, in the order in which they were opened.
         var guests = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
         foreach (var (h, app) in windows)
         {
@@ -175,24 +177,22 @@ internal sealed class MainDock
         }
         visitors.RemoveAll(v => !guests.ContainsKey(v));
         visitors.AddRange(guests.Keys.Where(k => !visitors.Contains(k, StringComparer.OrdinalIgnoreCase)));
+        if (visitors.Count > 0) next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
         next.AddRange(visitors.Select(v => guests[v]));
+        if (S.DockDownloads) next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
-        next.Add(new(Kind.Downloads, "다운로드", Shell.Downloads));
         next.Add(new(Kind.Bin, "휴지통", BinFolder));
-        next.Add(new(Kind.Rule, "") { Slot = new(1, false) });
-        next.Add(new(Kind.Status, "시계와 빠른 설정") { Slot = new(status.Battery is null ? 148 : 178, false) });
         var bin = new Native.SHQUERYRBINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.SHQUERYRBINFO>() };
         var full = Native.SHQueryRecycleBinW(null, ref bin) == 0 && bin.count > 0;
         if (full != binFull) DockArt.Forget(BinFolder);
         binFull = full;
-        var now = DateTime.Now;
-        (clock, day) = (now.ToString("tt h:mm", Korean), $"{now.Month}월 {now.Day}일");
         items = next;
         var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}"))
-            + $"{clock}{day}{binFull}{status.Network}{status.Muted}{status.Battery}{status.Charging}";
+            + $"{DateTime.Now:yyyyMMddHHmm}{binFull}{status.Network}{status.Muted}{status.Battery}{status.Charging}";
         if (look == drawn) return;
         drawn = look;
         face.InvalidateVisual();
+        corner.Update();
     }
 
     private void Look()
@@ -200,7 +200,11 @@ internal sealed class MainDock
         if (dragged is not null) return;
         var before = Total;
         Rebuild();
-        if (DockArt.Refresh(screen.Frame)) face.InvalidateVisual();
+        if (DockArt.Refresh(screen.Frame))
+        {
+            face.InvalidateVisual();
+            corner.Update();
+        }
         status.Refresh(DateTime.UtcNow, () => { if (running) { Rebuild(); Fit(); } });
         // Other bars and the taskbar can change the free space at any time.
         if (before != Total || Reserve() != floor) Fit();
@@ -225,11 +229,16 @@ internal sealed class MainDock
     {
         var total = Total + 2 * Pad;
         // A full Dock is a little smaller, so that its ends stay on the screen while icons grow.
-        scale = Math.Min(S.DockSize / 100.0, (screen.Frame.W - 16) / (total + (S.DockGrow ? 2 * DockLayout.Spread : 0)));
+        // It is in the middle of the screen, or beside the clock when it does not fit there.
+        var grown = total + (S.DockGrow ? 2 * DockLayout.Spread : 0);
+        var right = screen.Frame.Right - (S.DockTaskbar ? 0 : corner.Room) - 8;
+        scale = Math.Min(S.DockSize / 100.0, (right - screen.Frame.X - 8) / grown);
         floor = Reserve();
-        var w = Math.Min(screen.Frame.W, (total + 190) * scale);
+        var middle = Math.Min(screen.Frame.MidX, right - grown * scale / 2);
+        var w = Math.Min(2 * (middle - screen.Frame.X), (total + 190) * scale);
         var h = (Below + Tall + Head) * scale;
-        window.Place(new(screen.Frame.MidX - w / 2, floor - h, w, h));
+        window.Place(new(middle - w / 2, floor - h, w, h));
+        corner.Place(screen.Frame, floor, floor - (Below + Tall / 2) * scale, S.DockAutoHide);
         face.InvalidateVisual();
     }
 
@@ -288,6 +297,7 @@ internal sealed class MainDock
         var hover = over ? Hit((at!.Value.X - window.Frame.X) / scale) : -1;
         face.Hover = hover >= 0 && items[hover].Slot.Grows ? hover : -1;
         if (open == 0 && !wanted) window.SetVisible(false);
+        corner.Show(S.DockTaskbar ? 0 : open); // The taskbar has its own clock.
         if (over || open != oldOpen || swell != oldSwell) face.InvalidateVisual();
         Animate(running && (over || open != (wanted ? 1 : 0) || swell > 0));
     }
@@ -342,7 +352,7 @@ internal sealed class MainDock
 
     // Actions
 
-    private void Click(int i, double x)
+    private void Click(int i)
     {
         var item = items[i];
         switch (item.Kind)
@@ -350,10 +360,6 @@ internal sealed class MainDock
             case Kind.Start: Native.Press(0x5B); break;
             case Kind.Downloads: Shell.Open(Shell.Downloads); break;
             case Kind.Bin: Shell.Open(BinFolder); break;
-            case Kind.Status:
-                if (x > Slots[i].X + item.Slot.Width - 84) Shell.Open("ms-actioncenter:"); // Notifications and the calendar.
-                else Native.Press(0x5B, 0x41); // Network, sound and battery.
-                break;
             case Kind.App: Switch(item); break;
         }
     }
@@ -435,6 +441,7 @@ internal sealed class MainDock
         yield return Menus.Line();
         yield return Menus.Item("Dock 자동으로 숨기기", () => Set(() => S.DockAutoHide = !S.DockAutoHide), S.DockAutoHide);
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
+        yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
         yield return Menus.Item("Windows 작업 표시줄 보이기", () => Set(() => S.DockTaskbar = !S.DockTaskbar), S.DockTaskbar);
         yield return Menus.Group("Dock 크기", new[] { ("작게", 70), ("중간", 85), ("크게", 100) }.Select(o =>
             (object)Menus.Item(o.Item1, () => Set(() => S.DockSize = o.Item2), S.DockSize == o.Item2)));
@@ -519,7 +526,7 @@ internal sealed class MainDock
             if (moved || dock.Hit(X(p)) is not (>= 0 and var i)) return;
             // The list may have changed between pressing and letting go.
             if (pressed is { } first && (first.Kind != dock.items[i].Kind || first.Start != dock.items[i].Start)) return;
-            dock.Click(i, X(p));
+            dock.Click(i);
         }
 
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
@@ -565,9 +572,8 @@ internal sealed class MainDock
                 var r = new Rect(x, bottom - Lift - w, w, w);
                 switch (item.Kind)
                 {
-                    case Kind.Rule: g.Pill(new(x, bottom - Lift - 46, 1, 40), 0.5, Paint.Brush(Paint.White, 0.34)); break;
+                    case Kind.Rule: g.Pill(new(x, bottom - Tall / 2 - 30, 1, 60), 0.5, Paint.Brush(Paint.White, 0.34)); break;
                     case Kind.Start: g.DrawImage(DockArt.Start, r); break;
-                    case Kind.Status: Status(g, x, w, bottom - Tall / 2); break;
                     default:
                         if ((item.Kind == Kind.App ? DockArt.Tile(item.Icon) : DockArt.Alone(item.Icon)) is { } image) g.DrawImage(image, r);
                         else
@@ -575,39 +581,13 @@ internal sealed class MainDock
                             g.Pill(r, w * DockArt.Corner, Paint.Brush(Paint.White, 0.2));
                             g.Label(item.Name[..1], x + w / 2, r.Y + r.Height / 2, w * 0.4, FontWeights.Bold, align: TextAlignment.Center);
                         }
-                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(Paint.White), null, new(x + w / 2, bottom - 6.5), 2, 2);
+                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(Paint.White), null, new(x + w / 2, bottom - 6), 2, 2);
                         break;
                 }
             }
-            if (hover >= 0 && hover < slots.Length) Caption(g, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 31);
+            if (hover >= 0 && hover < slots.Length) DockArt.Caption(g, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2, bottom - Lift - slots[hover].W - 31);
             g.Pop();
             g.Pop();
-        }
-
-        private static void Caption(DrawingContext g, double wide, string name, double x, double y)
-        {
-            var text = Paint.Text(name, 14, FontWeights.SemiBold, Paint.Brush(Paint.White));
-            var w = text.Width + 24;
-            x = Math.Max(w / 2 + 2, Math.Min(x, wide - w / 2 - 2));
-            g.Pill(new(x - w / 2, y - 1, w, 28), 9, Paint.Brush(0x2a2f42, 0.97), Paint.Line(Paint.White, 0.27, 1));
-            g.DrawText(text, new(x - text.Width / 2, y + 13 - text.Height / 2));
-        }
-
-        private void Status(DrawingContext g, double x, double w, double y)
-        {
-            var s = dock.status;
-            var at = x + 13;
-            g.Draw(s.Network switch { Link.Wireless => Icon.Wireless, Link.Wired => Icon.Wired, _ => Icon.Offline }, at, y, 20, false);
-            g.Draw(s.Muted ? Icon.Muted : Icon.Sound, at + 29, y, 20, false);
-            if (s.Battery is { } level)
-            {
-                g.Draw(Icon.Battery, at + 58, y, 20, false);
-                var k = 20 / 24.0;
-                var low = level < 0.2 && !s.Charging;
-                g.Pill(new(at + 48 + 4.4 * k, y - 2.6 * k, Math.Max(1.5, 12.2 * k * level), 5.2 * k), 0.8, Paint.Brush(low ? 0xffa7a0 : s.Charging ? 0xb3edd6 : Paint.White));
-            }
-            g.Label(dock.clock, x + w - 4, y - 10, 14, FontWeights.SemiBold, align: TextAlignment.Right);
-            g.Label(dock.day, x + w - 4, y + 10, 13, FontWeights.Medium, align: TextAlignment.Right);
         }
     }
 
@@ -621,6 +601,7 @@ internal sealed class MainDock
     }
 
     public ContextMenu? Menu => menu;
+    public DockCorner Corner => corner;
     public double Scale => scale;
     public double Top => window.Frame.Y + (High - Below - Tall) * scale;
 #endif

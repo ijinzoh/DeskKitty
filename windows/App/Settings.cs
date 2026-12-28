@@ -88,6 +88,7 @@ internal sealed class Settings
     public bool DockAutoHide { get; set; }
     public bool DockGrow { get; set; } = true;
     public bool DockTaskbar { get; set; }
+    public bool DockDownloads { get; set; }
     public int DockSize { get; set; } = 100;
     /// <summary>Null until the user changes the applications.</summary>
     public List<string>? DockItems { get; set; }
