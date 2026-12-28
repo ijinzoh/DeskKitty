@@ -1,12 +1,13 @@
 # Measures what the released app costs while nobody uses it. Used by GitHub Actions, not on a personal PC.
 # These machines have no graphics card, so the processor does more than on a usual PC.
-param([string]$Exe = 'out/app/DeskKitty.exe', [int]$Seconds = 20)
+param([string]$Exe = 'out/app/DeskKitty.exe', [int]$Seconds = 20, [string]$Only = '*')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $Exe = Resolve-Path $Exe
 $data = "$env:LOCALAPPDATA\DeskKitty"
 $cores = [Environment]::ProcessorCount
 function Measure-App([string]$name, [hashtable]$settings) {
+    if ($name -notlike $Only) { return }
     New-Item $data -ItemType Directory -Force | Out-Null
     (@{ Welcomed = $true } + $settings) | ConvertTo-Json | Set-Content "$data\settings.json"
     $clock = [Diagnostics.Stopwatch]::StartNew()

@@ -190,7 +190,7 @@ internal sealed class MainDock
             new(Kind.Start, "Windows 시작") { Slot = new(DockLayout.Icon, false) },
             new(Kind.Rule, "") { Slot = new(1, false) },
         };
-        foreach (var kept in Kept.Where(Apps.Exists))
+        foreach (var kept in Kept.Where(k => Apps.Exists(k) && !(Off && Same(k, dragged!))))
             next.Add(new(Kind.App, Apps.Name(kept), kept) { Start = kept, App = Apps.Target(kept), Kept = true });
         // Open applications that are not kept come after the others behind a line, in the order in which they were opened.
         var guests = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
@@ -326,7 +326,7 @@ internal sealed class MainDock
         {
             var slots = Slots;
             var (x, y) = ((q.X - window.Frame.X) / scale, (q.Y - window.Frame.Y) / scale);
-            over = dragged is not null || (x > slots[0].X - Pad && x < slots[^1].X + slots[^1].W + Pad
+            over = (dragged is not null && !Off) || (dragged is null && x > slots[0].X - Pad && x < slots[^1].X + slots[^1].W + Pad
                 && y >= High - Below - Tall - (swell > 0.1 ? 34 : 0) && q.Y <= floor + 1);
             if (over) pointer = x;
         }
@@ -582,10 +582,8 @@ internal sealed class MainDock
             yield return Menus.Item(title.Length > 44 ? title[..43] + "…" : title.Length == 0 ? item.Name : title, () => Apps.Show(h), h == front);
         }
         if (windows.Count > 0) yield return Menus.Line();
-        yield return Menus.Group("옵션",
-            Menus.Item("Dock에 유지", () => { if (item.Kept) Remove(item.Start); else Add(item.Start); }, item.Kept),
-            Menus.Line(),
-            Menus.Group("Dock 설정", Options()));
+        yield return item.Kept ? Menus.Item("Dock에서 제거", () => Remove(item.Start)) : Menus.Item("Dock에 추가", () => Add(item.Start));
+        yield return Menus.Group("Dock 설정", Options());
         yield return Menus.Line();
         yield return Menus.Item(windows.Count > 0 ? "새로 열기" : "열기", () => Shell.Open(item.Start));
         if (windows.Count > 0) yield return Menus.Item(windows.Count > 1 ? "창 모두 닫기" : "닫기", () =>
@@ -620,11 +618,34 @@ internal sealed class MainDock
     // Order
 
     private string? dragged;
+    /// <summary>The icon under the pointer after it was dragged off the Dock.</summary>
+    private WidgetWindow? loose;
+    private bool Off => loose is not null;
 
-    /// <summary>Kept applications change places while one of them is dragged.</summary>
-    private void Drag(string item, double x)
+    /// <summary>Kept applications change places while one of them is dragged. Far above the Dock it leaves.</summary>
+    /// <param name="y">How far the pointer is above the bar.</param>
+    private void Drag(Item icon, double x, double y)
     {
+        var item = icon.Start;
         dragged = item;
+        // The way back is a little longer, so that it does not flicker at the border.
+        if (y > (Off ? 40 : 60) || (Off && x < 0) || (Off && x > Wide))
+        {
+            if (!Off)
+            {
+                loose = new("Dock 앱", new Loose(icon), Level.Top) { Transient = true };
+                loose.PassThrough(true);
+                Rebuild();
+                Fit();
+            }
+            Native.GetCursorPos(out var p);
+            if (Displays.At(p.X, p.Y) is not { } d) return;
+            var at = d.ToLayout(p.X, p.Y);
+            loose!.Place(new(at.X - Loose.W / 2, at.Y - Loose.H + Loose.Size / 2, Loose.W, Loose.H));
+            loose.SetVisible(true);
+            return;
+        }
+        if (Off) Back();
         var over = Hit(x);
         if (over < 0 || items[over] is not { Kept: true } other || Same(other.Start, item)) return;
         List<string> list = [.. Kept];
@@ -636,10 +657,36 @@ internal sealed class MainDock
         Rebuild();
     }
 
-    private void Dropped()
+    private void Back()
     {
+        loose?.Close();
+        loose = null;
+        Rebuild();
+        Fit();
+    }
+
+    /// <summary>Only letting go removes an application. When something else takes the mouse away, it returns.</summary>
+    private void Dropped(bool letGo)
+    {
+        if (dragged is not { } item) return;
+        var gone = Off && letGo;
         dragged = null;
-        Settings.Save();
+        if (Off) Back();
+        if (gone) Remove(item); else Settings.Save();
+    }
+
+    private sealed class Loose(Item item) : FrameworkElement
+    {
+        public const double W = 120, H = 116, Size = 60;
+        private readonly Pane label = new();
+
+        protected override void OnRender(DrawingContext g)
+        {
+            var r = new Rect((W - Size) / 2, H - Size, Size, Size);
+            if (DockArt.Tile(item.Icon) is { } image) g.DrawImage(image, r);
+            else g.Pill(r, Size * DockArt.Corner, Paint.Brush(Paint.White, 0.6));
+            Bubble.Label(g, label, null, new(), VisualTreeHelper.GetDpi(this).DpiScaleX, W, "제거", W / 2, H - Size - 3);
+        }
     }
 
     private sealed class Face(MainDock dock) : Tile("Dock")
@@ -677,20 +724,21 @@ internal sealed class MainDock
         {
             if (e.LeftButton != MouseButtonState.Pressed || pressed is not { Kept: true }) return;
             var p = e.GetPosition(this);
-            if (!moved && Math.Abs(p.X - start.X) < 10) return;
+            if (!moved && Math.Abs(p.X - start.X) < 10 && Math.Abs(p.Y - start.Y) < 14) return;
             moved = true;
-            dock.Drag(pressed.Start, X(p));
+            dock.Drag(pressed, X(p), dock.High - Below - Tall - p.Y / dock.scale);
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
-            base.OnMouseLeftButtonUp(e); // Also ends a drag, because the mouse is no longer captured.
+            dock.Dropped(true);
+            base.OnMouseLeftButtonUp(e);
             (pressed, moved) = (null, false);
         }
 
         protected override void OnLostMouseCapture(MouseEventArgs e)
         {
-            if (dock.dragged is not null) dock.Dropped();
+            dock.Dropped(false);
             held = false;
             InvalidateVisual();
         }
@@ -807,6 +855,7 @@ internal sealed class MainDock
     }
 
     public ContextMenu? Menu => menu;
+    public bool Leaving => Off;
     public DockWindows Windows => list;
     public DockFiles Files => files;
     public DockCorner Corner => corner;

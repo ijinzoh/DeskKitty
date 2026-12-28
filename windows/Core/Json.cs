@@ -279,7 +279,7 @@ public static class Json
     {
         if (double.IsNaN(value) || double.IsInfinity(value)) throw new ArgumentException("This number cannot be saved.");
         foreach (var digits in new[] { "G15", "G16" })
-            if (value.ToString(digits, CultureInfo.InvariantCulture) is var text && double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture) == value) return text;
+            if (value.ToString(digits, CultureInfo.InvariantCulture) is var text && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var same) && same == value) return text;
         return value.ToString("G17", CultureInfo.InvariantCulture);
     }
 

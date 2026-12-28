@@ -84,8 +84,12 @@ jobs:
             windows/out/installed.png
   # What it costs while nobody uses it, in the log.
   weight:
+    strategy:
+      fail-fast: false
+      matrix:
+        with: [nothing on, clock only, as installed, with the Dock, only the Dock]
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,7 +97,7 @@ jobs:
       - run: |
           dotnet publish App -c Release -o out/app
           Write-Host "WEIGHT file: $((Get-Item out/app/DeskKitty.exe).Length / 1MB) MB"
-          ./weigh.ps1
+          ./weigh.ps1 -Only "${{ matrix.with }}"
   # Pushing a tag such as v1.4.0-windows.1 publishes a pre-release, so the macOS release stays "Latest".
   release:
     if: startsWith(github.ref, 'refs/tags/')

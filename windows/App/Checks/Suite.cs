@@ -1053,13 +1053,13 @@ internal static class Suite
             Check(corner.Y <= Displays.Primary.ToPixels(new(0, dock.Top, 1, 1)).Y, $"the menu does not cover the Dock, {corner.Y}");
             Pointed(dock, App());
             Screen("18-dock-menu");
-            var options = dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "옵션");
+            var options = dock.Menu!.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock 설정");
             options.IsSubmenuOpen = true;
             Wait(0.5);
             Check(options.IsSubmenuOpen, "the options open beside the menu");
             Check(((Bubble)options.Template.FindName("Beside", options)).Placed, "the glass of the options shows what is behind it");
             Screen("35-dock-options");
-            options.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 유지").RaiseEvent(new(MenuItem.ClickEvent));
+            dock.Menu.Items.OfType<MenuItem>().First(i => (string)i.Header == "Dock에 추가").RaiseEvent(new(MenuItem.ClickEvent));
             dock.Menu.IsOpen = false;
             Wait(0.6);
             Say($"  kept as {Settings.Now.DockItems?.LastOrDefault()}");
@@ -1083,6 +1083,32 @@ internal static class Suite
             Wait(0.5);
             Check(App() == first, $"dragging changes the order, {App()} instead of {first}");
             Check(!Native.IsIconic(window), "dragging does not click");
+
+            // Drag it off the Dock. It comes back when it returns, and goes when it is let go far away.
+            var count = dock.Items.Count(i => i.Kept);
+            void Pull(bool back)
+            {
+                var icon = Resting(App());
+                var up = (int)(300 * dock.Scale);
+                SetCursorPos(icon.X, icon.Y);
+                Wait(0.4);
+                mouse_event(2, 0, 0, 0, 0);
+                for (var i = 1; i <= 15; i++) { SetCursorPos(icon.X, icon.Y - up * i / 15); Wait(0.03); }
+                Wait(0.3);
+                Check(dock.Leaving && !dock.Items[App()].Kept, "an icon far above the Dock leaves it");
+                if (!back) Screen("49-dock-remove");
+                for (var i = 14; back && i >= 0; i--) { SetCursorPos(icon.X, icon.Y - up * i / 15); Wait(0.03); }
+                mouse_event(4, 0, 0, 0, 0);
+                Wait(0.5);
+                Check(!dock.Leaving, "nothing stays under the pointer");
+            }
+            Pull(true);
+            Check(dock.Items.Count(i => i.Kept) == count && dock.Items[App()].Kept, "an icon that returns is still kept");
+            Pull(false);
+            Check(dock.Items.Count(i => i.Kept) == count - 1 && !dock.Items[App()].Kept, "an icon that is dragged off is removed, and its open window stays");
+            Check(!Native.IsIconic(window), "dragging off does not click");
+            dock.Add(dock.Items[App()].Start, 0);
+            Wait(0.5);
 
             Click(Resting(0), true);
             Check(dock.Menu.IsOpen && (string)((MenuItem)dock.Menu.Items[0]!).Header == "전원 끄기…", "the first line of the menu of the Start button turns the PC off");
