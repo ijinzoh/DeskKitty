@@ -105,23 +105,9 @@ extension DeskApp {
     }
 
     private func configureWidgets(_ menu: NSMenu) {
-        for (name, key) in [
-            ("플립 시계", "clock"), ("날씨", cardKeys[0]), ("달력", cardKeys[1]),
-            ("미리 알림", cardKeys[2]),
-            ("GitHub 잔디", "gardenOn"), ("시스템 모니터", "monitorOn"),
-            ("터미널", "terminalOn"), ("포모도로", "focusOn"), ("To do list", "todayOn"),
-            ("폴더 보관함", "shelf"),
-            ("왼쪽 보조 Dock", "dock"),
-        ] {
-            menu.command(name, checked: prefs.bool(forKey: key)) { [weak self] in
-                if key == "gardenOn" && Profile.login.isEmpty && !prefs.bool(forKey: key) {
-                    self?.chooseGitHub()
-                    return
-                }
-                prefs.set(!prefs.bool(forKey: key), forKey: key)
-                if key == "clock" { self?.editing = false }
-                self?.apply()
-            }
+        menu.command("왼쪽 보조 Dock", checked: prefs.bool(forKey: "dock")) { [weak self] in
+            prefs.set(!prefs.bool(forKey: "dock"), forKey: "dock")
+            self?.apply()
         }
         menu.addItem(.separator())
         let settings = optionsMenu()

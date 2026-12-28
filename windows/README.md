@@ -117,7 +117,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 <details>
 <summary><strong>Alt + Space로 열리지 않거나 파일이 나오지 않을 때</strong></summary>
 
-- Copilot이나 PowerToys 같은 앱이 Alt + Space를 이미 쓰고 있으면 **Alt + Shift + Space**로 바뀝니다. 지금 쓰는 단축키는 메뉴 → **위젯 관리** 아래쪽의 **검색**에 나옵니다. 이 항목을 누르면 검색을 끄고 켭니다.
+- Copilot이나 PowerToys 같은 앱이 Alt + Space를 이미 쓰고 있으면 **Alt + Shift + Space**로 바뀝니다. 지금 쓰는 단축키는 메뉴 → **위젯 관리**의 **검색**에 나옵니다. 이 항목을 누르면 검색을 끄고 켭니다.
 - 시작 메뉴나 Windows 검색이 열려 있으면 먼저 닫고 누르세요. 글자가 그쪽으로 입력됩니다.
 - 전체 화면 게임을 하는 동안에는 열리지 않습니다.
 - 파일은 Windows가 만들어 둔 색인에서 찾습니다. 바탕 화면, 다운로드, 문서에 방금 생긴 파일도 바로 나옵니다. 다른 드라이브의 파일은 Windows 설정의 **Windows 검색**에서 색인할 위치에 추가하면 나옵니다.

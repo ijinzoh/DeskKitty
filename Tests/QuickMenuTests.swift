@@ -27,34 +27,42 @@ extension DeskApp {
             row.performChoice()
             precondition(prefs.bool(forKey: FocusChime.key) == expected)
         }
-        func flip(_ title: String) {
-            (status.menu!.items[3].submenu!.item(withTitle: title) as! Choice).performChoice()
+        // Widgets are added and removed in the editor. The menu only keeps what is not a widget.
+        for key in Piece.kinds { precondition(widgets.item(withTitle: key.label) == nil) }
+        for expected in [false, true] {
+            let row = status.menu!.items[3].submenu!.item(withTitle: "왼쪽 보조 Dock") as! Choice
+            precondition(row.state == (expected ? .off : .on))
+            row.performChoice()
+            precondition(prefs.bool(forKey: "dock") == expected)
         }
+        func flip(_ key: Piece) {
+            prefs.set(!prefs.bool(forKey: key.switchKey), forKey: key.switchKey)
+            apply()
+        }
+        let cards = [Piece.weather, .calendar, .reminders]
         let pieces = Piece.allCases.filter(editor.shown)
-        for (i, title) in ["날씨", "달력", "미리 알림"].enumerated() {
+        for (i, card) in cards.enumerated() {
             let before = pieces.map { editor.frame($0) }
-            flip(title)
+            flip(card)
             for j in 0..<3 { precondition(compact.windows[j].isVisible == (i != j)) }
             precondition(status.menu!.items[0].title.hasSuffix("9개") && cardsOn)
-            precondition(status.menu!.items[3].submenu!.item(withTitle: title)?.state == .off)
             precondition(pieces.map { editor.frame($0) } == before)
-            flip(title)
+            flip(card)
             precondition(
                 compact.windows[i].isVisible
                     && pieces.map { editor.frame($0) } == before)
         }
-        for title in ["날씨", "달력", "미리 알림"] { flip(title) }
+        for card in cards { flip(card) }
         precondition(!cardsOn && status.menu!.items[0].title.hasSuffix("7개"))
-        for title in ["날씨", "달력", "미리 알림"] { flip(title) }
+        for card in cards { flip(card) }
         precondition(cardDefaults(nil).values.allSatisfy { $0 as? Bool == true })
         precondition(cardDefaults(true).values.allSatisfy { $0 as? Bool == true })
         precondition(
             cardDefaults(false).count == 3 && cardDefaults(false).values.allSatisfy { $0 as? Bool == false })
         print("PASS separate weather, calendar and reminders switches, stable neighbours and old setting")
-        let toggle = status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice
-        toggle.performChoice()
+        flip(.monitor)
         precondition(status.menu!.items[0].title.hasSuffix("9개"))
-        (status.menu!.items[3].submenu!.item(withTitle: "시스템 모니터") as! Choice).performChoice()
+        flip(.monitor)
         precondition(status.menu!.items[0].title.hasSuffix("10개"))
         (status.menu!.items[2] as! Choice).performChoice()
         precondition(editor.active && status.menu!.items[0].title.contains("편집 중"))

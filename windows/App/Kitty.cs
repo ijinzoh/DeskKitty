@@ -420,23 +420,10 @@ internal sealed partial class Kitty
         yield return Menus.Group("더 보기", Icon.Dots, MoreItems());
     }
 
+    /// <summary>What is not a widget. Widgets are added and removed in the editor.</summary>
     private IEnumerable<object> Toggles()
     {
         MenuItem Toggle(string name, bool on, Action<bool> set) => Menus.Item(name, () => Change(() => set(!on)), on);
-        yield return Toggle("플립 시계", S.Clock, v => S.Clock = v);
-        yield return Toggle("날씨", S.Weather, v => S.Weather = v);
-        yield return Toggle("달력", S.Calendar, v => S.Calendar = v);
-        yield return Toggle("일정", S.Todo, v => S.Todo = v);
-        yield return Toggle("To do list", S.Today, v => S.Today = v);
-        yield return Menus.Item("GitHub 잔디", () =>
-        {
-            if (!S.Garden && S.GitHubUser.Length == 0) ChooseGitHub();
-            else Change(() => S.Garden = !S.Garden);
-        }, S.Garden);
-        yield return Toggle("시스템 모니터", S.Monitor, v => S.Monitor = v);
-        yield return Toggle("터미널", S.Terminal, v => S.Terminal = v);
-        yield return Toggle("포모도로", S.Focus, v => S.Focus = v);
-        yield return Toggle("폴더 보관함", S.Shelf, v => S.Shelf = v);
         yield return Menus.Item("Dock (작업 표시줄 대신)", ToggleDock, S.BottomDock);
         yield return Toggle("왼쪽 보조 Dock", S.Dock, v => S.Dock = v);
         searchKey.Apply(S.Search); // The application that had the keys may be gone.

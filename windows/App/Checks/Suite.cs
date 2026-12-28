@@ -183,22 +183,24 @@ internal static class Suite
 
     private static void Separately(Kitty kitty)
     {
-        void Flip(string name)
+        var menu = Group(kitty.MenuItems(), "위젯 관리").Items.OfType<MenuItem>().Select(i => (string)i.Header).ToList();
+        Check(!Pieces.Kinds.Any(k => menu.Contains(k.Label())), $"widgets are not in the menu: {string.Join(", ", menu)}");
+        void Flip(Piece key)
         {
-            var menu = Group(kitty.MenuItems(), "위젯 관리");
-            menu.Items.OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
+            Settings.Now.Show(key, !Settings.Now.Shows(key));
+            kitty.Apply();
             Wait(0.3);
         }
         (string Name, Piece Key)[] cards = [("날씨", Piece.Weather), ("달력", Piece.Calendar), ("일정", Piece.Reminders)];
         var before = kitty.Frames;
         foreach (var (name, key) in cards)
         {
-            Flip(name);
+            Flip(key);
             foreach (var k in Pieces.Kinds) Check(kitty.Window(k).IsVisible == (k != key && k != Piece.Today), $"{name} off: {k}");
             if (Displays.Primary.Work.W >= 1900)
                 foreach (var k in Pieces.Kinds.Where(k => k != key)) Check(kitty.Frames[k] == before[k], $"{name} off: {k} moved from {before[k]} to {kitty.Frames[k]}");
             if (key == Piece.Weather) Screen("02-without-weather");
-            Flip(name);
+            Flip(key);
             Check(kitty.Window(key).IsVisible && Pieces.Kinds.All(k => kitty.Frames[k] == before[k]), $"{name} on again");
         }
         Placed(kitty);
@@ -2084,8 +2086,8 @@ internal static class Suite
         var general = kitty.Todos.Open.Count;
         var before = kitty.Frames;
         Check(!kitty.Window(Piece.Today).IsVisible, "today's list starts switched off");
-        var toggles = Group(kitty.MenuItems(), "위젯 관리");
-        toggles.Items.OfType<MenuItem>().First(i => (string)i.Header == "To do list").RaiseEvent(new(MenuItem.ClickEvent));
+        Settings.Now.Show(Piece.Today, true);
+        kitty.Apply();
         Wait(0.5);
         Check(kitty.Window(Piece.Today).IsVisible && kitty.Window(Piece.Reminders).IsVisible, "both lists are visible");
         foreach (var k in Pieces.Kinds.Where(k => k != Piece.Today)) Check(kitty.Frames[k] == before[k], $"{k} stays in place");
