@@ -912,6 +912,12 @@ internal static class Suite
         Wait(1.5, () => sure > 0);
         OnSheet = null;
         Check(sure == 1, "turning the PC off asks first");
+        Check(!dock.Corner.Window.IsVisible && Math.Abs(dock.Window.Frame.MidX - d.Frame.MidX) <= 1, "only the Dock, in the middle");
+        Settings.Now.DockClock = true;
+        kitty.Apply();
+        Wait(0.6);
+        DockCorner(dock);
+        LightWallpaper(dock);
         FullDock(kitty, dock);
         HidesByItself(kitty, dock, before);
     }
@@ -924,19 +930,53 @@ internal static class Suite
         RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
         using (var g = visual.RenderOpen())
         {
-            g.DrawRectangle(Paint.Brush(0x2a5f8f), null, new(0, 0, f.W, f.H));
+            g.DrawRectangle(Paint.Brush(0x2a5f8f), null, new(0, 0, s.W, f.H));
             if (DockArt.Wallpaper is { } path)
             {
                 var picture = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
                 var r = DockArt.Fill(picture.PixelWidth, picture.PixelHeight, s.W, s.H);
-                r.Offset(s.X - f.X, s.Y - f.Y);
+                r.Offset(0, s.Y - f.Y);
                 g.DrawImage(picture, r);
             }
-            g.DrawRectangle(new VisualBrush((Visual)dock.Window.Content) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new(0, 0, f.W, f.H) }, null, new(0, 0, f.W, f.H));
+            foreach (var window in new[] { dock.Corner.Window, dock.Window })
+            {
+                var at = window.Frame;
+                g.DrawRectangle(new VisualBrush((Visual)window.Content) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new(0, 0, at.W, at.H) },
+                    null, new(at.X - s.X, at.Y - f.Y, at.W, at.H));
+            }
         }
-        var image = new RenderTargetBitmap((int)(f.W * 2), (int)(f.H * 2), 192, 192, PixelFormats.Pbgra32);
+        var image = new RenderTargetBitmap((int)(s.W * 2), (int)(f.H * 2), 192, 192, PixelFormats.Pbgra32);
         image.Render(visual);
         Save(image, name);
+    }
+
+    /// <summary>The clock and what is beside it show their names under the pointer.</summary>
+    private static void DockCorner(MainDock dock)
+    {
+        var corner = dock.Corner;
+        var f = corner.Window.Frame;
+        Check(corner.Window.IsVisible && Math.Abs(f.Right - Displays.Primary.Frame.Right) <= 1 && Math.Abs(f.Bottom - dock.Window.Frame.Bottom) <= 1, $"the clock is in the corner, {f}");
+        Check(dock.Items[^1].Kind == MainDock.Kind.Bin && dock.Items[^2].Kind == MainDock.Kind.Rule, "the Recycle Bin is alone at the end");
+        Say("  corner: " + string.Join(", ", corner.Parts.Select(p => p.Name)));
+        for (var i = 0; i < corner.Parts.Count; i++)
+        {
+            var area = corner.Parts[i].Area;
+            var p = Pixel(corner, area.X + 3, area.Y + 3); // Also where nothing is drawn.
+            SetCursorPos(p.X, p.Y);
+            Wait(0.4);
+            if (At(p) != corner.Window.Handle)
+            {
+                Say($"  not checked: {ClassOf(At(p))} covers the clock");
+                corner.Hover = i;
+                Wait(0.1);
+            }
+            Check(corner.Hover == i && corner.Parts[i].Name.Length > 0, $"the name of part {i}, {corner.Hover}");
+            if (i == 0) Screen("29-dock-corner");
+            OnWallpaper(dock, $"30-dock-corner-{i}");
+        }
+        SetCursorPos(300, 300);
+        Wait(0.4);
+        if (corner.Hover >= 0) corner.Hover = -1;
     }
 
     private static void UseDock(Kitty kitty, MainDock dock, nint window)
@@ -950,6 +990,7 @@ internal static class Suite
         Wait(0.7);
         Check(dock.Slots[App()].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the icon under the pointer grows, {dock.Slots[App()].W}");
         Screen("17-dock-grown");
+        OnWallpaper(dock, "31-dock-name");
         if (At(at) != dock.Window.Handle) Say($"  not checked: {ClassOf(At(at))} covers the Dock");
         else
         {
@@ -1001,6 +1042,17 @@ internal static class Suite
             dock.Menu.IsOpen = false;
             Wait(0.5);
 
+            foreach (var (name, picture) in new[] { ("빠른 설정 (와이파이, 소리)", "33-quick-settings"), ("알림과 달력", "34-notifications") })
+            {
+                var front = Native.GetForegroundWindow();
+                MainDock.Power().OfType<MenuItem>().First(i => (string)i.Header == name).RaiseEvent(new(MenuItem.ClickEvent));
+                Wait(2.5);
+                Say($"  {name}: foreground {ClassOf(front)} -> {ClassOf(Native.GetForegroundWindow())}, taskbar shown {TaskbarShown}");
+                Screen(picture);
+                Key(0x1B);
+                Wait(0.8);
+            }
+
             var focus = Native.GetForegroundWindow();
             Click(dock.Middle(0));
             Wait(1.5);
@@ -1010,6 +1062,30 @@ internal static class Suite
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
         }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SystemParametersInfoW(uint action, uint size, string path, uint flags);
+
+    /// <summary>Dark marks and letters on a light wallpaper.</summary>
+    private static void LightWallpaper(MainDock dock)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+        var before = key?.GetValue("WallPaper") as string ?? "";
+        var was = dock.Bright;
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xff, 0xf4, 0xe2), Color.FromRgb(0xdc, 0xec, 0xf8), 20), null, new(0, 0, 1600, 900));
+        var image = new RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        Save(image, "light-wallpaper");
+        SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper.png")), 3);
+        Wait(8, () => dock.Bright);
+        Check(dock.Bright, "dark marks on a light wallpaper");
+        Wait(0.5);
+        OnWallpaper(dock, "32-dock-light");
+        SystemParametersInfoW(20, 0, before, 3);
+        Wait(8, () => dock.Bright == was);
+        Check(dock.Bright == was, "as before with the first wallpaper");
     }
 
     /// <summary>With more icons than fit, both ends stay on the screen wherever the pointer is.</summary>
@@ -1034,6 +1110,8 @@ internal static class Suite
             var slots = dock.Slots;
             var (from, to) = (slots[0].X - MainDock.Pad, slots[^1].X + slots[^1].W + MainDock.Pad);
             Check(from >= 0 && to <= Wide(), $"both ends are on the screen with the pointer at {i} of 8: {from:0} to {to:0} of {Wide():0}");
+            var end = dock.Window.Frame.X + to * dock.Scale;
+            Check(end <= d.Frame.Right - dock.Corner.Room + 1, $"beside the clock, {end:0}");
             if (i == 0) Check(slots[0].W > DockLayout.Icon + DockLayout.Swell * 0.9, $"the Start button has grown, {slots[0].W:0}");
             if (i is 0 or 4) OnWallpaper(dock, i == 0 ? "26-dock-full-start" : "27-dock-full");
             if (i == 4)
@@ -1045,8 +1123,10 @@ internal static class Suite
         Say($"  {dock.Items.Count} items, scale {dock.Scale:0.00}, {d.Frame.W} wide");
         SetCursorPos(first.X, first.Y - 400);
         Settings.Now.DockItems = null;
+        Settings.Now.DockClock = false;
         kitty.Apply();
         Wait(0.6);
+        Check(!dock.Corner.Window.IsVisible, "the clock goes away again");
     }
 
     private static void HidesByItself(Kitty kitty, MainDock dock, (nint State, Box Work) before)

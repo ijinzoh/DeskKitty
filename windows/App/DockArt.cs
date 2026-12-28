@@ -225,6 +225,47 @@ internal static class DockArt
         return true;
     }
 
+    /// <summary>How bright the wallpaper is in an area, from 0 to 1.</summary>
+    public static double Light(Rect area, Rect screen)
+    {
+        static double Of(double r, double g, double b) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        if (Glass is not BitmapSource small) return Of(SystemColors.DesktopColor.R, SystemColors.DesktopColor.G, SystemColors.DesktopColor.B);
+        var image = new FormatConvertedBitmap(small, PixelFormats.Bgra32, null, 0);
+        int w = image.PixelWidth, h = image.PixelHeight;
+        int Along(double at, double from, double length, int size) => (int)Math.Clamp((at - from) / length * size, 0, size - 1);
+        int left = Along(area.Left, screen.X, screen.Width, w), right = Along(area.Right, screen.X, screen.Width, w);
+        int top = Along(area.Top, screen.Y, screen.Height, h), bottom = Along(area.Bottom, screen.Y, screen.Height, h);
+        int across = right - left + 1, down = bottom - top + 1;
+        var bits = new byte[across * down * 4];
+        image.CopyPixels(new(left, top, across, down), bits, across * 4, 0);
+        double sum = 0;
+        for (var i = 0; i < bits.Length; i += 4) sum += Of(bits[i + 2], bits[i + 1], bits[i]);
+        return sum / (across * down);
+    }
+
+    /// <summary>Whether dark marks are easier to see than white ones everywhere on a bar.</summary>
+    public static bool Bright(Rect bar, Rect screen)
+    {
+        double low = 1, high = 0;
+        const int parts = 8;
+        for (var i = 0; i < parts; i++)
+        {
+            var seen = Light(new(bar.X + bar.Width * i / parts, bar.Y, bar.Width / parts, bar.Height), screen) * 0.66 + 0.22; // Through the glass.
+            (low, high) = (Math.Min(low, seen), Math.Max(high, seen));
+        }
+        return Glass is not null && low + high > 1.1;
+    }
+
+    /// <summary>The name of what is under the pointer. It stays between 0 and <paramref name="wide"/>.</summary>
+    public static void Caption(DrawingContext g, double wide, string name, double x, double y)
+    {
+        var text = Paint.Text(name, 14, FontWeights.SemiBold, Paint.Brush(Paint.White));
+        var w = text.Width + 24;
+        x = Math.Max(w / 2 + 2, Math.Min(x, wide - w / 2 - 2));
+        g.Pill(new(x - w / 2, y - 1, w, 28), 9, Paint.Brush(0x2a2f42, 0.97), Paint.Line(Paint.White, 0.27, 1));
+        g.DrawText(text, new(x - text.Width / 2, y + 13 - text.Height / 2));
+    }
+
     /// <summary>The bar. <paramref name="screen"/> is the monitor in the units that <paramref name="bar"/> has.</summary>
     public static void Bar(DrawingContext g, Rect bar, Rect screen, double radius)
     {

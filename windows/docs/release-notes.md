@@ -1,6 +1,17 @@
-DeskKitty를 Windows에서 쓰는 열두 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 열세 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**작업 표시줄 대신 쓰는 Dock을 맥처럼 깔끔하게 정리했습니다.**
+
+![앱과 휴지통만 있는 Dock](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.13/windows/docs/dock.jpg)
+
+- **Dock에는 앱과 휴지통만 있습니다.** 간격을 넓혔고, 휴지통은 구분선 뒤에 따로 있습니다. Dock에 유지하지 않고 열어 둔 앱도 구분선으로 나뉩니다.
+- **인터넷, 소리와 시계는 처음에 보이지 않습니다.** 와이파이와 소리는 창문 모양 버튼을 우클릭하고 **빠른 설정**에서 바꾸세요. 시계가 필요하면 Dock을 우클릭하고 **구석에 시계와 인터넷 보이기**를 켜세요.
+- **다운로드 폴더도 빠졌습니다.** Dock을 우클릭하고 **다운로드 폴더 보이기**를 켜면 다시 나옵니다.
+- 밝은 배경화면에서는 열린 앱 표시 점과 구분선이 어두운 색으로 바뀝니다.
+
+## 미리보기 12에서 바뀐 점
 
 작업 표시줄 대신 쓰는 Dock의 두 가지 문제를 고쳤습니다.
 
