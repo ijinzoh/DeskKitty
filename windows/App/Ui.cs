@@ -40,9 +40,40 @@ internal static class Menus
 
     public static ContextMenu Open(params IEnumerable<object?> items) => Open(new ContextMenu { Placement = PlacementMode.MousePoint }, items);
 
-    /// <summary>Open right above a part of a window, so that the menu does not cover it.</summary>
-    public static ContextMenu OpenAbove(UIElement target, Rect part, IEnumerable<object?> items) =>
-        Open(new ContextMenu { Placement = PlacementMode.Top, PlacementTarget = target, PlacementRectangle = part }, items);
+    private static readonly Lazy<ResourceDictionary> bubble = new(() => new() { Source = new("pack://application:,,,/DeskKitty;component/Bubble.xaml") });
+
+    /// <summary>A menu of the Dock: a bubble right above a point of a window, with its tail at the point.</summary>
+    /// <param name="behind">The screen without the menu, for the glass.</param>
+    public static ContextMenu OpenAbove(UIElement target, Point at, Shot? behind, IEnumerable<object?> items)
+    {
+        var menu = new ContextMenu
+        {
+            Resources = bubble.Value, Style = (Style)bubble.Value["Menu"],
+            Placement = PlacementMode.Custom, PlacementTarget = target, PlacementRectangle = new(at.X, at.Y, 1, 1),
+            CustomPopupPlacementCallback = (own, part, _) => [new(new((part.Width - own.Width) / 2, -own.Height), PopupPrimaryAxis.Horizontal)],
+        };
+        // At the edge of the screen the menu is moved, but its tail stays at the point.
+        menu.Opened += (_, _) =>
+        {
+            Room(menu);
+            if (menu.Template.FindName("Shape", menu) is Bubble shape) shape.Tip = shape.PointFromScreen(target.PointToScreen(at)).X;
+        };
+        Bubble.Behind = behind;
+        menu.Closed += (_, _) => { if (Bubble.Behind == behind) Bubble.Behind = null; };
+        return Open(menu, items);
+    }
+
+    /// <summary>The names in a menu with a tick start at the same place.</summary>
+    private static void Room(ItemsControl menu)
+    {
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        var ticks = items.Exists(i => i.IsChecked);
+        foreach (var i in items)
+        {
+            i.Tag = ticks ? "tick" : null;
+            Room(i);
+        }
+    }
 
     private static ContextMenu Open(ContextMenu menu, IEnumerable<object?> items)
     {

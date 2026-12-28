@@ -1,6 +1,19 @@
-DeskKitty를 Windows에서 쓰는 열세 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 열네 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**작업 표시줄 대신 쓰는 Dock이 맥의 Liquid Glass처럼 유리로 바뀌었습니다.**
+
+![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.14/windows/docs/dock.jpg)
+
+- **Dock 뒤의 배경이 비칩니다.** 가장자리에서 그림이 휘고 테두리에 빛이 돕니다.
+- **이름과 메뉴가 꼬리 달린 말풍선으로 나옵니다.** 꼬리가 아이콘을 가리키고, 메뉴가 열려 있는 동안 그 아이콘이 어두워집니다.
+- **앱을 우클릭한 메뉴를 줄였습니다.** **Dock에 유지**와 **Dock 설정**은 **옵션** 안으로 옮겼습니다.
+- 배경화면을 바꿔도 Dock에 이전 배경이 비칠 수 있던 문제를 고쳤습니다.
+
+이름표와 메뉴의 유리는 포인터를 대거나 메뉴를 열 때 그 뒤의 화면을 읽어서 그립니다. 읽은 화면은 파일로 저장하거나 밖으로 보내지 않습니다.
+
+## 미리보기 13에서 바뀐 점
 
 **작업 표시줄 대신 쓰는 Dock을 맥처럼 깔끔하게 정리했습니다.**
 
