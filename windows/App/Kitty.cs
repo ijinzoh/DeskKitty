@@ -45,7 +45,7 @@ internal sealed partial class Kitty
     /// <summary>The first terminal always exists. The others exist while they are open.</summary>
     public TerminalView Terminal => terminals[Piece.Terminal];
     public IReadOnlyDictionary<Piece, TerminalView> Terminals => terminals;
-    public SideDock Dock { get; private set; }
+    public SideDock Dock { get; }
     public MainDock MainDock { get; }
     public Online Online { get; } = new();
     public LayoutEditor Editor => editor;
@@ -473,8 +473,8 @@ internal sealed partial class Kitty
         });
         yield return Menus.Line();
         if (S.BottomDock) yield return Menus.Group("Dock", MainDock.Options());
-        yield return Menus.Item("보조 Dock 앱 선택…", ChooseApps);
-        yield return Menus.Item("보조 Dock 기본값 복원", () => SetApps(null));
+        yield return Menus.Item("보조 Dock에 앱 추가…", Dock.Choose);
+        yield return Menus.Item("보조 Dock 기본값 복원", () => Dock.Keep(null));
     }
 
     private IEnumerable<object> LayoutItems()
@@ -541,23 +541,4 @@ internal sealed partial class Kitty
             S.Garden = name.Length > 0;
         });
     }
-
-    private void ChooseApps()
-    {
-        var picker = new OpenFileDialog
-        {
-            Title = "보조 Dock 앱 선택 (최대 6개)", Filter = "앱과 바로 가기|*.exe;*.lnk;*.url", Multiselect = true, DereferenceLinks = false,
-            InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "Programs"),
-        };
-        if (!Picker.Show(picker)) return;
-        if (picker.FileNames.Length > 6) Sheet.Notice("앱을 6개 이하로 선택해 주세요", "파일 탐색기와 다운로드는 항상 표시됩니다.");
-        else SetApps([.. picker.FileNames]);
-    }
-
-    private void SetApps(List<string>? apps) => Change(() =>
-    {
-        S.DockApps = apps;
-        Dock.Close();
-        Dock = new();
-    });
 }

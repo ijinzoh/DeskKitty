@@ -1,6 +1,15 @@
-DeskKitty를 Windows에서 쓰는 열여덟 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 열아홉 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**보조 Dock의 앱을 바로 넣고 뺍니다.** 보조 Dock은 포인터를 화면 왼쪽 끝에 대면 나오는 앱 막대입니다.
+
+- **넣기:** 보조 Dock을 우클릭하고 **앱 추가…**를 누릅니다. 설치한 앱의 목록에서 고릅니다. Microsoft Store 앱도 나옵니다.
+- **빼기:** 앱을 우클릭하고 **보조 Dock에서 제거**를 누릅니다. 앱은 지워지지 않습니다.
+
+앱은 6개까지 넣을 수 있습니다. 파일 탐색기와 다운로드는 항상 있습니다.
+
+## 미리보기 18에서 바뀐 점
 
 **어디서든 Alt + Space로 앱과 파일을 찾습니다.** 화면 가운데에 검색창이 열립니다. 이름 일부만 입력하고 Enter를 누르면 맨 위의 결과가 열리고, Esc를 누르면 닫힙니다.
 

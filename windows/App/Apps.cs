@@ -139,6 +139,9 @@ internal static class Apps
         finally { Marshal.ReleaseComObject(link); }
     }
 
+    /// <summary>Whether two items start the same application.</summary>
+    public static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase) || Target(a).Runs(Target(b));
+
     public static bool Exists(string item)
     {
         if (!item.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)) return File.Exists(item);

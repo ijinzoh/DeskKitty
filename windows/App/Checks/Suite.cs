@@ -879,6 +879,64 @@ internal static class Suite
         dock.Track(d, new(dock.Window.Frame.MidX, dock.Window.Frame.Y + 85), t.AddSeconds(0.3));
         Wait(0.4);
         Screen("08-side-dock");
+        // Putting an application in and taking it out, with a real pointer.
+        void Again()
+        {
+            dock.Hide();
+            var now = DateTime.UtcNow;
+            SetCursorPos((int)d.Frame.X + 500, 5);
+            dock.Track(d, new(d.Frame.X + 1, d.Frame.MidY), now);
+            dock.Track(d, new(d.Frame.X + 1, d.Frame.MidY), now.AddSeconds(0.2));
+            Wait(0.4);
+        }
+        var names = dock.Names;
+        Say($"  side Dock: {string.Join(", ", names)}");
+        Check(names.Count > 2 && names[0] == "파일 탐색기" && names[^1] == "다운로드");
+        var spot = dock.Middle(1);
+        if (At(spot) == dock.Window.Handle)
+        {
+            Click(spot, true);
+            Check(Menu is { IsOpen: true } && Group(Menu.Items, "보조 Dock에서 제거") is not null, "a right click opens the menu of the application");
+            Screen("08-side-dock-menu");
+            Click(Pixel(Group(Menu!.Items, "보조 Dock에서 제거"), 60, 12));
+            Check(dock.Names.SequenceEqual(names.Where((_, i) => i != 1)), $"taken out: {string.Join(", ", dock.Names)}");
+            Check(dock.Visible && dock.Window.Frame.H == 76 + 52 * (dock.Names.Count - 1), "it shows the result");
+            Screen("08-side-dock-removed");
+            Again();
+            Click(dock.Middle(0), true);
+            Check(Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).SequenceEqual(["열기", "앱 추가…"]), "File Explorer stays");
+            Click(Pixel(Group(Menu.Items, "앱 추가…"), 60, 12));
+            Wait(1);
+        }
+        else
+        {
+            Say($"  not checked: {ClassOf(At(spot))} covers the side Dock");
+            dock.Choose();
+        }
+        var picker = AppPicker.Shown!;
+        Check(picker is { IsVisible: true, Title: "보조 Dock에 앱 추가" });
+        var before = dock.Names.Count;
+        foreach (var row in picker.Rows.Where(r => !System.Windows.Automation.AutomationProperties.GetName(r).EndsWith("있음")).Take(2)) row.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Check(dock.Names.Count == before + 2 && Settings.Now.DockApps!.Count == before, $"two more: {string.Join(", ", dock.Names)}");
+        // A Store app could not be chosen before.
+        var store = Apps.Installed().Select(a => a.Item).FirstOrDefault(i => i.Contains('!') && !dock.Holds(i));
+        if (store is not null)
+        {
+            dock.Add(store);
+            Check(dock.Holds(store) && dock.Names[^2] == Apps.Name(store), $"Store app {store}");
+        }
+        var warned = 0;
+        OnSheet = s => s.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { warned++; s.Close(); });
+        foreach (var (_, item) in Apps.Installed().Where(a => !dock.Holds(a.Item)).Take(8).ToList()) if (warned == 0) dock.Add(item);
+        OnSheet = null;
+        Check(warned == 1 && dock.Names.Count == 8, $"six applications at most: {dock.Names.Count - 2}, {warned}");
+        Screen("08-side-dock-picker");
+        picker.Close();
+        Again();
+        Screen("08-side-dock-full");
+        dock.Keep(null);
+        Check(dock.Names.SequenceEqual(names) && Settings.Now.DockApps is null, "back to the first ones");
+        t = DateTime.UtcNow.AddSeconds(3);
         dock.Track(d, new(d.Frame.MidX, d.Frame.MidY), t.AddSeconds(1.5));
         Check(!dock.Visible);
         dock.Enable(true);
@@ -1105,7 +1163,7 @@ internal static class Suite
         OverFullScreen(dock);
         DesktopShortcuts(kitty, dock);
 
-        var picker = AppPicker.Open(dock, d);
+        var picker = AppPicker.Open(new("Dock", dock.Holds, i => dock.Add(i), dock.Remove), d);
         Wait(1);
         Say($"  {picker.Count} installed applications");
         Check(picker.Count > 3 && picker.Rows.Count > 3);

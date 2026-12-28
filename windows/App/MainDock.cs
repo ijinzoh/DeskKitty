@@ -180,9 +180,7 @@ internal sealed class MainDock
         Fit();
     }
 
-    public bool Holds(string item) => Kept.Any(k => Same(k, item));
-
-    private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase) || Apps.Target(a).Runs(Apps.Target(b));
+    public bool Holds(string item) => Kept.Any(k => Apps.Same(k, item));
 
     public void Add(string item, int? at = null)
     {
@@ -195,7 +193,7 @@ internal sealed class MainDock
         Keep(list);
     }
 
-    public void Remove(string item) => Keep([.. Kept.Where(k => !Same(k, item))]);
+    public void Remove(string item) => Keep([.. Kept.Where(k => !Apps.Same(k, item))]);
 
     private void Rebuild()
     {
@@ -206,7 +204,7 @@ internal sealed class MainDock
             new(Kind.Start, "Windows 시작") { Slot = new(DockLayout.Icon, false) },
             new(Kind.Rule, "") { Slot = new(1, false) },
         };
-        foreach (var kept in Kept.Where(k => Apps.Exists(k) && !(Off && Same(k, dragged!))))
+        foreach (var kept in Kept.Where(k => Apps.Exists(k) && !(Off && Apps.Same(k, dragged!))))
             next.Add(new(Kind.App, Apps.Name(kept), kept) { Start = kept, App = Apps.Target(kept), Kept = true });
         // Open applications that are not kept come after the others behind a line, in the order in which they were opened.
         var guests = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
@@ -633,7 +631,7 @@ internal sealed class MainDock
             Apply();
             Settled();
         }
-        yield return Menus.Item("앱 추가…", () => AppPicker.Open(this, screen));
+        yield return Menus.Item("앱 추가…", () => AppPicker.Open(new("Dock", Holds, i => Add(i), Remove), screen));
         yield return Menus.Item("앱 구성을 처음으로 되돌리기", () => { standard = null; Keep(null); }, enabled: S.DockItems is not null);
         yield return Menus.Line();
         yield return Menus.Item("Dock 자동으로 숨기기", () => Set(() => S.DockAutoHide = !S.DockAutoHide), S.DockAutoHide);
@@ -680,9 +678,9 @@ internal sealed class MainDock
         }
         if (Off) Back();
         var over = Hit(x);
-        if (over < 0 || items[over] is not { Kept: true } other || Same(other.Start, item)) return;
+        if (over < 0 || items[over] is not { Kept: true } other || Apps.Same(other.Start, item)) return;
         List<string> list = [.. Kept];
-        int from = list.FindIndex(k => Same(k, item)), to = list.IndexOf(other.Start);
+        int from = list.FindIndex(k => Apps.Same(k, item)), to = list.IndexOf(other.Start);
         if (from < 0 || to < 0) return;
         list.RemoveAt(from);
         list.Insert(to, item);

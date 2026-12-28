@@ -10,18 +10,21 @@ using DeskKitty.Core;
 
 namespace DeskKitty;
 
-/// <summary>Every installed application with a search box. A click adds it to the Dock or takes it out.</summary>
+/// <summary>A Dock whose applications can be chosen.</summary>
+internal sealed record AppShelf(string Name, Func<string, bool> Holds, Action<string> Add, Action<string> Remove);
+
+/// <summary>Every installed application with a search box. A click adds it to a Dock or takes it out.</summary>
 internal sealed class AppPicker : WidgetWindow
 {
     private const double Wide = 400, Tall = 520;
     private const int Most = 60;
     private static AppPicker? shown;
-    private readonly MainDock dock;
+    private readonly AppShelf dock;
     private readonly List<(string Name, string Item)> apps = Apps.Installed();
     private readonly TextBox input = new() { FontSize = 14, MaxLength = 60 };
     private readonly StackPanel rows = new();
 
-    private AppPicker(MainDock dock) : base("Dock에 앱 추가", null, Level.Normal, true)
+    private AppPicker(AppShelf dock) : base(dock.Name + "에 앱 추가", null, Level.Normal, true)
     {
         this.dock = dock;
         Transient = true;
@@ -48,12 +51,13 @@ internal sealed class AppPicker : WidgetWindow
         panel.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         Content = new Backdrop { Radius = 18, Strength = 0.97, Child = panel };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
-        Closed += (_, _) => shown = null;
+        Closed += (_, _) => { if (shown == this) shown = null; };
         Fill();
     }
 
-    public static AppPicker Open(MainDock dock, DisplayInfo screen)
+    public static AppPicker Open(AppShelf dock, DisplayInfo screen)
     {
+        if (shown is not null && shown.dock.Name != dock.Name) shown.Close();
         if (shown is null)
         {
             shown = new(dock);
@@ -75,7 +79,7 @@ internal sealed class AppPicker : WidgetWindow
         var words = input.Text.Trim();
         var found = apps.Where(a => a.Name.Contains(words, StringComparison.CurrentCultureIgnoreCase)).ToList();
         foreach (var (name, item) in found.Take(Most)) rows.Children.Add(Row(name, item));
-        var note = found.Count == 0 ? "찾는 앱이 없습니다. 바탕 화면의 바로가기를 Dock으로 끌어 놓아도 됩니다."
+        var note = found.Count == 0 ? "이 이름의 앱이 없습니다."
             : found.Count > Most ? $"{found.Count - Most}개가 더 있습니다. 이름을 입력해 찾으세요." : null;
         if (note is not null) rows.Children.Add(new TextBlock
         {
@@ -90,7 +94,7 @@ internal sealed class AppPicker : WidgetWindow
         void Mark()
         {
             var on = dock.Holds(item);
-            state.Text = on ? "Dock에 있음" : "추가";
+            state.Text = on ? dock.Name + "에 있음" : "추가";
             state.Foreground = on ? Paint.Brush(0xb3edd6) : Paint.Brush(Paint.White, 0.75);
             AutomationProperties.SetName(button, name + ", " + state.Text);
         }
@@ -110,6 +114,7 @@ internal sealed class AppPicker : WidgetWindow
     }
 
 #if DESKKITTY_TESTS
+    public static AppPicker? Shown => shown;
     public TextBox Search => input;
     public List<Button> Rows => [.. rows.Children.OfType<Button>()];
     public int Count => apps.Count;
