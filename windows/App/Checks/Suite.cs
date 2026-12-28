@@ -68,6 +68,10 @@ internal static class Suite
         app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
         {
             Kitty? kitty = null;
+            // The Dock takes as long as everything else, so GitHub runs both halves at the same time.
+            var part = args.Length > 1 ? args[1] : "";
+            void Dock(string name, Action action) { if (part != "widgets") Step(name, action); }
+            void Widgets(string name, Action action) { if (part != "dock") Step(name, action); }
             void Step(string name, Action action)
             {
                 var before = failures;
@@ -76,29 +80,29 @@ internal static class Suite
                 Say((failures == before ? "PASS " : "FAILED ") + name);
             }
             Step("settings and displays", Start);
-            Step("Show desktop without widgets", () => WithApplication(ShowDesktopAlone));
+            Widgets("Show desktop without widgets", () => WithApplication(ShowDesktopAlone));
             Step("first launch arrangement", () => { kitty = new(); FirstRun(kitty); });
             if (kitty is not null)
             {
-                Step("weather, calendar and to-dos separately", () => Separately(kitty));
-                Step("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
-                Step("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
-                Step("to-do categories", () => Categories(kitty));
-                Step("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
-                Step("any date from the calendar", () => WithApplication(_ => AnyDate(kitty)));
-                Step("terminal", () => Terminal(kitty));
-                Step("several terminals", () => Terminals(kitty));
-                Step("folders", () => Folders(kitty));
-                Step("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
-                Step("layout editor", () => Editing(kitty));
-                Step("pomodoro buttons", () => Pomodoro(kitty));
-                Step("side Dock", () => SideDockOpens(kitty));
-                Step("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
-                Step("menus and dialogs", () => MenusAndDialogs(kitty));
-                Step("150% scaling", () => Scaling(kitty));
-                Step("sample pictures", Pictures);
+                Widgets("weather, calendar and to-dos separately", () => Separately(kitty));
+                Widgets("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
+                Widgets("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
+                Widgets("to-do categories", () => Categories(kitty));
+                Widgets("categories with a real mouse", () => WithApplication(w => CategoryHands(kitty, w)));
+                Widgets("any date from the calendar", () => WithApplication(_ => AnyDate(kitty)));
+                Widgets("terminal", () => Terminal(kitty));
+                Widgets("several terminals", () => Terminals(kitty));
+                Widgets("folders", () => Folders(kitty));
+                Widgets("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
+                Widgets("layout editor", () => Editing(kitty));
+                Widgets("pomodoro buttons", () => Pomodoro(kitty));
+                Dock("side Dock", () => SideDockOpens(kitty));
+                Dock("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
+                Widgets("menus and dialogs", () => MenusAndDialogs(kitty));
+                Widgets("150% scaling", () => Scaling(kitty));
+                Widgets("sample pictures", Pictures);
                 kitty.Stop();
-                Step("the taskbar comes back after a crash", TaskbarReturns); // A running copy would restore it first.
+                Dock("the taskbar comes back after a crash", TaskbarReturns); // A running copy would restore it first.
             }
             Say(failures == 0 ? "ALL PASSED" : $"{failures} FAILURES");
             app.Shutdown(failures == 0 ? 0 : 1);

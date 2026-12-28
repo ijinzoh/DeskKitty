@@ -22,6 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
+        part: [widgets, dock]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -38,14 +39,14 @@ jobs:
         run: |
           dotnet publish App -c Release -r win-x64 --self-contained -p:DeskKittyTests=true -o out/checks
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution unchanged: $_" }
-          $p = Start-Process out/checks/DeskKitty.exe -ArgumentList "out/pictures" -PassThru
+          $p = Start-Process out/checks/DeskKitty.exe -ArgumentList "out/pictures", "${{ matrix.part }}" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill($true); Write-Host "timed out" }
           Get-Content out/pictures/checks.txt
           if ($p.ExitCode -ne 0) { exit 1 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: pictures-${{ matrix.os }}
+          name: pictures-${{ matrix.part }}-${{ matrix.os }}
           path: windows/out/pictures
   package:
     runs-on: windows-2025
