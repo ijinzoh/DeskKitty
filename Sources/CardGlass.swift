@@ -28,6 +28,8 @@ final class CardGlass: NSView {
     static let sharp = kind?.instancesRespond(to: sharpen) ?? false
 
     private static let smallest: CGFloat = 70
+    /// How much of the edge of the sharp glass is cut off. It bends the wallpaper far more than the Control Center.
+    private static let trimmed: CGFloat = 8
 
     private let drop: NSView?
     private let shade = NSView()
@@ -99,7 +101,7 @@ final class CardGlass: NSView {
             clip.addSubview(drop)
             clip.addSubview(shade)
             // Light from above, which also leaves at the bottom.
-            let light = Self.sharp ? [0.5, 0.3, 0.26, 0.42] : [0.8, 0.36, 0.28, 0.64]
+            let light = Self.sharp ? [0.7, 0.42, 0.36, 0.6] : [0.8, 0.36, 0.28, 0.64]
             rim.colors = light.map { color(0xffffff, $0).cgColor }
             rim.locations = [0, 0.35, 0.65, 1]
             rim.startPoint = P(x: 0.3, y: 1)
@@ -108,7 +110,7 @@ final class CardGlass: NSView {
             rim.mask = ring
             ring.fillColor = nil
             ring.strokeColor = .black
-            ring.lineWidth = Self.sharp ? 0.5 : 1.1
+            ring.lineWidth = Self.sharp ? 0.75 : 1.1
             clip.layer!.addSublayer(rim)
         }
         if let blur {
@@ -198,11 +200,12 @@ final class CardGlass: NSView {
         shade.frame = clip.bounds
         // macOS turns clear glass whose shorter side is 64 or less white on a bright wallpaper, and the white
         // text on it cannot be read. A larger piece stays dark, and what is too much of it is cut off.
-        let least = Self.sharp ? 0 : Self.smallest
-        let spare = NSSize(width: max(0, least - card.width) / 2, height: max(0, least - card.height) / 2)
+        var spare = NSSize(
+            width: max(0, Self.smallest - card.width) / 2, height: max(0, Self.smallest - card.height) / 2)
+        if Self.sharp { spare = NSSize(width: Self.trimmed, height: Self.trimmed) }
         drop?.frame = clip.bounds.insetBy(dx: -spare.width, dy: -spare.height)
         blur?.frame = card
-        drop?.setValue(round, forKey: "cornerRadius")
+        drop?.setValue(Self.sharp ? round + Self.trimmed : round, forKey: "cornerRadius")
         for view in [clip, shade] { view.layer?.cornerRadius = round }
         if let drop {
             CATransaction.begin()

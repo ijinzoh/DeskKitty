@@ -39,10 +39,10 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     public static readonly GlassLook Night = new(20, 34, 0.3, 1.5, 0.22, 1, 0.9, 0.03, 26);
 
     /// <summary>
-    /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends strongly and has a fine
+    /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine
     /// line of light, and through the flat middle the wallpaper itself is seen.
     /// </summary>
-    public static readonly GlassLook Card = new(22, 40, 0.15, 1, 0, 0.5, 1, 0, 0, 1, 0.6);
+    public static readonly GlassLook Card = new(14, 8, 0.15, 1, 0, 0.8, 1, 0, 0, 1, 0.65);
 
     /// <summary>How dark clear glass has to be for white text, and no darker, where the background has this brightness.</summary>
     /// <param name="strength">1 for the usual glass. The user can choose more or less for the clock.</param>
