@@ -96,6 +96,9 @@ final class TileContent: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(tileRect, cursor: .pointingHand) }
+    override func menu(for event: NSEvent) -> NSMenu? {
+        kind == 3 ? (NSApp.delegate as? DeskApp)?.gardenMenu() : nil
+    }
     override func mouseUp(with event: NSEvent) {
         guard tileRect.contains(convert(event.locationInWindow, from: nil)) else { return }
         if kind >= 3 {

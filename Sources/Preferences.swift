@@ -20,6 +20,17 @@ enum Profile {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45
         }
     }
+    /// What to say about a name that cannot be one on GitHub, or nil when it can be saved.
+    static func problem(_ name: String) -> String? {
+        if name.isEmpty || validLogin(name) { return nil }
+        let korean = name.unicodeScalars.contains {
+            (0x1100...0x11ff).contains($0.value) || (0x3130...0x318f).contains($0.value)
+                || (0xac00...0xd7a3).contains($0.value)
+        }
+        return korean
+            ? "한글로 입력되어 저장하지 않았습니다. 한/영 키로 영문으로 바꾼 뒤 다시 입력해 주세요."
+            : "저장하지 않았습니다. 영문, 숫자, 하이픈만 39자까지 쓸 수 있습니다."
+    }
     static var login: String {
         let raw = prefs.string(forKey: "githubUser") ?? ""
         return validLogin(raw) ? raw : ""
@@ -82,14 +93,20 @@ extension DeskApp {
             let field = NSTextField(frame: R(x: 0, y: 0, width: 265, height: 26))
             field.placeholderString = "octocat"
             field.stringValue = Profile.login
+            // GitHub names have no Korean letters, so the field takes the keyboard to English by itself.
+            (field.cell as? NSTextFieldCell)?.allowedInputSourceLocales = [
+                NSAllRomanInputSourcesLocaleIdentifier
+            ]
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
             alert.addButton(withTitle: "저장")
             alert.addButton(withTitle: "취소")
             while alert.runModal() == .alertFirstButtonReturn {
                 let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard name.isEmpty || Profile.validLogin(name) else {
-                    alert.informativeText = "영문, 숫자, 하이픈만 사용해 주세요. 사용자 이름은 최대 39자입니다."
+                if let problem = Profile.problem(name) {
+                    alert.messageText = "저장하지 못했습니다"
+                    alert.informativeText = problem
+                    NSSound.beep()
                     continue
                 }
                 self.insights.selectLogin(name)
@@ -102,6 +119,20 @@ extension DeskApp {
                 break
             }
         }
+    }
+
+    /// Right-clicking the contribution graph leads straight to its account.
+    func gardenMenu() -> NSMenu {
+        let menu = NSMenu()
+        let name = Profile.login
+        menu.addItem(
+            Choice(name.isEmpty ? "GitHub 아이디 입력…" : "GitHub 아이디 바꾸기… (@" + name + ")", false) {
+                [weak self] in self?.chooseGitHub()
+            })
+        if !name.isEmpty {
+            menu.addItem(Choice("잔디 새로고침", false) { [weak self] in self?.insights.fetch(true) })
+        }
+        return menu
     }
 
     func optionsMenu() -> NSMenuItem {
