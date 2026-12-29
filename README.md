@@ -65,7 +65,7 @@
 <table>
   <tr>
     <td width="50%" valign="top"><a href="windows/docs/dock.jpg"><img src="windows/docs/dock.jpg" width="400" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a><br><strong>Dock</strong><br>화면 아래에서 아이콘을 누릅니다. 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.</td>
-    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>화면 맨 위에 맥처럼 흰색 아이콘과 시각이 나옵니다. 와이파이, 소리, 배터리나 제어 센터를 누르면 창이 열립니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 블루투스, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>화면 맨 위에 맥처럼 흰색 아이콘과 시각이 나옵니다. 누르면 와이파이, 블루투스, 소리, 배터리와 달력이 창으로 열립니다.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="windows/docs/search.jpg"><img src="windows/docs/search.jpg" width="400" alt="이름 일부로 파일과 폴더를 찾은 검색창"></a><br><strong>검색</strong><br><strong>Alt + Space</strong>를 누르고 앱이나 파일 이름의 일부를 입력합니다. 한/영을 바꾸지 않아도 됩니다.</td>

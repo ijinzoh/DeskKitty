@@ -1,6 +1,21 @@
-DeskKitty를 Windows에서 쓰는 스물아홉 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 서른 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**시계를 누르면 이번 달 달력이 유리 창으로 열립니다.** 시계를 다시 누르면 접힙니다. 전에는 Windows의 알림 창이 열렸고, 시계를 다시 눌러도 닫히지 않았습니다.
+
+![시계 아래에 열린 이번 달 달력](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.30/windows/docs/month.jpg)
+
+- **‹ ›**나 마우스 휠로 달을 넘깁니다. 달 이름을 누르면 이번 달로 돌아옵니다.
+- Windows의 알림은 달력 아래의 **Windows 알림**을 누르면 열립니다.
+
+**제어 센터에서 블루투스를 켜고 끕니다.** 연결된 기기의 이름도 나옵니다.
+
+- 동그란 아이콘을 누르면 켜지거나 꺼집니다. 이름 쪽을 누르면 Windows의 블루투스 설정이 열립니다.
+- 연결된 기기가 있으면 한 번 더 눌러야 꺼집니다. 블루투스 마우스나 키보드가 실수로 끊기지 않게 하기 위해서입니다.
+- 블루투스가 없는 PC에는 나오지 않습니다.
+
+## 미리보기 29에서 바뀐 점
 
 **상단 바에서 열리는 창이 위젯과 같은 유리로 바뀌었습니다.**
 
