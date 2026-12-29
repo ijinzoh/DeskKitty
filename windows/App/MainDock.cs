@@ -47,6 +47,7 @@ internal sealed class MainDock
     private readonly Face face;
     private readonly Strip strip;
     private readonly DockCorner corner;
+    private readonly TopBar top;
     /// <summary>The windows of the application under the pointer.</summary>
     private readonly DockWindows list;
     private readonly DockFiles files;
@@ -70,7 +71,7 @@ internal sealed class MainDock
     private bool running, animating, touching, wanted, binFull, bright;
     private string drawn = "";
     private DateTime? entered;
-    private DateTime last, until, judged, stirred, counted;
+    private DateTime looked, last, until, judged, stirred, counted;
     private Native.POINT seen;
     private Vec? followed;
     /// <summary>The icon under the pointer, since when, and whether its list was closed by a click.</summary>
@@ -99,6 +100,7 @@ internal sealed class MainDock
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
         corner = new(status) { Options = (over, at) => menu = Menus.OpenAbove(over, at, Scene(over.Window.Frame.X + at.X, over.Window.Frame.Y + at.Y, over.Clean), [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)]) };
+        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)] };
         list = new()
         {
             Choose = h => { Dismiss(); Apps.Show(h); },
@@ -110,6 +112,7 @@ internal sealed class MainDock
             if (message == explorerStarted && running)
             {
                 strip.Forget();
+                top.Forget();
                 window.Dispatcher.BeginInvoke(Apply);
             }
             return IntPtr.Zero;
@@ -142,6 +145,7 @@ internal sealed class MainDock
         DockArt.Refresh(screen);
         Rebuild();
         Fit();
+        top.Apply(screen, Bar);
         watch.Start();
         scan.Start();
         Poll();
@@ -162,6 +166,7 @@ internal sealed class MainDock
             aimed = null;
             window.SetVisible(false);
             corner.Show(0);
+            top.Apply(screen, false);
             strip.Release();
         }
         Taskbar.Show(); // Also after a crash of the previous run.
@@ -257,6 +262,7 @@ internal sealed class MainDock
         status.Refresh(DateTime.UtcNow, () => { if (running) { Rebuild(); Fit(); } });
         // Other bars and the taskbar can change the free space at any time.
         if (before != Total || Reserve() != floor) Fit();
+        top.Place();
     }
 
     // Place
@@ -268,7 +274,8 @@ internal sealed class MainDock
     public (double X, double W)[] Slots => DockLayout.Place([.. items.Select(i => i.Slot)], Left, pointer, swell);
 
     /// <summary>The taskbar has its own clock.</summary>
-    private static bool Clock => S.DockClock && !S.DockTaskbar;
+    private static bool Clock => S.DockClock && !S.DockTaskbar && !Bar;
+    private static bool Bar => S.TopBar && !S.DockTaskbar;
 
     private double Reserve()
     {
@@ -308,8 +315,21 @@ internal sealed class MainDock
             && !list.Open && !Asking && dragged is null && entered is null;
         // Nothing happens most of the time. Another application can still fill the screen.
         if (still && (now - judged).TotalSeconds < 0.25) return;
+        if ((now - looked).TotalSeconds >= 0.25)
+        {
+            looked = now;
+            top.Look(Paused() || Covered, Named);
+        }
         (seen, judged) = (p, now);
         Step(now);
+    }
+
+    /// <summary>The application of a window or of the one that opened it.</summary>
+    private string? Named(nint h)
+    {
+        var owner = Native.GetAncestor(h, 3);
+        if (items.Find(i => i.Windows.Contains(h) || i.Windows.Contains(owner)) is { } item) return item.Name;
+        return Apps.Class(h) is "Progman" or "WorkerW" ? "바탕 화면" : null;
     }
 
     private void Rendered(object? sender, EventArgs e) => Step(DateTime.UtcNow);
@@ -625,15 +645,24 @@ internal sealed class MainDock
         });
     }
 
+    private void Set(Action edit)
+    {
+        edit();
+        Settings.Save();
+        Apply();
+        Settled();
+    }
+
+    private IEnumerable<object?> TopOptions()
+    {
+        yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
+        yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
+        yield return Menus.Line();
+        yield return Menus.Item("상단 바 끄기", () => Set(() => S.TopBar = false));
+    }
+
     public IEnumerable<object?> Options()
     {
-        void Set(Action edit)
-        {
-            edit();
-            Settings.Save();
-            Apply();
-            Settled();
-        }
         yield return Menus.Item("앱 추가…", () => AppPicker.Open(new("Dock", Holds, i => Add(i), Remove), screen));
         yield return Menus.Item("앱 구성을 처음으로 되돌리기", () => { standard = null; Keep(null); }, enabled: S.DockItems is not null);
         yield return Menus.Line();
@@ -641,7 +670,8 @@ internal sealed class MainDock
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
         yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
         yield return Menus.Item("바탕 화면 휴지통 숨기기", () => Set(() => S.HideBin = !S.HideBin), S.HideBin);
-        yield return Menus.Item("구석에 시계와 인터넷 보이기", () => Set(() => S.DockClock = !S.DockClock), S.DockClock, enabled: !S.DockTaskbar);
+        yield return Menus.Item("상단 바 보이기", () => Set(() => S.TopBar = !S.TopBar), S.TopBar, enabled: !S.DockTaskbar);
+        yield return Menus.Item("구석에 시계와 인터넷 보이기", () => Set(() => S.DockClock = !S.DockClock), S.DockClock, enabled: !S.DockTaskbar && !S.TopBar);
         yield return Menus.Item("Windows 작업 표시줄 보이기", () => Set(() => S.DockTaskbar = !S.DockTaskbar), S.DockTaskbar);
         yield return Menus.Group("Dock 크기", new[] { ("작게", 70), ("중간", 85), ("크게", 100) }.Select(o =>
             (object)Menus.Item(o.Item1, () => Set(() => S.DockSize = o.Item2), S.DockSize == o.Item2)));
@@ -892,6 +922,7 @@ internal sealed class MainDock
     public bool Leaving => Off;
     public DockWindows Windows => list;
     public DockCorner Corner => corner;
+    public TopBar TopBar => top;
     public bool Bright => bright;
     public double Scale => scale;
     public double Top => window.Frame.Y + (High - Below - Tall) * scale;

@@ -18,7 +18,11 @@ public sealed record Scenery(byte[] Clear, byte[] Soft, int W, int H, double X, 
 /// <param name="Color">How much stronger the colors behind it are.</param>
 /// <param name="Shadow">The strength of the shadow at the edge.</param>
 /// <param name="Rim">The strength of the light on the edge.</param>
-public sealed record GlassLook(double Edge, double Bend, double White, double Color, double Shadow, double Rim)
+/// <param name="Sharp">How sharp what is behind the edge stays.</param>
+/// <param name="Split">How much more blue light is bent than red light. More than 0 also makes the edge as round as a drop.</param>
+/// <param name="Tone">What <paramref name="White"/> mixes in: 255 is white, less is dark glass.</param>
+public sealed record GlassLook(double Edge, double Bend, double White, double Color, double Shadow, double Rim,
+    double Sharp = 0.55, double Split = 0, double Tone = 255)
 {
     /// <summary>Nearly clear, for the bar.</summary>
     public static readonly GlassLook Bar = new(16, 26, 0.2, 1.3, 0.2, 0.9);
@@ -27,8 +31,13 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     /// <summary>For the search window, which has gray text and often lies on a dark application.</summary>
     public static readonly GlassLook Page = new(10, 16, 0.9, 1.7, 0.22, 1);
 
+    /// <summary>For the cards below the top bar. They show clearly how the edge bends what is behind it.</summary>
+    public static readonly GlassLook Drop = new(20, 34, 0.52, 1.5, 0.14, 1, 0.9, 0.03);
+    /// <summary>The same with white text, for a dark screen.</summary>
+    public static readonly GlassLook Night = new(20, 34, 0.3, 1.5, 0.22, 1, 0.9, 0.03, 26);
+
     /// <summary>The brightness of the glass on a background of brightness <paramref name="light"/>, from 0 to 1.</summary>
-    public double Seen(double light) => light * (1 - White) + White;
+    public double Seen(double light) => light * (1 - White) + White * Tone / 255;
 }
 
 /// <summary>
@@ -37,6 +46,30 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
 /// </summary>
 public static class Liquid
 {
+    /// <summary>
+    /// How far the round edge of a drop moves what is behind it, from 1 at the edge to 0 where it is flat. Light
+    /// changes its direction where it enters the glass (Snell), more on the steep outer part than further inside.
+    /// </summary>
+    private static readonly double[] Round = Lens(1.38);
+
+    private static double[] Lens(double index)
+    {
+        const int steps = 256;
+        var all = new double[steps + 1];
+        for (var i = 0; i <= steps; i++)
+        {
+            var flat = 1 - Math.Max(i / (double)steps, 1e-4);
+            var rest = 1 - flat * flat * flat * flat;
+            var into = Math.Atan(flat * flat * flat / Math.Pow(rest, 0.75));
+            all[i] = (1 + Math.Pow(rest, 0.25)) * Math.Tan(into - Math.Asin(Math.Sin(into) / index));
+        }
+        for (var i = steps; i >= 0; i--) all[i] /= all[0];
+        return all;
+    }
+
+    /// <param name="curve">1 at the edge, 0 where the glass is flat.</param>
+    public static double Bent(GlassLook look, double curve) => look.Split > 0 ? Round[(int)((1 - curve) * 256)] : curve * curve * curve;
+
     /// <summary>
     /// A rounded box of glass, as premultiplied BGRA. All lengths except <paramref name="w"/>, <paramref name="h"/>,
     /// <paramref name="x"/> and <paramref name="y"/> are in units of <paramref name="scale"/> pixels.
@@ -65,7 +98,7 @@ public static class Liquid
         Parallel.For(0, h, row =>
         {
             var py = (row + 0.5) / scale;
-            double[] seen = new double[3], sharp = new double[3];
+            double[] seen = new double[3], sharp = new double[3], other = new double[3];
             for (var column = 0; column < w; column++)
             {
                 var px = (column + 0.5) / scale;
@@ -97,13 +130,23 @@ public static class Liquid
                 if (behind is null) seen[0] = seen[1] = seen[2] = 236;
                 else
                 {
-                    var bend = look.Bend * curve * curve * curve * scale;
-                    double sx = (x + column + 0.5 - nx * bend - behind.X) * behind.K - 0.5, sy = (y + row + 0.5 - ny * bend - behind.Y) * behind.K - 0.5;
-                    Sample(behind.Soft, behind.W, behind.H, sx, sy, seen);
-                    if (curve > 0)
+                    var bend = look.Bend * Bent(look, curve) * scale;
+                    // The three colors are bent a little differently at the edge of a drop.
+                    void See(double part, double[] into)
                     {
+                        double sx = (x + column + 0.5 - nx * bend * part - behind.X) * behind.K - 0.5, sy = (y + row + 0.5 - ny * bend * part - behind.Y) * behind.K - 0.5;
+                        Sample(behind.Soft, behind.W, behind.H, sx, sy, into);
+                        if (curve <= 0) return;
                         Sample(behind.Clear, behind.W, behind.H, sx, sy, sharp);
-                        for (var c = 0; c < 3; c++) seen[c] += (sharp[c] - seen[c]) * curve * 0.55;
+                        for (var c = 0; c < 3; c++) into[c] += (sharp[c] - into[c]) * curve * look.Sharp;
+                    }
+                    See(1, seen);
+                    if (look.Split > 0 && curve > 0)
+                    {
+                        See(1 + look.Split, other);
+                        seen[0] = other[0];
+                        See(1 - look.Split, other);
+                        seen[2] = other[2];
                     }
                 }
                 var gray = seen[0] * 0.114 + seen[1] * 0.587 + seen[2] * 0.299;
@@ -117,7 +160,7 @@ public static class Liquid
                 for (var c = 0; c < 3; c++)
                 {
                     var value = Math.Clamp(gray + (seen[c] - gray) * look.Color, 0, 255);
-                    value = (value * (1 - white) + 255 * white) * shade;
+                    value = (value * (1 - white) + look.Tone * white) * shade;
                     value += (255 - value) * shine;
                     image[o + c] = Byte(value * cover);
                 }

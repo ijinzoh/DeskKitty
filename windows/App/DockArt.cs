@@ -233,6 +233,8 @@ internal static class DockArt
     private static bool again;
     /// <summary>The wallpaper behind the Dock.</summary>
     public static Scenery? Behind { get; private set; }
+    /// <summary>The wallpaper behind the top bar.</summary>
+    public static Scenery? Above { get; private set; }
     /// <summary>The whole wallpaper, small and blurred, or null when it is a plain color.</summary>
     public static ImageSource? Glass { get; private set; }
 
@@ -266,7 +268,7 @@ internal static class DockArt
         if (next.Item1 != shown.Path || next.Item2 != shown.Written) tries = 0;
         shown = next;
         Glass = null;
-        Behind = Bottom(display, null);
+        (Behind, Above) = (Part(display, null, false), Part(display, null, true));
         if (path.Length == 0) return true;
         try
         {
@@ -289,7 +291,7 @@ internal static class DockArt
             var middle = new CroppedBitmap(image, new(spare, spare, wide, tall));
             middle.Freeze();
             Glass = middle;
-            Behind = Bottom(display, picture);
+            (Behind, Above) = (Part(display, picture, false), Part(display, picture, true));
         }
         catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
@@ -298,13 +300,13 @@ internal static class DockArt
         return true;
     }
 
-    /// <summary>The lowest part of the wallpaper in half of its size, or the color of the desktop.</summary>
-    private static Scenery Bottom(DisplayInfo display, BitmapSource? picture)
+    /// <summary>The highest or lowest part of the wallpaper in half of its size, or the color of the desktop.</summary>
+    private static Scenery Part(DisplayInfo display, BitmapSource? picture, bool above)
     {
         var (x, y, w, h) = display.ToPixels(display.Frame);
-        int wide = Math.Max(1, w / 2), tall = Math.Max(1, Math.Min(h, (int)(240 * display.Scale)) / 2);
+        int wide = Math.Max(1, w / 2), tall = Math.Max(1, Math.Min(h, (int)((above ? 56 : 240) * display.Scale)) / 2);
         var all = Fill(picture?.PixelWidth ?? 1, picture?.PixelHeight ?? 1, w / 2.0, h / 2.0);
-        all.Offset(0, tall - h / 2.0);
+        if (!above) all.Offset(0, tall - h / 2.0);
         var image = Draw(wide, tall, g =>
         {
             g.DrawRectangle(SystemColors.DesktopBrush, null, new(0, 0, wide, tall));
@@ -312,7 +314,7 @@ internal static class DockArt
         });
         var bits = new byte[wide * tall * 4];
         image.CopyPixels(bits, wide * 4, 0);
-        return Scenery.From(bits, wide, tall, x, y + h - tall * 2, 0.5, 13 * display.Scale);
+        return Scenery.From(bits, wide, tall, x, above ? y : y + h - tall * 2, 0.5, (above ? 4 : 13) * display.Scale);
     }
 
     /// <summary>How bright the wallpaper is in an area, from 0 to 1.</summary>

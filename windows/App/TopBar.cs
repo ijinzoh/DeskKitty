@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Input;
+using System.Windows.Media;
+using DeskKitty.Core;
+
+namespace DeskKitty;
+
+/// <summary>
+/// The bar at the top of the main monitor while the Dock is in the place of the taskbar: the application in front,
+/// the language of the keyboard, hidden icons, network, sound, battery and the clock. Like the menu bar of a Mac it
+/// is only text on the wallpaper. Glass is under what was clicked, and under text that would be hard to read.
+/// </summary>
+internal sealed class TopBar : Tile
+{
+    public const double High = 32;
+    private const double Edge = 8, Pad = 8, Between = 16, Size = 18;
+    private static readonly CultureInfo Korean = CultureInfo.GetCultureInfo("ko-KR");
+
+    public enum Kind { Name, Letters, Hidden, Status, Date }
+    public sealed record Part(Kind Kind, Rect Area, string Text, string Name);
+
+    private readonly WidgetWindow window;
+    private readonly Strip strip;
+    private readonly SystemStatus status;
+    private readonly ControlPanel panel;
+    private readonly Pane left = new(), right = new(), under = new();
+    private List<Part> parts = [];
+    private DisplayInfo screen = Displays.Primary;
+    private string application = "", drawn = "";
+    private string? letters;
+    private nint front;
+    private DateTime asked;
+    /// <summary>Whether the text on the left and on the right is dark, and whether it needs glass.</summary>
+    private (bool Dark, bool Plate) first, last;
+    private int hover = -1;
+    private bool on;
+
+    /// <summary>The menu for a right click.</summary>
+    public required Func<IEnumerable<object?>> Options { get; init; }
+
+    public TopBar(SystemStatus status) : base("상단 바")
+    {
+        this.status = status;
+        window = new("상단 바", this, Level.Top);
+        strip = new(window.Handle, true);
+        panel = new(status) { Closed = InvalidateVisual };
+    }
+
+    public WidgetWindow Window => window;
+    public ControlPanel Panel => panel;
+    public IReadOnlyList<Part> Parts => parts;
+    public string? Letters => letters;
+
+    public void Apply(DisplayInfo at, bool show)
+    {
+        screen = at;
+        on = show;
+        if (!show)
+        {
+            panel.Close();
+            window.SetVisible(false);
+            strip.Release();
+            return;
+        }
+        Place();
+        Judge();
+        Update();
+    }
+
+    /// <summary>Explorer started again and no longer knows about the strip.</summary>
+    public void Forget() => strip.Forget();
+
+    /// <summary>Other bars can change the free space at any time.</summary>
+    public void Place()
+    {
+        if (!on) return;
+        var next = new Box(screen.Frame.X, strip.Hold(screen, High), screen.Frame.W, High);
+        if (next == window.Frame) return;
+        window.Place(next);
+        Judge();
+    }
+
+    /// <summary>Called several times a second.</summary>
+    /// <param name="name">The application a window belongs to, or null when it is not a normal window.</param>
+    public void Look(bool covered, Func<nint, string?> name)
+    {
+        if (!on) return;
+        if (covered) panel.Close();
+        if (window.IsVisible == covered)
+        {
+            window.SetVisible(!covered);
+            if (!covered) window.Raise();
+        }
+        if (covered) return;
+        var now = Native.GetForegroundWindow();
+        var other = now != front && now != 0;
+        if (other)
+        {
+            front = now;
+            application = name(now) ?? application;
+        }
+        // The key itself is not taken from the application. Its state is only asked for after it was pressed.
+        var pressed = (Native.GetAsyncKeyState(0x15) & 0x8001) != 0;
+        if (other || pressed || (DateTime.UtcNow - asked).TotalSeconds > 2)
+        {
+            asked = DateTime.UtcNow;
+            letters = Keyboard(front) ?? letters;
+        }
+        Judge();
+        Update();
+    }
+
+    /// <summary>한, A or the language of another keyboard. Null when the window does not tell.</summary>
+    private static string? Keyboard(nint window)
+    {
+        var thread = Native.GetWindowThreadProcessId(window, out _);
+        var language = (int)Native.GetKeyboardLayout(thread) & 0xFFFF;
+        if (language == 0) return null;
+        if (language != 0x412)
+        {
+            try { return CultureInfo.GetCultureInfo(language).TwoLetterISOLanguageName.ToUpperInvariant(); }
+            catch (CultureNotFoundException) { return null; }
+        }
+        var info = new Native.GUITHREADINFO { cbSize = Marshal.SizeOf<Native.GUITHREADINFO>() };
+        var focus = Native.GetGUIThreadInfo(thread, ref info) && info.hwndFocus != 0 ? info.hwndFocus : window;
+        var writer = Native.ImmGetDefaultIMEWnd(focus);
+        const uint control = 0x283, orNothing = 2;
+        const nint mode = 1;
+        return writer != 0 && Native.SendMessageTimeoutW(writer, control, mode, 0, orNothing, 40, out var state) != 0 ? (state & 1) != 0 ? "한" : "A" : null;
+    }
+
+    // Look
+
+    private Rect All => new(screen.Frame.X, screen.Frame.Y, screen.Frame.W, screen.Frame.H);
+    private Rect Group(bool end)
+    {
+        var all = Rect.Empty;
+        foreach (var p in parts) if (p.Kind == Kind.Name != end) all.Union(p.Area);
+        return all;
+    }
+
+    /// <summary>Black or white, whichever is easier to read on the wallpaper, and glass where neither is good enough.</summary>
+    private void Judge()
+    {
+        if (parts.Count == 0) return;
+        var before = (first, last);
+        (first, last) = (Of(Group(false)), Of(Group(true)));
+        if (before != (first, last)) InvalidateVisual();
+
+        (bool, bool) Of(Rect area)
+        {
+            if (area.IsEmpty) return (false, false);
+            area.Offset(window.Frame.X, window.Frame.Y);
+            double black = 99, white = 99, sum = 0;
+            const int slices = 8;
+            for (var i = 0; i < slices; i++)
+            {
+                var gray = DockArt.Light(new(area.X + area.Width * i / slices, area.Y, area.Width / slices, area.Height), All);
+                var light = Math.Pow(gray, 2.2);
+                (black, white, sum) = (Math.Min(black, (light + 0.05) / 0.062), Math.Min(white, 1.05 / (light + 0.05)), sum + gray);
+            }
+            var dark = black > white;
+            if (Math.Max(black, white) >= 4.5 && !Over(area)) return (dark, false);
+            return (sum / slices > 0.35, true);
+        }
+    }
+
+    /// <summary>A window was moved under the text.</summary>
+    private bool Over(Rect area)
+    {
+        if (front == 0 || Native.IsIconic(front) || Apps.Class(front) is "Progman" or "WorkerW" || !Native.GetWindowRect(front, out var r)) return false;
+        var (x, y, w, h) = screen.ToPixels(new(area.X, area.Y, area.Width, area.Height));
+        return r.Top < y + h - 9 * screen.Scale && r.Bottom > y && r.Left < x + w && r.Right > x;
+    }
+
+    public void Update()
+    {
+        if (!on) return;
+        var next = new List<Part>();
+        var x = window.Frame.W - Edge;
+        void Add(Kind kind, double width, string text, string name)
+        {
+            x -= width + 2 * Pad;
+            next.Add(new(kind, new(x, 0, width + 2 * Pad, High), text, name));
+        }
+        var now = DateTime.Now;
+        var date = now.ToString("M월 d일 (ddd) tt h:mm", Korean);
+        Add(Kind.Date, Wide(date), date, now.ToString("M월 d일 dddd", Korean) + ", 알림과 달력");
+        var level = status.Battery is { } b ? $"{b * 100:0}%" : "";
+        Add(Kind.Status, 2 * Size + Between + (level.Length == 0 ? 0 : Between + Wide(level) + 8 + 22), level,
+            status.Network switch { Link.Wireless => "와이파이 연결됨", Link.Wired => "유선 인터넷 연결됨", _ => "인터넷 연결 안 됨" }
+            + (status.Muted ? ", 소리 꺼짐" : ", 소리 켜짐") + (level.Length == 0 ? "" : ", 배터리 " + level + (status.Charging ? ", 충전 중" : "")));
+        if (HiddenIcons.Known) Add(Kind.Hidden, Size, "", "숨은 아이콘");
+        if (letters is { } l) Add(Kind.Letters, Math.Max(20, Paint.Text(l, 11.5, FontWeights.Bold, Paint.Brush(0)).Width + 10), l, l == "한" ? "한글 입력" : l == "A" ? "영문 입력" : "키보드 " + l);
+        if (application.Length > 0) next.Add(new(Kind.Name, new(Edge, 0, Math.Min(Wide(application), 320) + 2 * Pad, High), application, application));
+        var look = string.Join("|", next.ConvertAll(p => p.Text + p.Name));
+        if (look == drawn) return;
+        (parts, drawn) = (next, look);
+        AutomationProperties.SetHelpText(this, string.Join(", ", parts.ConvertAll(p => p.Name)));
+        Judge();
+        InvalidateVisual();
+
+        static double Wide(string text) => Math.Ceiling(Paint.Text(text, 14, FontWeights.SemiBold, Paint.Brush(0)).Width);
+    }
+
+    // Use
+
+    private int Hit(Point p) => parts.FindIndex(a => a.Kind != Kind.Name && a.Area.Contains(p));
+
+    private void Light(int i)
+    {
+        if (hover == i) return;
+        hover = i;
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e) => Light(Hit(e.GetPosition(this)));
+    protected override void OnMouseLeave(MouseEventArgs e) => Light(-1);
+
+    protected override void OnClick(Point p)
+    {
+        if (Hit(p) is not (>= 0 and var i)) { panel.Close(); return; }
+        var part = parts[i];
+        if (part.Kind != Kind.Status) panel.Close();
+        switch (part.Kind)
+        {
+            case Kind.Letters:
+                if (letters is "한" or "A") Native.Press(0x15); else Native.Press(0x5B, 0x20);
+                asked = default;
+                break;
+            case Kind.Hidden: HiddenIcons.Toggle(screen, window.Frame.X + part.Area.Right, window.Frame.Bottom + 8); break;
+            case Kind.Status: panel.Toggle(screen, window.Frame.Right - 16, window.Frame.Bottom + 8); break;
+            case Kind.Date: Shell.Open("ms-actioncenter:"); break;
+        }
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        panel.Close();
+        Menus.OpenGlass(Options());
+    }
+
+    protected override void OnRender(DrawingContext g)
+    {
+        if (parts.Count == 0) return;
+        var (x, y, _, _) = screen.ToPixels(window.Frame);
+        void Glass(Pane pane, Rect area, bool dark) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
+            dark ? GlassLook.Drop : GlassLook.Night, new(area.X - 8, 0, area.Width + 16, High));
+        if (first.Plate) Glass(left, Group(false), first.Dark);
+        if (last.Plate) Glass(right, Group(true), last.Dark);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var part = parts[i];
+            var area = part.Area;
+            var ink = (part.Kind == Kind.Name ? first : last).Dark ? Bubble.Ink : Paint.White;
+            var open = part.Kind == Kind.Status && panel.Open;
+            if (part.Kind != Kind.Name) g.DrawRectangle(Paint.Brush(Paint.White, 0.01), null, area); // Nothing at all could not be clicked.
+            if (open) Glass(under, area, last.Dark);
+            else if (i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(ink, 0.12));
+            double at = area.X + Pad, middle = High / 2;
+            switch (part.Kind)
+            {
+                case Kind.Name: g.Label(part.Text, at, middle, 14, FontWeights.Bold, ink, max: area.Width - 2 * Pad + 1); break;
+                case Kind.Date: g.Label(part.Text, at, middle, 14, FontWeights.SemiBold, ink); break;
+                case Kind.Letters:
+                    g.Pill(new(at + 0.75, middle - 9.25, area.Width - 2 * Pad - 1.5, 18.5), 5, null, Paint.Line(ink, 1, 1.5));
+                    g.Label(part.Text, area.X + area.Width / 2, middle, 11.5, FontWeights.Bold, ink, align: TextAlignment.Center);
+                    break;
+                case Kind.Hidden: g.Draw(Icon.Up, at + Size / 2, middle, Size, false, ink, stroke: 2.4); break;
+                case Kind.Status:
+                    g.Draw(status.Network switch { Link.Wireless => Icon.Wireless, Link.Wired => Icon.Wired, _ => Icon.Offline }, at + Size / 2, middle, Size, false, ink, stroke: 2.1);
+                    at += Size + Between;
+                    g.Draw(status.Muted ? Icon.Muted : Icon.Sound, at + Size / 2, middle, Size, false, ink, stroke: 2);
+                    if (status.Battery is not { } level) break;
+                    at += Size + Between;
+                    at += g.Label(part.Text, at, middle, 14, FontWeights.SemiBold, ink) + 8;
+                    Battery(g, at + 11, middle, 22, level, ink);
+                    break;
+            }
+        }
+    }
+
+    public static void Battery(DrawingContext g, double x, double y, double size, double level, int ink)
+    {
+        g.Draw(Icon.Battery, x, y, size, false, ink);
+        var k = size / 24;
+        g.Pill(new(x - size / 2 + 4.4 * k, y - 2.6 * k, Math.Max(1.5, 12.2 * k * level), 5.2 * k), 0.8, Paint.Brush(ink));
+    }
+}
+
+/// <summary>The window of Windows with the icons that are behind the arrow of the taskbar.</summary>
+internal static class HiddenIcons
+{
+    /// <summary>Windows 11 and Windows 10.</summary>
+    public static nint Window => Native.FindWindowExW(0, 0, "TopLevelWindowForOverflowXamlIsland", null) is not 0 and var h ? h : Native.FindWindowExW(0, 0, "NotifyIconOverflowWindow", null);
+    public static bool Known => Window != 0;
+
+    /// <summary>Shows it below the top bar, because its own place is beside the taskbar.</summary>
+    public static void Toggle(DisplayInfo screen, double right, double top)
+    {
+        var h = Window;
+        if (h == 0) return;
+        if (Native.IsWindowVisible(h))
+        {
+            Native.ShowWindow(h, 0);
+            return;
+        }
+        if (!Native.GetWindowRect(h, out var r)) return;
+        var (x, y, _, _) = screen.ToPixels(new(right, top, 1, 1));
+        const uint show = 0x40;
+        Native.SetWindowPos(h, Native.HWND_TOPMOST, x - (r.Right - r.Left), y, 0, 0, Native.SWP_NOSIZE | show);
+        Native.SetForegroundWindow(h); // It closes by itself when something else is clicked.
+    }
+}

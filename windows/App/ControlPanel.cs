@@ -1,0 +1,366 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using DeskKitty.Core;
+
+namespace DeskKitty;
+
+/// <summary>Network, battery, brightness and sound below the top bar, each on its own card of glass.</summary>
+internal sealed class ControlPanel : Tile
+{
+    public enum Card { Network, Battery, Brightness, Sound, Quick }
+    private const double Wide = 320, Gap = 8, Inside = 16, Round = 26, Shade = Bubble.Shade;
+    private const int Blue = 0x0071e3;
+
+    private readonly WidgetWindow window;
+    private readonly SystemStatus status;
+    private readonly DispatcherTimer watch = new() { Interval = TimeSpan.FromMilliseconds(42) };
+    private readonly Dictionary<Card, Pane> panes = [];
+    private readonly TranslateTransform slide = new();
+    private readonly Latest sound, light;
+    private List<(Card Card, Rect Area)> cards = [];
+    private DisplayInfo screen = Displays.Primary;
+    private Scenery? behind;
+    private double? brightness, volume;
+    private Card? held;
+    private int hover = -1, turn;
+    private bool dark, open;
+    private nint front;
+    private double right, top;
+
+    public Action Closed { get; init; } = () => { };
+    public bool Open => open;
+    public WidgetWindow Window => window;
+    public IReadOnlyList<(Card Card, Rect Area)> Cards => cards;
+    public bool Dark => dark;
+
+    public ControlPanel(SystemStatus status) : base("와이파이, 배터리, 화면 밝기와 소리")
+    {
+        this.status = status;
+        window = new("상단 바 조절", this, Level.Top);
+        RenderTransform = slide;
+        sound = new(SystemStatus.Volume);
+        light = new(v => Brightness.Set(screen, v));
+        watch.Tick += (_, _) => Watch();
+        HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
+        {
+            if (message == 0x312) Close(); // Esc
+            return IntPtr.Zero;
+        });
+    }
+
+    public void Toggle(DisplayInfo on, double right, double top)
+    {
+        if (open) Close();
+        else Show(on, right, top);
+    }
+
+    private async void Show(DisplayInfo on, double right, double top)
+    {
+        var me = ++turn;
+        (screen, this.right, this.top, open, front) = (on, right, top, true, Native.GetForegroundWindow());
+        // A monitor that does not answer takes long, so its card comes later and what is known opens at once.
+        var asked = Task.Run(() => (Volume: SystemStatus.Volume(), Light: Brightness.Read(on)));
+        await Task.WhenAny(asked, Task.Delay(250));
+        if (me != turn) return;
+        if (asked.IsCompleted) (volume, brightness) = asked.Result;
+        Arrange();
+        const uint once = 0x4000;
+        Native.RegisterHotKey(window.Handle, 1, once, 0x1B);
+        window.SetVisible(true);
+        window.Raise();
+        Move(true);
+        watch.Start();
+        if (asked.IsCompleted) return;
+        var late = await asked;
+        if (me != turn) return;
+        (volume, brightness) = late;
+        Arrange();
+    }
+
+    public void Close()
+    {
+        if (!open) return;
+        open = false;
+        turn++;
+        held = null;
+        hover = -1;
+        watch.Stop();
+        Native.UnregisterHotKey(window.Handle, 1);
+        Move(false);
+        Closed();
+    }
+
+    private void Move(bool comes)
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            BeginAnimation(OpacityProperty, null);
+            slide.BeginAnimation(TranslateTransform.YProperty, null);
+            (Opacity, slide.Y) = (1, 0);
+            if (!comes) Gone();
+            return;
+        }
+        var time = TimeSpan.FromMilliseconds(comes ? 260 : 220);
+        var ease = new CubicEase { EasingMode = comes ? EasingMode.EaseOut : EasingMode.EaseIn };
+        var fade = new DoubleAnimation(comes ? 1 : 0, time) { EasingFunction = ease };
+        if (comes) fade.From = 0;
+        else fade.Completed += (_, _) => { if (!open) Gone(); };
+        BeginAnimation(OpacityProperty, fade);
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(comes ? 0 : -8, time) { EasingFunction = ease, From = comes ? -8 : null });
+    }
+
+    private void Gone()
+    {
+        window.SetVisible(false);
+        behind = null;
+        panes.Clear();
+    }
+
+    private void Watch()
+    {
+        // A click beside it or another window in front closes it. The bar itself decides about its own clicks.
+        if (Native.GetForegroundWindow() is not 0 and var now && now != front) { Close(); return; }
+        if ((Native.GetAsyncKeyState(1) & 0x8000) == 0 && (Native.GetAsyncKeyState(2) & 0x8000) == 0 || held is not null) return;
+        var at = Displays.Cursor(out _);
+        var body = new Box(window.Frame.X + Shade, window.Frame.Y, window.Frame.W - 2 * Shade, window.Frame.H - Shade);
+        if (!body.Contains(at) && at.Y > top - 8) Close();
+    }
+
+    // Look
+
+    private void Arrange()
+    {
+        var next = new List<(Card, Rect)>();
+        double x = Shade, y = Shade;
+        void Add(Card card, double height, double width = Wide, double from = 0) => next.Add((card, new(x + from, y, width, height)));
+        if (status.Battery is null)
+        {
+            Add(Card.Network, 72);
+            y += 72 + Gap;
+        }
+        else
+        {
+            const double half = (Wide - Gap) / 2;
+            Add(Card.Network, 120, half);
+            Add(Card.Battery, 120, half, half + Gap);
+            y += 120 + Gap;
+        }
+        foreach (var (card, value) in new[] { (Card.Brightness, brightness), (Card.Sound, volume) })
+            if (value is not null)
+            {
+                Add(card, 84);
+                y += 84 + Gap;
+            }
+        Add(Card.Quick, 48);
+        y += 48;
+        cards = next;
+        var frame = new Box(right - Wide - Shade, top - Shade, Wide + 2 * Shade, y + Shade);
+        // A card that comes later is on a part of the screen that was not read before.
+        if (!window.IsVisible || frame != window.Frame)
+        {
+            var hidden = window.IsVisible;
+            if (hidden) window.SetVisible(false);
+            var shot = Shot.Take(screen, frame);
+            if (hidden) window.SetVisible(true);
+            window.Place(frame);
+            behind = shot?.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, 7 * screen.Scale);
+            dark = behind is not null && Brightest(behind) < 0.5;
+        }
+        AutomationProperties.SetHelpText(this, string.Join(", ", cards.Select(c => Title(c.Card) + " " + Detail(c.Card))));
+        InvalidateVisual();
+    }
+
+    /// <summary>White text is only readable when nothing behind it is bright, except for very small parts.</summary>
+    private static double Brightest(Scenery s)
+    {
+        var counts = new int[256];
+        for (var i = 0; i < s.Soft.Length; i += 4) counts[(114 * s.Soft[i] + 587 * s.Soft[i + 1] + 299 * s.Soft[i + 2]) / 1000]++;
+        int left = s.W * s.H / 20, value = 255;
+        while (value > 0 && (left -= counts[value]) > 0) value--;
+        return value / 255.0;
+    }
+
+    private string Title(Card card) => card switch
+    {
+        Card.Network => status.Network == Link.Wired ? "유선 인터넷" : "와이파이",
+        Card.Battery => "배터리",
+        Card.Brightness => "화면 밝기",
+        Card.Sound => "소리",
+        _ => "Windows 빠른 설정",
+    };
+
+    private string Detail(Card card) => card switch
+    {
+        Card.Network => status.Network == Link.None ? "연결 안 됨" : "연결됨",
+        Card.Battery => $"{status.Battery * 100:0}%" + (status.Charging ? ", 충전 중" : ""),
+        Card.Brightness => $"{brightness * 100:0}%",
+        Card.Sound => $"{volume * 100:0}%",
+        _ => "",
+    };
+
+    private double? Value(Card card) => card == Card.Brightness ? brightness : card == Card.Sound ? volume : null;
+
+    /// <summary>Where the middle of the knob moves.</summary>
+    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 28 + 18, r.Right - Inside - 18, r.Y + 56);
+
+    protected override void OnRender(DrawingContext g)
+    {
+        var (x, y, _, _) = screen.ToPixels(window.Frame);
+        var ink = dark ? Paint.White : Bubble.Ink;
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var (card, r) = cards[i];
+            if (!panes.TryGetValue(card, out var pane)) panes[card] = pane = new();
+            var round = Math.Min(Round, r.Height / 2);
+            pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, dark ? GlassLook.Night : GlassLook.Drop, Rect.Inflate(r, Shade, Shade));
+            if (i == hover && Value(card) is null) g.Pill(r, round, Paint.Brush(ink, 0.07));
+            switch (card)
+            {
+                case Card.Network or Card.Battery:
+                    var low = r.Height < 100; // One line, when it has the whole width.
+                    var middle = new Point(r.X + Inside + 20, r.Y + Inside + 20);
+                    var live = card == Card.Network && status.Network != Link.None;
+                    g.DrawEllipse(Paint.Brush(live ? Blue : card == Card.Network || dark ? ink : 0x0f6a30, live ? 1 : 0.16), null, middle, 20, 20);
+                    if (card == Card.Network) g.Draw(status.Network switch { Link.Wireless => Icon.Wireless, Link.Wired => Icon.Wired, _ => Icon.Offline }, middle.X, middle.Y, 22, false, live ? Paint.White : ink, stroke: 2.1);
+                    else TopBar.Battery(g, middle.X, middle.Y, 22, status.Battery ?? 0, dark ? 0x8ff0ad : 0x0f6a30);
+                    var (tx, ty) = low ? (middle.X + 20 + 16, r.Y + Inside + 10) : (r.X + Inside, r.Y + Inside + 58);
+                    g.Label(Title(card), tx, ty, 14, FontWeights.SemiBold, ink);
+                    g.Label(Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink);
+                    break;
+                case Card.Quick:
+                    g.Label(Title(card), r.X + Inside, r.Y + r.Height / 2, 14, FontWeights.SemiBold, ink);
+                    g.Draw(Icon.Right, r.Right - Inside - 8, r.Y + r.Height / 2, 16, false, ink, stroke: 2.4);
+                    break;
+                default:
+                    var value = Value(card) ?? 0;
+                    g.Label(Title(card), r.X + Inside, r.Y + Inside + 10, 14, FontWeights.SemiBold, ink);
+                    g.Label(Detail(card), r.Right - Inside, r.Y + Inside + 10, 14, FontWeights.Normal, ink, align: TextAlignment.Right);
+                    var (from, to, line) = Track(r);
+                    g.Draw(card == Card.Brightness ? Icon.Sun : value < 0.005 ? Icon.Muted : Icon.Sound, r.X + Inside + 10, line, 20, false, ink, stroke: 2);
+                    var knob = from + (to - from) * value;
+                    g.Pill(new(from - 18, line - 4, to - from + 36, 8), 4, Paint.Brush(ink, dark ? 0.28 : 0.2));
+                    g.Pill(new(from - 18, line - 4, knob - from + 18, 8), 4, Paint.Brush(dark ? Paint.White : Blue));
+                    for (var s = 3; s > 0; s--) g.Pill(new(knob - 18 - s * 0.6, line - 12 + 0.6, 36 + s * 1.2, 24 + s * 0.9), 12 + s * 0.6, Paint.Brush(0x001030, 0.07));
+                    g.Pill(new(knob - 18, line - 12, 36, 24), 12, Knob, Paint.Line(0x001030, 0.14, 0.5));
+                    break;
+            }
+        }
+    }
+
+    private static readonly Brush Knob = Frozen(new LinearGradientBrush(Color.FromArgb(0xFA, 255, 255, 255), Color.FromArgb(0xE0, 0xF2, 0xF6, 0xFC), 90));
+    private static Brush Frozen(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    // Use
+
+    private int Hit(Point p) => cards.FindIndex(c => c.Area.Contains(p));
+
+    private void Slide(Card card, Point p)
+    {
+        var (from, to, _) = Track(cards.Find(c => c.Card == card).Area);
+        var value = Math.Round(Math.Clamp((p.X - from) / (to - from), 0, 1), 2);
+        if (value == Value(card)) return;
+        if (card == Card.Sound) sound.Set((volume = value).Value);
+        else light.Set((brightness = value).Value);
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        var p = e.GetPosition(this);
+        // The upper half has only the name.
+        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 36) Slide((held = cards[i].Card).Value, p);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        if (held is { } card) { Slide(card, p); return; }
+        var i = Hit(p);
+        if (i == hover) return;
+        hover = i;
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        if (hover < 0 || held is not null) return;
+        hover = -1;
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        if (Hit(p) is not (>= 0 and var i) || Value(cards[i].Card) is not { } value) return;
+        var (from, to, _) = Track(cards[i].Area);
+        Slide(cards[i].Card, new(from + (to - from) * (value + Math.Sign(e.Delta) * 0.04), p.Y));
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e) => held = null;
+
+    protected override void OnClick(Point p)
+    {
+        if (Hit(p) is not (>= 0 and var i)) return;
+        switch (cards[i].Card)
+        {
+            case Card.Network:
+                Close();
+                Shell.Open(status.Network == Link.Wired ? "ms-settings:network" : "ms-availablenetworks:");
+                break;
+            case Card.Battery:
+                Close();
+                Shell.Open("ms-settings:powersleep");
+                break;
+            case Card.Quick:
+                Close();
+                Native.Press(0x5B, 0x41);
+                break;
+        }
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) => e.Handled = true;
+
+    /// <summary>Sets a value on another thread. While it is busy only the newest one waits.</summary>
+    private sealed class Latest(Action<double> set)
+    {
+        private double? next;
+        private bool busy;
+
+        public async void Set(double value)
+        {
+            next = value;
+            if (busy) return;
+            busy = true;
+            while (next is { } now)
+            {
+                next = null;
+                await Task.Run(() => set(now));
+            }
+            busy = false;
+        }
+    }
+
+#if DESKKITTY_TESTS
+    public double? Sound => volume;
+    public Native.POINT At(Card card, double part)
+    {
+        var (from, to, y) = Track(cards.Find(c => c.Card == card).Area);
+        var p = PointToScreen(new(from + (to - from) * part, y));
+        return new() { X = (int)p.X, Y = (int)p.Y };
+    }
+#endif
+}

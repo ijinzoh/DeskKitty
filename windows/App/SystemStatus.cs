@@ -49,16 +49,27 @@ internal sealed class SystemStatus
         catch (NetworkInformationException) { return Link.Wired; }
     }
 
-    private static bool Silent()
+    private static bool Silent() => Sound(v => v.GetMute(out var muted) == 0 && muted != 0, true);
+
+    /// <summary>From 0 to 1, or null without speakers. Can take a moment.</summary>
+    public static double? Volume() => Sound<double?>(v => v.GetMasterVolumeLevelScalar(out var level) == 0 ? level : null, null);
+
+    /// <summary>Like the keys of a keyboard, a new volume also ends the silence.</summary>
+    public static void Volume(double level) => Sound(v =>
+    {
+        v.SetMasterVolumeLevelScalar((float)Math.Clamp(level, 0, 1), 0);
+        return v.SetMute(level < 0.005 ? 1 : 0, 0);
+    }, 0);
+
+    private static T Sound<T>(Func<Native.IAudioEndpointVolume, T> use, T none)
     {
         try
         {
             var devices = (Native.IMMDeviceEnumerator)new Native.MMDeviceEnumerator();
-            if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return true; // No speakers at all.
+            if (devices.GetDefaultAudioEndpoint(0, 1, out var device) != 0) return none; // No speakers at all.
             var iid = typeof(Native.IAudioEndpointVolume).GUID;
-            if (device.Activate(ref iid, 23, 0, out var volume) != 0) return false;
-            return ((Native.IAudioEndpointVolume)volume).GetMute(out var muted) == 0 && muted != 0;
+            return device.Activate(ref iid, 23, 0, out var volume) != 0 ? none : use((Native.IAudioEndpointVolume)volume);
         }
-        catch (Exception e) when (e is COMException or InvalidCastException) { return false; }
+        catch (Exception e) when (e is COMException or InvalidCastException) { return none; }
     }
 }

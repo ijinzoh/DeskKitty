@@ -115,34 +115,34 @@ internal static class Taskbar
     }
 }
 
-/// <summary>Keeps a strip at the bottom of the main monitor free, so that maximized windows end above the Dock.</summary>
-internal sealed class Strip(nint window)
+/// <summary>Keeps a strip at the bottom or the top of the main monitor free, so that maximized windows end above the Dock and begin below the top bar.</summary>
+internal sealed class Strip(nint window, bool above = false)
 {
-    private const uint Add = 0, Remove = 1, Ask = 2, Set = 3, Bottom = 3;
+    private const uint Add = 0, Remove = 1, Ask = 2, Set = 3, Top = 1, Bottom = 3;
     private bool added;
     private Native.RECT held;
 
-    /// <summary>Returns the lowest line of the strip. A visible taskbar is below it.</summary>
+    /// <summary>Returns the outer line of the strip. A visible taskbar is between it and the edge of the screen.</summary>
     public double Hold(DisplayInfo screen, double height)
     {
-        var data = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = window, uEdge = Bottom, uCallbackMessage = 0x8000 + 77 };
+        var data = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = window, uEdge = above ? Top : Bottom, uCallbackMessage = 0x8000 + 77 };
         if (!added)
         {
             added = Native.SHAppBarMessage(Add, ref data) != 0;
             held = default;
-            if (!added) return screen.Work.Bottom;
+            if (!added) return above ? screen.Work.Y : screen.Work.Bottom;
         }
         var (x, y, w, h) = screen.ToPixels(screen.Frame);
         var tall = (int)Box.Round(height * screen.Scale);
-        data.rc = new() { Left = x, Right = x + w, Top = y + h - tall, Bottom = y + h };
+        data.rc = new() { Left = x, Right = x + w, Top = above ? y : y + h - tall, Bottom = above ? y + tall : y + h };
         Native.SHAppBarMessage(Ask, ref data);
-        data.rc.Top = data.rc.Bottom - tall;
+        if (above) data.rc.Bottom = data.rc.Top + tall; else data.rc.Top = data.rc.Bottom - tall;
         if (!data.rc.Equals(held))
         {
             Native.SHAppBarMessage(Set, ref data);
             held = data.rc;
         }
-        return screen.ToLayout(0, held.Bottom).Y;
+        return screen.ToLayout(0, above ? held.Top : held.Bottom).Y;
     }
 
     public void Release()

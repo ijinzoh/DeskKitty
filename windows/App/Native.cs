@@ -98,6 +98,25 @@ internal static partial class Native
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageNameW(nint process, uint flags, StringBuilder name, ref uint length);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetApplicationUserModelId(nint process, ref uint length, StringBuilder id);
 
+    [DllImport("imm32.dll")] public static extern nint ImmGetDefaultIMEWnd(nint hwnd);
+    [DllImport("user32.dll")] public static extern nint GetKeyboardLayout(uint thread);
+    [DllImport("user32.dll")] public static extern nint GetAncestor(nint hwnd, uint kind);
+    [DllImport("user32.dll")] public static extern nint SendMessageTimeoutW(nint hwnd, uint message, nint w, nint l, uint flags, uint wait, out nint result);
+    [DllImport("user32.dll")] public static extern nint MonitorFromPoint(POINT at, uint flags);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 1)]
+    public struct PHYSICAL_MONITOR
+    {
+        public nint Handle;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Name;
+    }
+
+    [DllImport("dxva2.dll")] public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(nint monitor, out uint count);
+    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] public static extern bool GetPhysicalMonitorsFromHMONITOR(nint monitor, uint count, [Out] PHYSICAL_MONITOR[] all);
+    [DllImport("dxva2.dll")] public static extern bool GetMonitorBrightness(nint monitor, out uint low, out uint now, out uint high);
+    [DllImport("dxva2.dll")] public static extern bool SetMonitorBrightness(nint monitor, uint value);
+    [DllImport("dxva2.dll")] public static extern bool DestroyPhysicalMonitor(nint monitor);
+
     /// <summary>Press keys together and let them go in reverse order.</summary>
     public static void Press(params byte[] keys)
     {
