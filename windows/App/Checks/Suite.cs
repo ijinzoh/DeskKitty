@@ -294,10 +294,14 @@ internal static class Suite
         Check(Ground.Times.Count == count && Walls.Kept == 0, $"at rest: {Ground.Times.Count - count} pictures, {Walls.Kept} wallpapers in memory");
         Ground.Press(kitty.Weather, true);
         Wait(0.2);
-        Check(((ScaleTransform)kitty.Weather.RenderTransform).ScaleX < 0.97, "a card gives way under a click");
-        Ground.Press(kitty.Weather, false);
-        Wait(0.7);
-        Check(Math.Abs(((ScaleTransform)kitty.Weather.RenderTransform).ScaleX - 1) < 0.001, "and springs back");
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            Check(((ScaleTransform)kitty.Weather.RenderTransform).ScaleX < 0.97, "a card gives way under a click");
+            Ground.Press(kitty.Weather, false);
+            Wait(0.7);
+            Check(Math.Abs(((ScaleTransform)kitty.Weather.RenderTransform).ScaleX - 1) < 0.001, "and springs back");
+        }
+        else Check(kitty.Weather.RenderTransform is not ScaleTransform, "a card stands still when Windows has no animations");
 
         var last = Walls.Version;
         SystemParametersInfoW(20, 0, before, 3);
@@ -3531,7 +3535,54 @@ internal static class Suite
 
     private static void Picture(FrameworkElement view, string name) => Save(Render(view, 2), name);
 
-    /// <summary>Each widget with sample data on a neutral gradient, for the documentation.</summary>
+    /// <summary>A background on which glass can be seen, three pixels for each unit.</summary>
+    private static BitmapSource Hills(double w, double h, (int Dark, int Light) tone)
+    {
+        static Color Of(int hex) => Color.FromRgb((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex);
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(new LinearGradientBrush(Of(tone.Dark), Of(tone.Light), new Point(0, 1), new Point(1, 0)), null, new(0, 0, w, h));
+            foreach (var (level, bend, alpha, hex) in new[] { (0.38, 0.2, 0.35, tone.Light), (0.64, -0.24, 0.55, tone.Light), (0.88, 0.16, 0.8, tone.Dark) })
+            {
+                double y = h * level, d = -h * bend;
+                var hill = new StreamGeometry();
+                using (var c = hill.Open())
+                {
+                    c.BeginFigure(new(0, y), true, true);
+                    c.BezierTo(new(w * 0.18, y + d * 1.5), new(w * 0.36, y - d * 1.4), new(w * 0.52, y - d * 0.3), false, false);
+                    c.BezierTo(new(w * 0.68, y + d), new(w * 0.85, y - d * 0.5), new(w, y + d * 0.7), false, false);
+                    c.LineTo(new(w, h), false, false);
+                    c.LineTo(new(0, h), false, false);
+                }
+                g.DrawGeometry(Paint.Brush(hex, alpha), null, hill);
+            }
+        }
+        var image = new RenderTargetBitmap((int)(w * 3), (int)(h * 3), 288, 288, PixelFormats.Pbgra32);
+        image.Render(visual);
+        return image;
+    }
+
+    /// <summary>A widget as it looks at a place of a background.</summary>
+    private static BitmapSource OnGlass(FrameworkElement view, BitmapSource ground, double x, double y, double w, double h)
+    {
+        int wide = ground.PixelWidth, tall = ground.PixelHeight;
+        var bits = new byte[wide * tall * 4];
+        ground.CopyPixels(bits, wide * 4, 0);
+        Ground.Stage = (Scenery.From(bits, wide, tall, 0, 0, 1, Ground.Blur * 3), new(x * 3, y * 3), 3);
+        try
+        {
+            view.Width = w;
+            view.Height = h;
+            view.Measure(new(w, h));
+            view.Arrange(new(0, 0, w, h));
+            view.UpdateLayout();
+            return Render(view, 3);
+        }
+        finally { Ground.Stage = null; }
+    }
+
+    /// <summary>Each widget with sample data on a background, for the documentation.</summary>
     private static void Pictures()
     {
         Settings.Now.City = "서울";
@@ -3561,16 +3612,13 @@ internal static class Suite
             for (var i = 0; i < items.Length; i++)
             {
                 var (_, title, view, vw, vh, tone) = items[i];
-                view.Width = vw;
-                view.Height = vh;
-                view.Measure(new(vw, vh));
-                view.Arrange(new(0, 0, vw, vh));
-                view.UpdateLayout();
                 var x = 20 + i % 3 * (w + 20);
                 var y = 20 + i / 3 * step;
-                var fill = new LinearGradientBrush(((SolidColorBrush)Paint.Brush(tones[tone].Item1)).Color, ((SolidColorBrush)Paint.Brush(tones[tone].Item2)).Color, new Point(0, 1), new Point(1, 0));
-                g.DrawRoundedRectangle(fill, null, new(x, y, w, h), 14, 14);
-                g.DrawImage(Render(view, 3), new(x + (w - vw) / 2, y + (h - vh) / 2, vw, vh));
+                var ground = Hills(w, h, tones[tone]);
+                g.PushClip(new RectangleGeometry(new(x, y, w, h), 14, 14));
+                g.DrawImage(ground, new(x, y, w, h));
+                g.Pop();
+                g.DrawImage(OnGlass(view, ground, (w - vw) / 2, (h - vh) / 2, vw, vh), new(x + (w - vw) / 2, y + (h - vh) / 2, vw, vh));
                 g.Label(title, x + w / 2, y + h + 22, 17, FontWeights.SemiBold, align: TextAlignment.Center);
             }
         }
@@ -3578,15 +3626,13 @@ internal static class Suite
         image.Render(sheet);
         Save(image, "gallery");
 
-        var card = new TodayTile { List = groups, Width = 250, Height = 230 };
-        card.Measure(new(250, 230));
-        card.Arrange(new(0, 0, 250, 230));
-        card.UpdateLayout();
+        var hills = Hills(330, 290, tones[0]);
+        var card = OnGlass(new TodayTile { List = groups }, hills, 40, 30, 250, 230);
         var scene = new DrawingVisual();
         using (var g = scene.RenderOpen())
         {
-            g.DrawRectangle(new LinearGradientBrush(((SolidColorBrush)Paint.Brush(tones[0].Item1)).Color, ((SolidColorBrush)Paint.Brush(tones[0].Item2)).Color, new Point(0, 1), new Point(1, 0)), null, new(0, 0, 330, 290));
-            g.DrawImage(Render(card, 3), new(40, 30, 250, 230));
+            g.DrawImage(hills, new(0, 0, 330, 290));
+            g.DrawImage(card, new(40, 30, 250, 230));
         }
         var shot = new RenderTargetBitmap(990, 870, 288, 288, PixelFormats.Pbgra32);
         shot.Render(scene);

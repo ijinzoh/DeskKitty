@@ -24,7 +24,7 @@ internal static class Walls
     private static readonly Dictionary<DisplayInfo, Scenery> Ready = [];
     private static readonly HashSet<DisplayInfo> Reading = [];
     private static readonly List<WeakReference<Ground>> Grounds = [];
-    private static readonly DispatcherTimer Settle = Once(120, Redraw), Forget = Once(4000, Ready.Clear);
+    private static readonly DispatcherTimer Settle = Once(120, Redraw), Forget = Once(4000, Empty);
     private static string? stamp;
     private static int tries;
     /// <summary>Another number for every wallpaper.</summary>
@@ -40,6 +40,14 @@ internal static class Walls
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
         timer.Tick += (_, _) => { timer.Stop(); action(); };
         return timer;
+    }
+
+    /// <summary>A few megabytes would otherwise stay until the program needs memory, which a widget at rest never does.</summary>
+    private static void Empty()
+    {
+        Ready.Clear();
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect();
     }
 
     public static void Add(Ground ground) => Grounds.Add(new(ground));
@@ -255,6 +263,8 @@ internal sealed class Ground
     public static List<double> Times { get; } = [];
     public bool Liquid => image is not null;
     public BitmapSource? Picture => image;
+    /// <summary>What is behind a card in a picture for the documentation, and where the card is on it.</summary>
+    public static (Scenery Behind, Point Origin, double Scale)? Stage { get; set; }
 #endif
 
     /// <summary>For a card above other windows: a picture of what is behind it.</summary>
@@ -303,6 +313,13 @@ internal sealed class Ground
         if (card.Width <= 0 || card.Height <= 0) return;
         round = Math.Min(round, Math.Min(card.Width, card.Height) / 2);
         (last, this.opacity) = (card, opacity);
+#if DESKKITTY_TESTS
+        if (Stage is { } stage)
+        {
+            g.DrawImage(Make(stage.Behind, stage.Scale, stage.Origin, card, round, opacity), card);
+            return;
+        }
+#endif
         // An example in a list of widgets has no wallpaper behind it. A large terminal covers other windows.
         if (opacity > 0.9 || Place() is not { } place)
         {
@@ -335,8 +352,8 @@ internal sealed class Ground
         double x = Math.Round(origin.X + card.X * scale), y = Math.Round(origin.Y + card.Y * scale);
         int w = Math.Max(1, (int)Math.Round(card.Width * scale)), h = Math.Max(1, (int)Math.Round(card.Height * scale));
         var light = Brightest(behind, x, y, w, h);
-        const double dark = 26 / 255.0, most = 0.4; // White text needs glass that is no brighter than this.
-        var tint = Math.Max(0.28 + 0.45 * opacity, light > most ? (light - most) / (light - dark) : 0);
+        const double dark = 26 / 255.0, most = 0.36; // White text needs glass that is no brighter than this.
+        var tint = Math.Max(0.32 + 0.45 * opacity, light > most ? (light - most) / (light - dark) : 0);
         var look = GlassLook.Night with { White = Math.Min(tint, 0.92), Edge = 14, Bend = 26, Color = 1.35, Shadow = 0, Rim = 0.5 };
         var bits = Core.Liquid.Draw(behind, w, h, x, y, scale, new(0, 0, w / scale, h / scale), round, null, 0, look);
         var image = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, bits, w * 4);
