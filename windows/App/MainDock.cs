@@ -48,6 +48,7 @@ internal sealed class MainDock
     private readonly Strip strip;
     private readonly DockCorner corner;
     private readonly TopBar top;
+    public TopBar TopBar => top;
     /// <summary>The windows of the application under the pointer.</summary>
     private readonly DockWindows list;
     private readonly DockFiles files;
@@ -908,7 +909,6 @@ internal sealed class MainDock
     public bool Leaving => Off;
     public DockWindows Windows => list;
     public DockCorner Corner => corner;
-    public TopBar TopBar => top;
     public bool Bright => bright;
     public double Scale => scale;
     public double Top => window.Frame.Y + (High - Below - Tall) * scale;

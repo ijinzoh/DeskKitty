@@ -82,7 +82,9 @@ internal sealed class ControlPanel : Tile
         RenderTransform = slide;
         sound = new(SystemStatus.Volume);
         light = new(v => Brightness.Set(screen, v));
-        tip = new() { PlacementTarget = this, Placement = PlacementMode.Bottom, VerticalOffset = 2 };
+        tip = new() { PlacementTarget = this, Placement = PlacementMode.Custom };
+        // Below the middle of the button. Both sizes are in pixels.
+        tip.CustomPopupPlacementCallback = (its, button, _) => [new(new((button.Width - its.Width) / 2, button.Height + 2 * screen.Scale), PopupPrimaryAxis.Horizontal)];
         watch.Tick += (_, _) => Watch();
         HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
         {
