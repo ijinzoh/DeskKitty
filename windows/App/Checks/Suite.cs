@@ -1447,10 +1447,31 @@ internal static class Suite
             Check(PreviewWindow.Now is { } placed && Displays.Primary.Work.Contains(placed.Frame.Inset(Bubble.Shade)), "it is on the screen");
             Wait(0.4);
             Screen("60-preview-photo");
+            // Windows on ARM shows its first setup at any time. The preview closes then, as it should.
+            bool Stolen()
+            {
+                var other = Native.GetForegroundWindow();
+                if (other == window) return false;
+                Native.GetWindowThreadProcessId(other, out var id);
+                var process = "?";
+                try { process = Process.GetProcessById((int)id).ProcessName; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+                Say($"  {ClassOf(other)} of {process} came in front of File Explorer, preview {PreviewWindow.Shown ?? "closed"}");
+                for (var i = 0; i < 10 && Native.GetForegroundWindow() != window; i++) { Native.SetForegroundWindow(window); Wait(1); }
+                Wait(4, () => kitty.PreviewKeys.Held == "32");
+                Key(0x20);
+                Wait(4, () => PreviewWindow.Now is { Ready: true });
+                return true;
+            }
             void Next(string name, PreviewKind kind, string picture)
             {
-                Key(0x28);
-                Wait(6, () => PreviewWindow.Now is { Ready: true } p && Path.GetFileName(p.File!.Path).StartsWith(name));
+                bool There() => PreviewWindow.Now is { Ready: true } p && Path.GetFileName(p.File!.Path).StartsWith(name);
+                Stolen();
+                for (var i = 0; i < 3 && !There(); i++)
+                {
+                    Key(0x28);
+                    Wait(6, There);
+                    if (There() || !Stolen()) break;
+                }
                 Check(PreviewWindow.Now is { Ready: true } now && Path.GetFileName(now.File!.Path).StartsWith(name) && now.File.Kind == kind, $"the arrow key goes on to {name}: {PreviewWindow.Shown}, {PreviewWindow.Now?.File?.Kind}");
                 Wait(0.4);
                 Screen(picture);
@@ -1487,6 +1508,7 @@ internal static class Suite
             }
             Next("5", PreviewKind.Other, "66-preview-zip");
             // Quickly through all files. Only the last one counts.
+            Stolen();
             for (var i = 0; i < 4; i++) { keybd_event(0x26, 0, 0, 0); keybd_event(0x26, 0, 2, 0); Wait(0.05); }
             Wait(6, () => PreviewWindow.Now is { Ready: true } p && p.File!.Path == first);
             Check(PreviewWindow.Now is { Ready: true } quick && quick.File!.Path == first, $"quickly back to the first file: {PreviewWindow.Shown}");
