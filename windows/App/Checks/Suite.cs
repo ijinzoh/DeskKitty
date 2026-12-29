@@ -1925,14 +1925,19 @@ internal static class Suite
             Screen("77-bar-hidden-icons");
             Check(opened && at.Top >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
             Check(!TaskbarShown, "the taskbar is still away");
-            Press(TopBar.Kind.Hidden);
-            Check(Becomes(3, false), "another click closes them");
-            Wait(0.5);
-            Press(TopBar.Kind.Hidden);
-            Check(Becomes(6, true), "they open again");
-            Wait(0.6);
-            Native.SetForegroundWindow(window);
-            Check(Becomes(3, false), "another window in front closes them");
+            if (opened && Part(TopBar.Kind.Hidden) is not null)
+            {
+                Press(TopBar.Kind.Hidden);
+                Check(Becomes(3, false), "another click closes them");
+                Wait(0.5);
+                Press(TopBar.Kind.Hidden);
+                Check(Becomes(6, true), "they open again");
+                Wait(0.6);
+                Native.SetForegroundWindow(window);
+                Check(Becomes(3, false), "another window in front closes them");
+                Wait(0.5);
+                Check(!TaskbarShown && Part(TopBar.Kind.Name) is not null, "the bar still names the application");
+            }
         }
         Native.SetForegroundWindow(window);
         Wait(0.5);

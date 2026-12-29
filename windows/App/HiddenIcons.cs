@@ -73,7 +73,11 @@ internal static class HiddenIcons
             }
             return true;
         });
-        if (!found || !Open) return found;
+        if (!found || !Open)
+        {
+            if (before != 0) Native.SetForegroundWindow(before);
+            return found;
+        }
         // Windows puts it beside the taskbar, and can do so once more while it appears.
         Until(300, () =>
         {
@@ -91,17 +95,19 @@ internal static class HiddenIcons
         const uint click = 0xF5;
         if (Arrow is not 0 and var arrow) return Native.PostMessageW(arrow, click, 0, 0);
         try { return Automation(bar); }
-        catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or COMException or TimeoutException) { return true; } // It may work the next time.
+        catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or COMException or TimeoutException) { return true; } // The same.
     }
 
     /// <summary>Apart from the rest, so that its library is not loaded before the first click.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool Automation(nint bar)
     {
+        // A taskbar that hides by itself only has its buttons while it is in front.
+        if (Taskbar.Away) Native.SetForegroundWindow(bar);
         AutomationElement? arrow = null;
         var which = new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "SystemTrayIcon"), new PropertyCondition(AutomationElement.ClassNameProperty, "SystemTray.NormalButton"));
         Until(3000, () => (arrow = AutomationElement.FromHandle(bar).FindFirst(TreeScope.Descendants, which)) is not null);
-        if (arrow is null) return false;
+        if (arrow is null) return Taskbar.Away && Native.GetForegroundWindow() != bar; // Then it may work the next time.
         ((InvokePattern)arrow.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         return true;
     }
