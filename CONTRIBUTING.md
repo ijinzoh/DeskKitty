@@ -4,7 +4,7 @@
 
 ## 처음 시작할 때
 
-1. [첫 기여용 이슈](https://github.com/zohijin-k/DeskKitty/labels/good%20first%20issue)에서 작업 하나를 고릅니다. 진행 중인 작업이 있는지 댓글과 연결된 PR을 확인합니다.
+1. [첫 기여용 이슈](https://github.com/ijinzoh/DeskKitty/labels/good%20first%20issue)에서 작업 하나를 고릅니다. 진행 중인 작업이 있는지 댓글과 연결된 PR을 확인합니다.
 2. 저장소를 포크하고 새 브랜치를 만듭니다. Apple Silicon Mac, macOS 14 이상, Swift 6.1 이상이 필요합니다.
 3. `make test-core`와 `make build`로 환경을 확인합니다. 화면이 필요한 기능은 로그인한 Mac에서 `make test`로 확인합니다.
 4. 수정한 동작과 실패하던 사례를 테스트에 추가합니다. `make lint`와 관련 검사를 실행한 뒤 PR에 결과와 미확인 사항을 적습니다.
@@ -13,7 +13,7 @@
 
 ## 오류를 제보할 때
 
-고양이 메뉴 → **더 보기 → 버그 기록…**을 누르면 새 로컬 텍스트 파일이 열립니다. 날짜, 앱 버전, macOS 버전과 화면 크기가 자동으로 입력됩니다. 이 파일은 전송되지 않습니다. 공개할 내용만 [오류 제보 양식](https://github.com/zohijin-k/DeskKitty/issues/new?template=bug.yml)에 옮겨 주세요.
+고양이 메뉴 → **더 보기 → 버그 기록…**을 누르면 새 로컬 텍스트 파일이 열립니다. 날짜, 앱 버전, macOS 버전과 화면 크기가 자동으로 입력됩니다. 이 파일은 전송되지 않습니다. 공개할 내용만 [오류 제보 양식](https://github.com/ijinzoh/DeskKitty/issues/new?template=bug.yml)에 옮겨 주세요.
 
 - 명령어, 경로, 이메일, 계정명, 폴더명과 미리 알림은 예시 데이터로 바꿔 주세요.
 - 폴더 동작은 임시 폴더로 재현합니다. 원본 삭제, 시스템 설정 변경이나 보안 기능 해제가 필요한 재현 절차는 피합니다.

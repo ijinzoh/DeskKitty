@@ -533,7 +533,7 @@ internal sealed partial class Kitty
     {
         if (S.Garden) yield return Menus.Item("GitHub 잔디 새로고침", () => Online.Refresh(true), icon: Icon.Refresh);
         yield return Menus.Item("날씨 제공 · Open-Meteo", () => Shell.Open("https://open-meteo.com/"), icon: Icon.CloudShape);
-        yield return Menus.Item("새 버전 확인…", () => Shell.Open("https://github.com/zohijin-k/DeskKitty/releases"), icon: Icon.Get);
+        yield return Menus.Item("새 버전 확인…", () => Shell.Open("https://github.com/ijinzoh/DeskKitty/releases"), icon: Icon.Get);
         yield return Menus.Line();
         yield return Menus.Item("버그 기록…", () =>
         {
