@@ -1399,6 +1399,7 @@ internal static class Suite
         try
         {
             var first = Path.Combine(folder, "1 여행사진.jpg");
+            kitty.Apply();
             Check(kitty.PreviewKeys.Held == "", $"no key is held at first: {kitty.PreviewKeys.Held}");
             using (Process.Start("explorer.exe", $"/select,\"{first}\"")) { }
             Wait(30, () => (window = Desk.Order().FirstOrDefault(h => ClassOf(h) == "CabinetWClass" && Native.IsWindowVisible(h) && TitleOf(h).Contains("미리보기 견본"))) != 0);
@@ -1425,6 +1426,12 @@ internal static class Suite
             var asked = Stopwatch.StartNew();
             var selected = ExplorerView.Selected(list);
             Say($"  selected {selected}, asked for {asked.ElapsedMilliseconds} ms, keys {kitty.PreviewKeys.Held}");
+            foreach (var (name, ask) in new[] { ("own thread", ExplorerView.Ask(list)), ("pool", System.Threading.Tasks.Task.Run(() => ExplorerView.Selected(list))) })
+            {
+                Wait(5, () => ask.IsCompleted);
+                Say($"  asked from its {name}: {(ask.IsCompleted ? ask.Exception?.Message ?? ask.Result ?? "nothing" : "no answer")}");
+            }
+            Wait(3, () => kitty.PreviewKeys.Held == "32");
             Check(selected == first && kitty.PreviewKeys.Held == "32", "Explorer tells the selected file, and the space bar is held");
 
             var clock = Stopwatch.StartNew();
@@ -1537,6 +1544,8 @@ internal static class Suite
         finally
         {
             PreviewWindow.Leave();
+            foreach (var note in PreviewKeys.Notes) Say("    " + note);
+            PreviewKeys.Notes.Clear();
             if (window != 0) Native.PostMessageW(window, 0x10, 0, 0);
             Wait(1);
             Directory.Delete(folder, true);

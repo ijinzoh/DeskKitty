@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
@@ -83,6 +82,7 @@ internal sealed class PreviewKeys(DockFiles files)
         else if (from == From.Explorer) Hold(Space, Escape);
         else if (list != 0 || files.Aimed is not null) Hold(Space);
         else Hold();
+        Note($"look {front:x} {(explorer ? "Explorer" : "other")} list {list:x} watched {watched} hook {focuses:x} from {from} keys {string.Join(" ", held)}");
     }
 
     /// <summary>Asks Windows to call when the keyboard goes to another part of Explorer, while Explorer is in front.</summary>
@@ -132,8 +132,9 @@ internal sealed class PreviewKeys(DockFiles files)
         else if (!asking)
         {
             asking = true;
-            var chosen = await Task.Run(() => ExplorerView.Selected(list));
+            var chosen = await ExplorerView.Ask(list);
             asking = false;
+            Note($"space on {list:x}: {chosen ?? "nothing"}, now {ExplorerView.List(Native.GetForegroundWindow()):x}");
             if (window is null || PreviewWindow.Shown is not null) return;
             if (chosen is null) Pass();
             else if (ExplorerView.List(Native.GetForegroundWindow()) == list)
@@ -183,7 +184,7 @@ internal sealed class PreviewKeys(DockFiles files)
         }
         asking = true;
         var list = source;
-        var chosen = await Task.Run(() => ExplorerView.Selected(list));
+        var chosen = await ExplorerView.Ask(list);
         asking = false;
         if (from != From.Explorer || list != source || PreviewWindow.Shown is null) return;
         // Nothing is selected for a moment while Explorer changes.
@@ -194,5 +195,14 @@ internal sealed class PreviewKeys(DockFiles files)
 
 #if DESKKITTY_TESTS
     public string Held => string.Join(" ", held);
+    public static readonly List<string> Notes = [];
 #endif
+
+    [System.Diagnostics.Conditional("DESKKITTY_TESTS")]
+    private static void Note(string text)
+    {
+#if DESKKITTY_TESTS
+        if (Notes.Count == 0 || Notes[Notes.Count - 1] != text) Notes.Add(text);
+#endif
+    }
 }

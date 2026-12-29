@@ -1,6 +1,8 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace DeskKitty;
 
@@ -25,7 +27,21 @@ internal static class ExplorerView
         return 0;
     }
 
-    /// <summary>The path of the first selected file. Explorer answers this, so it is not for the thread of the windows.</summary>
+    /// <summary>Asks Explorer on a thread of its own, because it can take a moment and its objects need a thread of the same kind as its windows.</summary>
+    public static Task<string?> Ask(nint list)
+    {
+        var answer = new TaskCompletionSource<string?>();
+        var thread = new Thread(() =>
+        {
+            try { answer.SetResult(Selected(list)); }
+            catch (Exception e) { answer.SetException(e); }
+        }) { IsBackground = true, Name = "Explorer" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return answer.Task;
+    }
+
+    /// <summary>The path of the first selected file.</summary>
     /// <param name="list">What <see cref="List"/> returned. It tells which tab is meant.</param>
     public static string? Selected(nint list)
     {
