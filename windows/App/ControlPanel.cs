@@ -14,16 +14,16 @@ using DeskKitty.Core;
 namespace DeskKitty;
 
 /// <summary>
-/// What an item of the top bar opens, on cards of glass: only the network, the sound or the battery, or all of them
-/// together with the brightness, like the menus and the Control Center of a Mac.
+/// What an item of the top bar opens, on cards of glass: only the network, the sound, the battery or the month, or
+/// everything together with Bluetooth and the brightness, like the menus and the Control Center of a Mac.
 /// </summary>
 internal sealed class ControlPanel : Tile
 {
-    public enum View { All, Network, Sound, Battery }
-    public enum Card { Network, Battery, Brightness, Sound, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings }
+    public enum View { All, Network, Sound, Battery, Date }
+    public enum Card { Network, Bluetooth, Battery, Brightness, Sound, Month, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings, Notices }
     /// <summary>The sizes of the Control Center of macOS, measured on a Mac.</summary>
     public const double Wide = 292;
-    private const double Gap = 8, Inside = 13, High = 62, Button = 30, Round = 20, Shade = Bubble.Shade;
+    private const double Gap = 8, Inside = 13, High = 62, Button = 30, Weeks = 78, Week = 28, Round = 20, Shade = Bubble.Shade;
     private const int Blue = 0x0071e3;
 
     private readonly WidgetWindow window;
@@ -38,11 +38,21 @@ internal sealed class ControlPanel : Tile
     private double? brightness, volume;
     private Card? held;
     private int hover = -1, turn;
+    /// <summary>The arrow of the month below the pointer.</summary>
+    private Rect? arrow;
     private bool open;
     private GlassLook look = GlassLook.Panel(1);
     private nint front;
     private double left, top;
     private string? name;
+    /// <summary>Whether Bluetooth is on. It stays known, so that the next time everything is in its place at once.</summary>
+    private bool? bluetooth;
+    private IReadOnlyList<string> devices = [];
+    /// <summary>The next click really switches Bluetooth off, although a device is connected. It could be the mouse.</summary>
+    private bool warned;
+    private int switched;
+    /// <summary>The first day of the month on screen.</summary>
+    private DateTime month;
 
     public Action Closed { get; init; } = () => { };
     public bool Open => open;
@@ -51,7 +61,7 @@ internal sealed class ControlPanel : Tile
     public IReadOnlyList<(Card Card, Rect Area)> Cards => cards;
     public GlassLook Look => look;
 
-    public ControlPanel(SystemStatus status) : base("와이파이, 배터리, 화면 밝기와 소리")
+    public ControlPanel(SystemStatus status) : base("와이파이, 블루투스, 배터리, 화면 밝기, 소리와 달력")
     {
         this.status = status;
         window = new("상단 바 조절", this, Level.Top);
@@ -74,9 +84,11 @@ internal sealed class ControlPanel : Tile
         var again = open;
         if (!again) front = Native.GetForegroundWindow();
         (screen, this.left, this.top, open, Shown, held, hover) = (on, left, top, true, view, null, -1);
+        (warned, month, arrow) = (false, First(DateTime.Today), null);
         // A monitor that does not answer takes long, so its card comes later and what is known opens at once.
         var asked = Task.Run(() => (Name: view is View.All or View.Network ? SystemStatus.NetworkName() : null,
             Volume: view is View.All or View.Sound ? SystemStatus.Volume() : null, Light: view == View.All ? Brightness.Read(on) : null));
+        if (view == View.All) Ask(me);
         await Task.WhenAny(asked, Task.Delay(250));
         if (me != turn) return;
         (name, volume, brightness) = asked.IsCompleted ? asked.Result : (null, null, null);
@@ -95,6 +107,48 @@ internal sealed class ControlPanel : Tile
         if (me != turn) return;
         (name, volume, brightness) = late;
         Arrange();
+    }
+
+    private async void Ask(int me)
+    {
+        var known = await Task.Run(() => Bluetooth.On);
+        if (me != turn) return;
+        var other = known is null != bluetooth is null;
+        bluetooth = known;
+        if (cards.Count > 0 && window.IsVisible) { if (other) Arrange(); else InvalidateVisual(); }
+        devices = known == true ? await Task.Run(() => Bluetooth.Connected) : [];
+        if (me == turn) InvalidateVisual();
+    }
+
+    private async void Switch()
+    {
+        if (bluetooth is not { } was) return;
+        if (was && devices.Count > 0 && !warned)
+        {
+            warned = true;
+            InvalidateVisual();
+            return;
+        }
+        var (me, mine) = (turn, ++switched);
+        (warned, bluetooth) = (false, !was);
+        if (was) devices = [];
+        InvalidateVisual();
+        if (!await Task.Run(() => Bluetooth.Set(!was)))
+        {
+            if (me != turn || mine != switched) return;
+            Close();
+            Shell.Open("ms-settings:bluetooth");
+            return;
+        }
+        // Devices come back by themselves, but not at once.
+        for (var i = 0; !was && i < 4; i++)
+        {
+            await Task.Delay(1500);
+            if (me != turn || mine != switched) return;
+            devices = await Task.Run(() => Bluetooth.Connected);
+            if (me != turn || mine != switched) return;
+            InvalidateVisual();
+        }
     }
 
     public void Close()
@@ -179,14 +233,21 @@ internal sealed class ControlPanel : Tile
                 Add(Card.Battery);
                 Buttons(Card.BatterySettings);
                 break;
+            case View.Date:
+                next.Add((Card.Month, new(x, y, Wide, Weeks + 6 * Week)));
+                y += Weeks + 6 * Week + Gap;
+                Buttons(Card.Notices);
+                break;
             default:
-                if (status.Battery is null) Add(Card.Network);
+                Card? beside = bluetooth is not null ? Card.Bluetooth : status.Battery is not null ? Card.Battery : null;
+                if (beside is not { } second) Add(Card.Network);
                 else
                 {
                     const double half = (Wide - Gap) / 2;
                     next.Add((Card.Network, new(x, y, half, High)));
-                    next.Add((Card.Battery, new(x + half + Gap, y, half, High)));
+                    next.Add((second, new(x + half + Gap, y, half, High)));
                     y += High + Gap;
+                    if (second == Card.Bluetooth && status.Battery is not null) Add(Card.Battery);
                 }
                 if (brightness is not null) Add(Card.Brightness);
                 if (volume is not null) Add(Card.Sound);
@@ -218,6 +279,9 @@ internal sealed class ControlPanel : Tile
     private string Title(Card card) => card switch
     {
         Card.Network => status.Network == Link.Wired ? "유선 인터넷" : "와이파이",
+        Card.Bluetooth => "블루투스",
+        Card.Month => $"{month.Year}년 {month.Month}월",
+        Card.Notices => "Windows 알림",
         Card.Battery => "배터리",
         Card.Brightness => "화면 밝기",
         Card.Sound => "소리",
@@ -232,7 +296,8 @@ internal sealed class ControlPanel : Tile
     {
         Card.Network => status.Network == Link.None ? "연결 안 됨" : status.Network == Link.Wireless && name is not null ? name : "연결됨",
         Card.Battery => $"{status.Battery * 100:0}%" + (status.Charging ? status.Filling ? ", 충전 중" : ", 전원 연결됨"
-            : Shown == View.Battery && status.Left is { } t ? ", " + (t.TotalHours >= 1 ? $"{(int)t.TotalHours}시간 " : "") + $"{t.Minutes}분 남음" : ""),
+            : (Shown == View.Battery || bluetooth is not null) && status.Left is { } t ? ", " + (t.TotalHours >= 1 ? $"{(int)t.TotalHours}시간 " : "") + $"{t.Minutes}분 남음" : ""),
+        Card.Bluetooth => warned ? "다시 누르면 끔" : bluetooth != true ? "꺼짐" : devices.Count == 0 ? "켜짐" : devices.Count == 1 ? devices[0] : $"기기 {devices.Count}개",
         Card.Brightness => $"{brightness * 100:0}%",
         Card.Sound => $"{volume * 100:0}%",
         _ => "",
@@ -243,6 +308,11 @@ internal sealed class ControlPanel : Tile
     private static bool Simple(Card card) => card >= Card.Quick;
     /// <summary>In its own window the network or the battery is only told, and buttons follow.</summary>
     private bool Usable(Card card) => Simple(card) || (Shown == View.All && Value(card) is null);
+
+    private static DateTime First(DateTime day) => new(day.Year, day.Month, 1);
+    private static Rect Circle(Rect r) => new(r.X + Inside, r.Y + (r.Height - 36) / 2, 36, 36);
+    /// <summary>The arrows beside the name of the month.</summary>
+    private static (Rect Back, Rect Next) Arrows(Rect r) => (new(r.Right - 8 - 72, r.Y + 6, 36, 36), new(r.Right - 8 - 36, r.Y + 6, 36, 36));
 
     /// <summary>The line between the two icons of a slider.</summary>
     private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 24, r.Right - Inside - 28, r.Y + 42);
@@ -268,16 +338,20 @@ internal sealed class ControlPanel : Tile
         {
             switch (card)
             {
-                case Card.Network or Card.Battery:
+                case Card.Network or Card.Bluetooth or Card.Battery:
                     var middle = new Point(r.X + Inside + 18, r.Y + r.Height / 2);
-                    var live = card == Card.Network && status.Network != Link.None;
+                    var live = card == Card.Network ? status.Network != Link.None : card == Card.Bluetooth && bluetooth == true;
                     g.DrawEllipse(Paint.Brush(live ? Blue : ink, live ? 1 : 0.16), null, middle, 18, 18);
                     if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 20, live ? Paint.White : ink);
+                    else if (card == Card.Bluetooth) g.Bluetooth(middle.X, middle.Y, 21, ink);
                     else g.Battery(middle.X, middle.Y, 22, status.Battery ?? 0, status.Charging, ink);
                     var tx = middle.X + 18 + 8;
                     g.Label(Title(card), tx, middle.Y - 8, 13, FontWeights.SemiBold, ink);
                     // In half the width there is only room for the number. The flash in the battery tells the rest.
                     g.Label(r.Width < Wide && card == Card.Battery ? $"{status.Battery * 100:0}%" : Detail(card), tx, middle.Y + 9, 12, FontWeights.Normal, ink, max: r.Right - 8 - tx);
+                    break;
+                case Card.Month:
+                    Draw(g, r);
                     break;
                 case >= Card.Quick:
                     g.Label(Title(card), r.X + r.Width / 2, r.Y + r.Height / 2, 12, FontWeights.SemiBold, ink, align: TextAlignment.Center);
@@ -309,6 +383,36 @@ internal sealed class ControlPanel : Tile
                     break;
             }
         }
+    }
+
+    private void Draw(DrawingContext g, Rect r)
+    {
+        const string names = "일월화수목금토";
+        g.Label(Title(Card.Month), r.X + Inside + 6, r.Y + 24, 14, FontWeights.SemiBold, Paint.White);
+        var (back, next) = Arrows(r);
+        foreach (var (area, icon) in new[] { (back, Icon.Left), (next, Icon.Right) })
+        {
+            var middle = new Point(area.X + area.Width / 2, area.Y + area.Height / 2);
+            if (arrow == area) g.DrawEllipse(Paint.Brush(Paint.White, 0.18), null, middle, 14, 14);
+            g.Draw(icon, middle.X, middle.Y, 15, false, Paint.White, stroke: 2.4);
+        }
+        var (start, step) = (TodoList.MonthStart(month), (r.Width - 2 * Inside) / 7);
+        for (var i = 0; i < 7; i++) g.Label($"{names[i]}", r.X + Inside + (i + 0.5) * step, r.Y + 55, 11, FontWeights.SemiBold, Paint.White, 0.75, TextAlignment.Center);
+        for (var i = 0; i < TodoList.MonthDays; i++)
+        {
+            var day = start.AddDays(i);
+            double x = r.X + Inside + (i % 7 + 0.5) * step, y = r.Y + Weeks - 5 + (i / 7 + 0.5) * Week;
+            var today = day == DateTime.Today;
+            if (today) g.Head(x, y, 26, 0.34); // As in the calendar widget.
+            g.Label($"{day.Day}", x, y, 13, today ? FontWeights.Bold : FontWeights.SemiBold, Paint.White, day.Month == month.Month ? 1 : 0.4, TextAlignment.Center);
+        }
+    }
+
+    private void Turn(int months)
+    {
+        month = months == 0 ? First(DateTime.Today) : month.AddMonths(months);
+        AutomationProperties.SetHelpText(this, Title(Card.Month));
+        InvalidateVisual();
     }
 
     private static readonly Brush Knob = Frozen(new LinearGradientBrush(Color.FromArgb(0xFA, 255, 255, 255), Color.FromArgb(0xE0, 0xF2, 0xF6, 0xFC), 90));
@@ -346,22 +450,30 @@ internal sealed class ControlPanel : Tile
         var p = e.GetPosition(this);
         if (held is { } card) { Slide(card, p); return; }
         var i = Hit(p);
-        if (i == hover) return;
-        hover = i;
+        Rect? over = null;
+        if (i >= 0 && cards[i].Card == Card.Month)
+        {
+            var (back, next) = Arrows(cards[i].Area);
+            over = back.Contains(p) ? back : next.Contains(p) ? next : null;
+        }
+        if (i == hover && over == arrow) return;
+        (hover, arrow) = (i, over);
         InvalidateVisual();
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         if (hover < 0 || held is not null) return;
-        hover = -1;
+        (hover, arrow) = (-1, null);
         InvalidateVisual();
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         var p = e.GetPosition(this);
-        if (Hit(p) is not (>= 0 and var i) || Value(cards[i].Card) is not { } value) return;
+        if (Hit(p) is not (>= 0 and var i)) return;
+        if (cards[i].Card == Card.Month) { Turn(-Math.Sign(e.Delta)); return; }
+        if (Value(cards[i].Card) is not { } value) return;
         var (from, to, _) = Track(cards[i].Area);
         Slide(cards[i].Card, new(from + (to - from) * (value + Math.Sign(e.Delta) * 0.04), p.Y));
     }
@@ -375,8 +487,19 @@ internal sealed class ControlPanel : Tile
 
     protected override void OnClick(Point p)
     {
-        if (Hit(p) is not (>= 0 and var i) || !Usable(cards[i].Card)) return;
-        var card = cards[i].Card;
+        if (Hit(p) is not (>= 0 and var i)) return;
+        var (card, area) = cards[i];
+        if (card == Card.Month)
+        {
+            var (back, next) = Arrows(area);
+            if (back.Contains(p)) Turn(-1);
+            else if (next.Contains(p)) Turn(1);
+            else if (p.Y < back.Bottom) Turn(0); // The name of the month goes back to today.
+            return;
+        }
+        if (!Usable(card)) return;
+        // As on the Mac the circle switches it and the rest shows more.
+        if (card == Card.Bluetooth && p.X < Circle(area).Right + 4) { Switch(); return; }
         Close();
         if (card == Card.Quick) Native.Press(0x5B, 0x41);
         else Shell.Open(card switch
@@ -384,6 +507,8 @@ internal sealed class ControlPanel : Tile
             Card.Networks => "ms-availablenetworks:",
             Card.Network when status.Network != Link.Wired => "ms-availablenetworks:",
             Card.Network or Card.NetworkSettings => "ms-settings:network",
+            Card.Bluetooth => "ms-settings:bluetooth",
+            Card.Notices => "ms-actioncenter:",
             Card.SoundSettings => "ms-settings:sound",
             _ => "ms-settings:powersleep",
         });
@@ -413,6 +538,11 @@ internal sealed class ControlPanel : Tile
 
 #if DESKKITTY_TESTS
     public double? Sound => volume;
+    public DateTime Month => month;
+    public string Told(Card card) => Detail(card);
+    public Point Toggle => Middle(Circle(cards.Find(c => c.Card == Card.Bluetooth).Area));
+    public Point Next => Middle(Arrows(cards.Find(c => c.Card == Card.Month).Area).Next);
+    private static Point Middle(Rect r) => new(r.X + r.Width / 2, r.Y + r.Height / 2);
     public Native.POINT At(Card card, double part)
     {
         var (from, to, y) = Track(cards.Find(c => c.Card == card).Area);

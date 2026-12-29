@@ -215,7 +215,7 @@ internal sealed class TopBar : Tile
             next.Add(new(kind, new(x, 0, width + 2 * Pad, High), text, name));
         }
         var time = now.ToString("tt h:mm", Korean); // The date is in the calendar widget and in what it opens.
-        Add(Kind.Date, Wide(time), time, now.ToString("M월 d일 dddd", Korean) + ", 알림과 달력");
+        Add(Kind.Date, Wide(time), time, now.ToString("M월 d일 dddd", Korean) + ", 달력");
         Add(Kind.Controls, Size, "", "제어 센터");
         // How full it is can be seen. The number is in the window that it opens.
         if (status.Battery is { } b) Add(Kind.Battery, 26, "", $"배터리 {b * 100:0}%" + (status.Charging ? ", 전원 연결됨" : ""));
@@ -257,6 +257,7 @@ internal sealed class TopBar : Tile
         Kind.Sound => ControlPanel.View.Sound,
         Kind.Battery => ControlPanel.View.Battery,
         Kind.Controls => ControlPanel.View.All,
+        Kind.Date => ControlPanel.View.Date,
         _ => null,
     };
 
@@ -283,7 +284,6 @@ internal sealed class TopBar : Tile
                 asked = default;
                 break;
             case Kind.Hidden: HiddenIcons.Toggle(screen, window.Frame.X + part.Area.Right, window.Frame.Bottom + 8); break;
-            case Kind.Date: Shell.Open("ms-actioncenter:"); break;
         }
         InvalidateVisual();
     }

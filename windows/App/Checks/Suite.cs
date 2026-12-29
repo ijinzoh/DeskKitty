@@ -2005,7 +2005,7 @@ internal static class Suite
         {
             (TopBar.Kind.Sound, ControlPanel.View.Sound, "74-bar-sound", new[] { ControlPanel.Card.Sound, ControlPanel.Card.SoundSettings }),
             (TopBar.Kind.Battery, ControlPanel.View.Battery, "74-bar-battery", [ControlPanel.Card.Battery, ControlPanel.Card.BatterySettings]),
-            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Battery, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]),
+            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]),
         })
         {
             SetCursorPos(Place(kind).X, Place(kind).Y);
@@ -2019,8 +2019,41 @@ internal static class Suite
         mouse_event(0x800, 0, 0, 120, 0);
         Wait(0.4);
         Check(Math.Abs((panel.Sound ?? 0) - 0.84) < 0.03, $"the wheel changes it too, {panel.Sound}");
+        const ControlPanel.Card tooth = ControlPanel.Card.Bluetooth;
+        Check(panel.Told(tooth) == "내 이어폰", $"the connected device is named, {panel.Told(tooth)}");
+        void Toggle() { Click(Pixel(panel, panel.Toggle.X, panel.Toggle.Y)); Wait(0.4); }
+        Toggle();
+        Check(panel.Told(tooth) == "다시 누르면 끔" && Bluetooth.On == true, "a connected device is not cut off by one click");
+        Toggle();
+        Check(panel.Open && panel.Told(tooth) == "꺼짐" && Bluetooth.On == false, "the second click switches Bluetooth off");
+        Screen("75-bar-controls-bluetooth-off");
+        Toggle();
+        Check(Bluetooth.On == true, "one click switches it on again");
+        Wait(3, () => panel.Told(tooth) == "내 이어폰");
+        Check(panel.Told(tooth) == "내 이어폰", "the device comes back");
         Key(0x1B);
         SystemStatus.Laptop = false;
+        var real = Stopwatch.StartNew();
+        Say($"  Bluetooth of this machine {(Bluetooth.On is { } radio ? radio.ToString() : "none")}, {Bluetooth.Connected.Count} devices, {real.ElapsedMilliseconds} ms");
+
+        // The clock opens the month, and the same click closes it.
+        Wait(0.5);
+        Press(TopBar.Kind.Date);
+        Opened(TopBar.Kind.Date, ControlPanel.View.Date, ControlPanel.Card.Month, ControlPanel.Card.Notices);
+        Screen("76-bar-month");
+        var month = panel.Month;
+        Click(Pixel(panel, panel.Next.X, panel.Next.Y));
+        Wait(0.3);
+        Check(panel.Open && panel.Month == month.AddMonths(1), "the arrow shows the next month");
+        Screen("76-bar-month-next");
+        Press(TopBar.Kind.Date);
+        Check(!panel.Open, "a second click on the clock closes the month");
+        Wait(0.5);
+        Check(!panel.Window.IsVisible, "and it is gone");
+        Press(TopBar.Kind.Date);
+        Check(panel.Open && panel.Month == month, "it opens again with this month");
+        Key(0x1B);
+        Wait(0.5);
 
         // Windows itself opens these. They look different on every version, so it is only told what came.
         void Opens(string what, Action act)
@@ -2034,7 +2067,13 @@ internal static class Suite
             Native.SetForegroundWindow(window);
             Wait(0.6);
         }
-        Opens("the clock", () => Press(TopBar.Kind.Date));
+        Opens("the notices", () =>
+        {
+            Press(TopBar.Kind.Date);
+            Wait(0.5);
+            var notices = panel.Cards[^1].Area;
+            Click(Pixel(panel, notices.X + notices.Width / 2, notices.Y + notices.Height / 2));
+        });
         Opens("quick settings", () =>
         {
             Press(TopBar.Kind.Controls);

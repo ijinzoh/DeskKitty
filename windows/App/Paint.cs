@@ -159,6 +159,7 @@ internal static class Icon
 
     // Network, sound, battery and controls are filled, as in the menu bar of a Mac: thin lines blur at this size.
     private static readonly Geometry Waves = Shape("M1.37,8.59 A15.3,15.3 0 0 1 22.63,8.59 L20.54,10.75 A12.3,12.3 0 0 0 3.46,10.75 Z M5.33,12.69 A9.6,9.6 0 0 1 18.67,12.69 L16.58,14.85 A6.6,6.6 0 0 0 7.42,14.85 Z M12,19.6 L9.15,16.65 A4.1,4.1 0 0 1 14.85,16.65 Z");
+    private static readonly Geometry Rune = Shape("M7,7.6 L17,16.4 L12,20.8 V3.2 L17,7.6 L7,16.4");
     private static readonly Geometry Slash = Shape("M4.5,4.5 L19.5,19.5");
     private static readonly Geometry Screen = Shape("M5.4,4.6 H18.6 A2.2,2.2 0 0 1 20.8,6.8 V13.4 A2.2,2.2 0 0 1 18.6,15.6 H5.4 A2.2,2.2 0 0 1 3.2,13.4 V6.8 A2.2,2.2 0 0 1 5.4,4.6 Z M12,15.6 V19.2 M8.2,19.4 H15.8");
     private static readonly Geometry Speaker = Shape("M3.4,9 H6.9 L11.6,5 V19 L6.9,15 H3.4 Z");
@@ -194,6 +195,8 @@ internal static class Icon
         Solid(g, Waves, x, y, size, hex, link == Link.None ? 0.4 : 1);
         if (link == Link.None) g.Draw(Slash, x, y, size, false, hex, stroke: 2.3);
     }
+
+    public static void Bluetooth(this DrawingContext g, double x, double y, double size, int hex) => g.Draw(Rune, x, y, size, false, hex, stroke: 2.1);
 
     public static void Volume(this DrawingContext g, bool muted, double x, double y, double size, int hex, bool waves = true)
     {
