@@ -102,10 +102,14 @@ final class TileContent: NSView {
         kind == 3 ? (NSApp.delegate as? DeskApp)?.gardenMenu() : nil
     }
     override func mouseDown(with event: NSEvent) {
-        guard event.modifierFlags.contains(.control), let menu = menu(for: event) else { return }
+        guard event.modifierFlags.contains(.control), let menu = menu(for: event) else {
+            CardGlass.press(window, true)
+            return
+        }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
     override func mouseUp(with event: NSEvent) {
+        CardGlass.press(window, false)
         guard tileRect.contains(convert(event.locationInWindow, from: nil)) else { return }
         if kind >= 3 {
             openInsight()

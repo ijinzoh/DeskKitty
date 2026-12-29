@@ -15,18 +15,56 @@ private final class FocusButton: NSButton {
         addTrackingArea(
             NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
     }
-    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseEntered(with event: NSEvent) {
+        hovering = true
+        if !CardGlass.calm { twitch() }
+    }
     override func mouseExited(with event: NSEvent) { hovering = false }
+
+    private var level: CGFloat { filled ? bounds.minY + bounds.height * CatMark.faceLevel : bounds.midY }
+
+    /// The head shakes its ears once. The symbol on it stands still.
+    private(set) var ears: CAShapeLayer?
+    func twitch() {
+        guard filled, ears == nil, let layer else { return }
+        let head = CAShapeLayer()
+        head.frame = bounds
+        head.anchorPoint = P(x: 0.5, y: 0.1)
+        head.position = P(x: bounds.midX, y: bounds.minY + bounds.height * 0.1)
+        head.path = CatMark.head(at: P(x: bounds.midX, y: level), height: bounds.height).cgPath
+        head.fillColor = color(0xffffff, 0.3).cgColor
+        let turn = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        turn.values = [0, 0.12, -0.1, 0.035, 0]
+        turn.keyTimes = [0, 0.25, 0.55, 0.8, 1]
+        turn.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 4)
+        turn.duration = 0.5
+        ears = head
+        needsDisplay = true
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            head.removeFromSuperlayer()
+            self?.ears = nil
+            self?.needsDisplay = true
+        }
+        head.add(turn, forKey: "ears")
+        layer.addSublayer(head)
+        CATransaction.commit()
+    }
 
     override func draw(_ rect: NSRect) {
         let alpha = (filled ? 0.18 : 0) + (isHighlighted ? 0.2 : (hovering ? 0.12 : 0))
-        let middle = filled ? bounds.minY + bounds.height * CatMark.faceLevel : bounds.midY
+        let middle = level
         if filled {
+            guard ears == nil else { return mark(middle) }
             CatMark.head(
                 at: NSPoint(x: bounds.midX, y: middle), height: bounds.height, color(0xffffff, alpha))
         } else if alpha > 0 {
             pill(bounds, bounds.width / 2, color(0xffffff, alpha))
         }
+        mark(middle)
+    }
+
+    private func mark(_ middle: CGFloat) {
         let size = bounds.width * (filled ? 0.42 : 0.45)
         let style = NSImage.SymbolConfiguration(pointSize: size, weight: .semibold)
             .applying(.init(paletteColors: [.white]))
@@ -187,6 +225,9 @@ final class FocusWidget: GlassWidget<FocusView> {
         func checkControls() {
             layoutSubtreeIfNeeded()
             let buttons = [restart, play, skip]
+            play.twitch()
+            restart.twitch()
+            precondition(play.ears != nil && restart.ears == nil)
             precondition(buttons.allSatisfy { tile.contains($0.frame) && $0.acceptsFirstMouse(for: nil) })
             play.performClick(nil)
             precondition(session.running && timer != nil && play.symbol == "pause.fill")

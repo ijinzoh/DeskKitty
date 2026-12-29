@@ -35,13 +35,17 @@ enum CatMark {
 
     /// A plain head in place of a circle, centered on the face and measured with the ears.
     static func head(at center: NSPoint, height full: CGFloat, _ tint: NSColor) {
+        tint.setFill()
+        head(at: center, height: full).fill()
+    }
+
+    static func head(at center: NSPoint, height full: CGFloat) -> NSBezierPath {
         let k = full / height
         let shape = face.copy() as! NSBezierPath
         shape.transform(
             using: AffineTransform(
                 m11: k, m12: 0, m21: 0, m22: -k, tX: center.x - 12 * k, tY: center.y + middle * k))
-        tint.setFill()
-        shape.fill()
+        return shape
     }
 
     static func draw(_ done: Bool, _ tint: Int, at center: NSPoint, size: CGFloat, check: Bool = true) {

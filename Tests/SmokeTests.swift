@@ -183,6 +183,7 @@ extension DeskApp {
         FocusSession.check()
         focus.view.checkControls()
         todo.check()
+        checkLight()
         clock.minute.show(clock.minute.value == "00" ? "59" : "00", animate: false)
         clock.update()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [self] in
@@ -194,5 +195,27 @@ extension DeskApp {
             print("PASS", timeWidget.frame, status.button!.window?.frame ?? .zero)
             exit(0)
         }
+    }
+}
+
+extension DeskApp {
+    /// The light is there only with the pointer, and a pressed card comes back to its own size.
+    func checkLight() {
+        guard CardGlass.liquid, !CardGlass.calm, let window = compact.windows.first,
+            let base = window.contentView, let glass = base.subviews.first as? CardGlass
+        else {
+            print("SKIP light on glass: older system or reduced motion")
+            return
+        }
+        precondition(glass.light == nil)
+        glass.shine(P(x: 20, y: 20))
+        precondition(glass.light != nil)
+        glass.shine(nil)
+        precondition(glass.light == nil)
+        CardGlass.press(window, true)
+        precondition(abs(base.layer!.sublayerTransform.m11 - 0.965) < 0.001)
+        CardGlass.press(window, false)
+        precondition(CATransform3DIsIdentity(base.layer!.sublayerTransform))
+        print("PASS light under the pointer and a pressed card")
     }
 }
