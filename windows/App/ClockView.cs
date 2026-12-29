@@ -75,7 +75,7 @@ internal sealed class ClockView : Tile
         double kx = ActualWidth / 418, ky = ActualHeight / 216;
         ground.Draw(g, new(0, 0, 200 * kx, 216 * ky), Round * kx, glass);
         other.Draw(g, new(218 * kx, 0, 200 * kx, 216 * ky), Round * kx, glass);
-        Ink(Write);
+        OnGlass(Write);
     }
 
     protected override void Write(DrawingContext g)

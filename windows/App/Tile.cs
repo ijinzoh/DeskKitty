@@ -33,7 +33,7 @@ internal abstract class Tile : FrameworkElement
     protected override void OnRender(DrawingContext g)
     {
         ground.Draw(g, Bounds);
-        Ink(Write);
+        OnGlass(Write);
     }
 
     /// <summary>What is written on the glass.</summary>
