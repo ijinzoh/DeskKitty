@@ -114,6 +114,7 @@ internal static class Icon
     public static readonly Geometry Cross = Shape("M6,6 L18,18 M18,6 L6,18");
     public static readonly Geometry Left = Shape("M14.5,5.5 L8,12 L14.5,18.5");
     public static readonly Geometry Up = Shape("M5.8,14.8 L12,8.6 L18.2,14.8");
+    public static readonly Geometry Controls = Shape("M6.6,3.6 H17.4 A3.6,3.6 0 0 1 17.4,10.8 H6.6 A3.6,3.6 0 0 1 6.6,3.6 Z M6.8,6.2 A1,1 0 1 1 6.79,6.2 Z M6.6,13.2 H17.4 A3.6,3.6 0 0 1 17.4,20.4 H6.6 A3.6,3.6 0 0 1 6.6,13.2 Z M17.2,15.8 A1,1 0 1 1 17.19,15.8 Z");
     public static readonly Geometry Sun = Shape("M12,8 A4,4 0 1 1 11.99,8 Z M12,2.8 V4.4 M12,19.6 V21.2 M2.8,12 H4.4 M19.6,12 H21.2 M5.5,5.5 L6.6,6.6 M17.4,17.4 L18.5,18.5 M18.5,5.5 L17.4,6.6 M6.6,17.4 L5.5,18.5");
     public static readonly Geometry Right = Shape("M9.5,5.5 L16,12 L9.5,18.5");
     public static readonly Geometry More = Shape("M5,10.8 A1.2,1.2 0 1 1 4.99,10.8 Z M12,10.8 A1.2,1.2 0 1 1 11.99,10.8 Z M19,10.8 A1.2,1.2 0 1 1 18.99,10.8 Z");

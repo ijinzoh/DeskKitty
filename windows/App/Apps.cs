@@ -41,9 +41,11 @@ internal static class Apps
         var style = (long)Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE);
         if ((style & appWindow) == 0 && ((style & (Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE)) != 0 || Native.GetWindow(h, 4) != 0)) return false;
         if (Native.GetWindowTextLengthW(h) == 0) return false;
-        // Suspended Store apps and windows on other virtual desktops are cloaked.
-        return Native.DwmGetWindowAttribute(h, 14, out var cloaked, 4) != 0 || cloaked == 0;
+        return !Cloaked(h);
     }
+
+    /// <summary>Suspended Store apps and windows on other virtual desktops exist without being seen.</summary>
+    public static bool Cloaked(nint h) => Native.DwmGetWindowAttribute(h, 14, out var cloaked, 4) == 0 && cloaked != 0;
 
     private static DockTarget? Owner(nint h)
     {

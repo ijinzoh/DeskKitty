@@ -17,7 +17,11 @@ internal sealed class SystemStatus
     public bool Muted { get; private set; }
     /// <summary>From 0 to 1, or null on a desktop PC.</summary>
     public double? Battery { get; private set; }
+    /// <summary>The power cable is in. The battery itself can be full.</summary>
     public bool Charging { get; private set; }
+    public bool Filling { get; private set; }
+    /// <summary>How long the battery lasts, when Windows can tell.</summary>
+    public TimeSpan? Left { get; private set; }
 
     /// <summary>Calls <paramref name="changed"/> later on this thread when something is different.</summary>
     public async void Refresh(DateTime now, Action changed)
@@ -30,9 +34,11 @@ internal sealed class SystemStatus
             var known = Native.GetSystemPowerStatus(out var power) && (power.BatteryFlag & 128) == 0 && power.BatteryLifePercent <= 100;
             Battery = known ? power.BatteryLifePercent / 100.0 : null;
             Charging = power.ACLineStatus == 1;
+            Filling = Charging && (power.BatteryFlag & 8) != 0;
+            Left = known && !Charging && power.BatteryLifeTime > 0 ? TimeSpan.FromSeconds(power.BatteryLifeTime) : null;
             (Network, Muted) = await Task.Run(() => (Connection(), Silent())); // Both can take a moment.
 #if DESKKITTY_TESTS
-            if (Laptop) (Network, Muted, Battery, Charging) = (Link.Wireless, false, 0.82, false);
+            if (Laptop) (Network, Muted, Battery, Charging, Left) = (Link.Wireless, false, 0.82, false, TimeSpan.FromMinutes(260));
 #endif
             if (before != (Network, Muted, Battery, Charging)) changed();
         }
@@ -50,6 +56,16 @@ internal sealed class SystemStatus
                 : up.Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) ? Link.Wireless : Link.Wired;
         }
         catch (NetworkInformationException) { return Link.Wired; }
+    }
+
+    /// <summary>The name of the Wi-Fi network, or null when Windows does not tell. Can take a moment.</summary>
+    public static string? NetworkName()
+    {
+#if DESKKITTY_TESTS
+        if (Laptop) return "우리집_5G";
+#endif
+        try { return Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile()?.ProfileName is { Length: > 0 } name ? name : null; }
+        catch (Exception e) when (e is COMException or UnauthorizedAccessException or TypeLoadException) { return null; }
     }
 
     private static bool Silent() => Sound(v => v.GetMute(out var muted) == 0 && muted != 0, true);

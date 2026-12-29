@@ -13,11 +13,15 @@ using DeskKitty.Core;
 
 namespace DeskKitty;
 
-/// <summary>Network, battery, brightness and sound below the top bar, each on its own card of glass.</summary>
+/// <summary>
+/// What an item of the top bar opens, on cards of glass: only the network, the sound or the battery, or all of them
+/// together with the brightness, like the menus and the Control Center of a Mac.
+/// </summary>
 internal sealed class ControlPanel : Tile
 {
-    public enum Card { Network, Battery, Brightness, Sound, Quick }
-    private const double Wide = 320, Gap = 8, Inside = 16, Round = 26, Shade = Bubble.Shade;
+    public enum View { All, Network, Sound, Battery }
+    public enum Card { Network, Battery, Brightness, Sound, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings }
+    private const double Wide = 320, Gap = 8, Inside = 24, Line = 40 + 2 * Inside, Slider = 100, Button = 48, Round = 26, Shade = Bubble.Shade;
     private const int Blue = 0x0071e3;
 
     private readonly WidgetWindow window;
@@ -34,10 +38,12 @@ internal sealed class ControlPanel : Tile
     private int hover = -1, turn;
     private bool dark, open;
     private nint front;
-    private double right, top;
+    private double left, top;
+    private string? name;
 
     public Action Closed { get; init; } = () => { };
     public bool Open => open;
+    public View Shown { get; private set; }
     public WidgetWindow Window => window;
     public IReadOnlyList<(Card Card, Rect Area)> Cards => cards;
     public bool Dark => dark;
@@ -57,32 +63,34 @@ internal sealed class ControlPanel : Tile
         });
     }
 
-    public void Toggle(DisplayInfo on, double right, double top)
-    {
-        if (open) Close();
-        else Show(on, right, top);
-    }
-
-    private async void Show(DisplayInfo on, double right, double top)
+    /// <summary>Opens it, or changes to other cards when it is open.</summary>
+    /// <param name="left">Where it starts, if there is room to the right.</param>
+    public async void Show(View view, DisplayInfo on, double left, double top)
     {
         var me = ++turn;
-        (screen, this.right, this.top, open, front) = (on, right, top, true, Native.GetForegroundWindow());
+        var again = open;
+        if (!again) front = Native.GetForegroundWindow();
+        (screen, this.left, this.top, open, Shown, held, hover) = (on, left, top, true, view, null, -1);
         // A monitor that does not answer takes long, so its card comes later and what is known opens at once.
-        var asked = Task.Run(() => (Volume: SystemStatus.Volume(), Light: Brightness.Read(on)));
+        var asked = Task.Run(() => (Name: view is View.All or View.Network ? SystemStatus.NetworkName() : null,
+            Volume: view is View.All or View.Sound ? SystemStatus.Volume() : null, Light: view == View.All ? Brightness.Read(on) : null));
         await Task.WhenAny(asked, Task.Delay(250));
         if (me != turn) return;
-        if (asked.IsCompleted) (volume, brightness) = asked.Result;
+        (name, volume, brightness) = asked.IsCompleted ? asked.Result : (null, null, null);
         Arrange();
-        const uint once = 0x4000;
-        Native.RegisterHotKey(window.Handle, 1, once, 0x1B);
-        window.SetVisible(true);
-        window.Raise();
-        Move(true);
-        watch.Start();
+        if (!again)
+        {
+            const uint once = 0x4000;
+            Native.RegisterHotKey(window.Handle, 1, once, 0x1B);
+            window.SetVisible(true);
+            window.Raise();
+            Move(true);
+            watch.Start();
+        }
         if (asked.IsCompleted) return;
         var late = await asked;
         if (me != turn) return;
-        (volume, brightness) = late;
+        (name, volume, brightness) = late;
         Arrange();
     }
 
@@ -141,34 +149,52 @@ internal sealed class ControlPanel : Tile
     {
         var next = new List<(Card, Rect)>();
         double x = Shade, y = Shade;
-        void Add(Card card, double height, double width = Wide, double from = 0) => next.Add((card, new(x + from, y, width, height)));
-        if (status.Battery is null)
+        void Add(Card card, double height)
         {
-            Add(Card.Network, 72);
-            y += 72 + Gap;
+            next.Add((card, new(x, y, Wide, height)));
+            y += height + Gap;
         }
-        else
+        switch (Shown)
         {
-            const double half = (Wide - Gap) / 2;
-            Add(Card.Network, 120, half);
-            Add(Card.Battery, 120, half, half + Gap);
-            y += 120 + Gap;
+            case View.Network:
+                Add(Card.Network, Line);
+                if (status.Network != Link.Wired) Add(Card.Networks, Button);
+                Add(Card.NetworkSettings, Button);
+                break;
+            case View.Sound:
+                if (volume is not null) Add(Card.Sound, Slider);
+                Add(Card.SoundSettings, Button);
+                break;
+            case View.Battery:
+                Add(Card.Battery, Line);
+                Add(Card.BatterySettings, Button);
+                break;
+            default:
+                if (status.Battery is null) Add(Card.Network, Line);
+                else
+                {
+                    const double half = (Wide - Gap) / 2, tall = 136;
+                    next.Add((Card.Network, new(x, y, half, tall)));
+                    next.Add((Card.Battery, new(x + half + Gap, y, half, tall)));
+                    y += tall + Gap;
+                }
+                if (brightness is not null) Add(Card.Brightness, Slider);
+                if (volume is not null) Add(Card.Sound, Slider);
+                Add(Card.Quick, Button);
+                break;
         }
-        foreach (var (card, value) in new[] { (Card.Brightness, brightness), (Card.Sound, volume) })
-            if (value is not null)
-            {
-                Add(card, 84);
-                y += 84 + Gap;
-            }
-        Add(Card.Quick, 48);
-        y += 48;
+        y -= Gap;
         cards = next;
-        var frame = new Box(right - Wide - Shade, top - Shade, Wide + 2 * Shade, y + Shade);
+        var frame = new Box(Math.Min(left, screen.Frame.Right - 16 - Wide) - Shade, top - Shade, Wide + 2 * Shade, y + Shade);
         // A card that comes later is on a part of the screen that was not read before.
         if (!window.IsVisible || frame != window.Frame)
         {
             var hidden = window.IsVisible;
-            if (hidden) window.SetVisible(false);
+            if (hidden)
+            {
+                window.SetVisible(false);
+                Native.DwmFlush(); // Until it is off the screen, it would be seen through its own glass.
+            }
             var shot = Shot.Take(screen, frame);
             if (hidden) window.SetVisible(true);
             window.Place(frame);
@@ -195,13 +221,18 @@ internal sealed class ControlPanel : Tile
         Card.Battery => "배터리",
         Card.Brightness => "화면 밝기",
         Card.Sound => "소리",
+        Card.Networks => "다른 네트워크 고르기",
+        Card.NetworkSettings => "네트워크 설정",
+        Card.SoundSettings => "소리 설정",
+        Card.BatterySettings => "배터리 설정",
         _ => "Windows 빠른 설정",
     };
 
     private string Detail(Card card) => card switch
     {
-        Card.Network => status.Network == Link.None ? "연결 안 됨" : "연결됨",
-        Card.Battery => $"{status.Battery * 100:0}%" + (status.Charging ? ", 충전 중" : ""),
+        Card.Network => status.Network == Link.None ? "연결 안 됨" : status.Network == Link.Wireless && name is not null ? name : "연결됨",
+        Card.Battery => $"{status.Battery * 100:0}%" + (status.Charging ? status.Filling ? ", 충전 중" : ", 전원 연결됨"
+            : Shown == View.Battery && status.Left is { } t ? ", " + (t.TotalHours >= 1 ? $"{(int)t.TotalHours}시간 " : "") + $"{t.Minutes}분 남음" : ""),
         Card.Brightness => $"{brightness * 100:0}%",
         Card.Sound => $"{volume * 100:0}%",
         _ => "",
@@ -209,8 +240,12 @@ internal sealed class ControlPanel : Tile
 
     private double? Value(Card card) => card == Card.Brightness ? brightness : card == Card.Sound ? volume : null;
 
+    private static bool Simple(Card card) => card >= Card.Quick;
+    /// <summary>In its own window the network or the battery is only told, and buttons follow.</summary>
+    private bool Usable(Card card) => Simple(card) || (Shown == View.All && Value(card) is null);
+
     /// <summary>Where the middle of the knob moves.</summary>
-    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 28 + 18, r.Right - Inside - 18, r.Y + 56);
+    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 28 + 18, r.Right - Inside - 18, r.Y + 64);
 
     protected override void OnRender(DrawingContext g)
     {
@@ -222,11 +257,11 @@ internal sealed class ControlPanel : Tile
             if (!panes.TryGetValue(card, out var pane)) panes[card] = pane = new();
             var round = Math.Min(Round, r.Height / 2);
             pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, dark ? GlassLook.Night : GlassLook.Drop, Rect.Inflate(r, Shade, Shade));
-            if (i == hover && Value(card) is null) g.Pill(r, round, Paint.Brush(ink, 0.07));
+            if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(ink, 0.07));
             switch (card)
             {
                 case Card.Network or Card.Battery:
-                    var low = r.Height < 100; // One line, when it has the whole width.
+                    var low = r.Height <= Line; // One line, when it has the whole width.
                     var middle = new Point(r.X + Inside + 20, r.Y + Inside + 20);
                     var live = card == Card.Network && status.Network != Link.None;
                     g.DrawEllipse(Paint.Brush(live ? Blue : card == Card.Network || dark ? ink : 0x0f6a30, live ? 1 : 0.16), null, middle, 20, 20);
@@ -234,9 +269,9 @@ internal sealed class ControlPanel : Tile
                     else TopBar.Battery(g, middle.X, middle.Y, 22, status.Battery ?? 0, dark ? 0x8ff0ad : 0x0f6a30);
                     var (tx, ty) = low ? (middle.X + 20 + 16, r.Y + Inside + 10) : (r.X + Inside, r.Y + Inside + 58);
                     g.Label(Title(card), tx, ty, 14, FontWeights.SemiBold, ink);
-                    g.Label(Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink);
+                    g.Label(Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink, max: r.Right - Inside - tx);
                     break;
-                case Card.Quick:
+                case >= Card.Quick:
                     g.Label(Title(card), r.X + Inside, r.Y + r.Height / 2, 14, FontWeights.SemiBold, ink);
                     g.Draw(Icon.Right, r.Right - Inside - 8, r.Y + r.Height / 2, 16, false, ink, stroke: 2.4);
                     break;
@@ -282,7 +317,7 @@ internal sealed class ControlPanel : Tile
         base.OnMouseLeftButtonDown(e);
         var p = e.GetPosition(this);
         // The upper half has only the name.
-        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 36) Slide((held = cards[i].Card).Value, p);
+        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 44) Slide((held = cards[i].Card).Value, p);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -314,22 +349,18 @@ internal sealed class ControlPanel : Tile
 
     protected override void OnClick(Point p)
     {
-        if (Hit(p) is not (>= 0 and var i)) return;
-        switch (cards[i].Card)
+        if (Hit(p) is not (>= 0 and var i) || !Usable(cards[i].Card)) return;
+        var card = cards[i].Card;
+        Close();
+        if (card == Card.Quick) Native.Press(0x5B, 0x41);
+        else Shell.Open(card switch
         {
-            case Card.Network:
-                Close();
-                Shell.Open(status.Network == Link.Wired ? "ms-settings:network" : "ms-availablenetworks:");
-                break;
-            case Card.Battery:
-                Close();
-                Shell.Open("ms-settings:powersleep");
-                break;
-            case Card.Quick:
-                Close();
-                Native.Press(0x5B, 0x41);
-                break;
-        }
+            Card.Networks => "ms-availablenetworks:",
+            Card.Network when status.Network != Link.Wired => "ms-availablenetworks:",
+            Card.Network or Card.NetworkSettings => "ms-settings:network",
+            Card.SoundSettings => "ms-settings:sound",
+            _ => "ms-settings:powersleep",
+        });
     }
 
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) => e.Handled = true;

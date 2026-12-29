@@ -16,7 +16,10 @@ internal static class Taskbar
     public const string Watch = "--watch";
     private const uint GetState = 4, SetState = 10;
     private const nint AutoHide = 1;
+    private const nint Layered = 0x80000;
+    private const uint Alpha = 2;
     private static Process? guard;
+    private static volatile bool lent;
 
     private sealed class Before
     {
@@ -62,7 +65,32 @@ internal static class Taskbar
     /// <summary>Windows shows the taskbar again by itself, for example with the Start menu.</summary>
     public static void Keep()
     {
-        if (Away && Bar is not 0 and var bar && Native.IsWindowVisible(bar)) Native.ShowWindow(bar, 0);
+        if (Away && !lent && Bar is not 0 and var bar && Native.IsWindowVisible(bar)) Native.ShowWindow(bar, 0);
+    }
+
+    /// <summary>
+    /// Its buttons only answer while it is shown. So it is shown for a moment, but completely transparent,
+    /// which also lets every click through.
+    /// </summary>
+    public static T Lend<T>(Func<nint, T> use)
+    {
+        var bar = Bar;
+        if (!Away || bar == 0) return use(bar);
+        lent = true;
+        var style = Native.GetWindowLongPtr(bar, Native.GWL_EXSTYLE);
+        Native.SetWindowLongPtr(bar, Native.GWL_EXSTYLE, style | Layered);
+        try
+        {
+            if (Native.SetLayeredWindowAttributes(bar, 0, 0, Alpha)) Native.ShowWindow(bar, 8);
+            return use(bar);
+        }
+        finally
+        {
+            if (Away) Native.ShowWindow(bar, 0);
+            Native.SetLayeredWindowAttributes(bar, 0, 255, Alpha);
+            Native.SetWindowLongPtr(bar, Native.GWL_EXSTYLE, style);
+            lent = false;
+        }
     }
 
     public static void Show()
@@ -89,6 +117,8 @@ internal static class Taskbar
         var hidden = false;
         try { hidden = Json.Read<Before>(File.ReadAllText(note))?.AutoHide == true; }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
+        // DeskKitty ended in the moment in which it was transparent.
+        if (Native.GetLayeredWindowAttributes(bar, out _, out var alpha, out var flags) && (flags & Alpha) != 0 && alpha == 0) Native.SetLayeredWindowAttributes(bar, 0, 255, Alpha);
         Native.ShowWindow(bar, 8); // Without activating it.
         State = hidden ? State | AutoHide : State & ~AutoHide;
         try { File.Delete(note); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

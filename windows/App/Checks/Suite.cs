@@ -1783,13 +1783,26 @@ internal static class Suite
         void List() => Say("  bar: " + string.Join(", ", bar.Parts.Select(p => $"{p.Kind} {p.Area.X:0}-{p.Area.Right:0} “{p.Text}” {p.Name}")));
         List();
         TopBar.Part? Part(TopBar.Kind kind) => bar.Parts.FirstOrDefault(p => p.Kind == kind);
-        void Press(TopBar.Kind kind)
+        Native.POINT Place(TopBar.Kind kind)
         {
             var area = Part(kind)!.Area;
-            Click(Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2));
+            return Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2);
         }
+        void Press(TopBar.Kind kind) => Click(Place(kind));
+        SetCursorPos(Place(TopBar.Kind.Date).X, Place(TopBar.Kind.Date).Y);
+        Wait(0.5);
+        if (At(Place(TopBar.Kind.Date)) != bar.Window.Handle || Native.GetForegroundWindow() != window)
+        {
+            Say($"  not checked: {ClassOf(At(Place(TopBar.Kind.Date)))} covers the bar, {ClassOf(Native.GetForegroundWindow())} is in front");
+            Settings.Now.BottomDock = false;
+            kitty.Apply();
+            Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
+            Check(!bar.Window.IsVisible && Displays.Primary.Work == before, "everything is as before without the Dock");
+            return;
+        }
+        SetCursorPos(900, 300);
         Check(Part(TopBar.Kind.Name) is { Text.Length: > 0 }, "the application in front is named");
-        Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Status) is not null, "the clock is at the right end");
+        Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Controls) is not null && Part(TopBar.Kind.Network) is not null && Part(TopBar.Kind.Sound) is not null, "the clock is at the right end");
         for (var i = 0; i < bar.Parts.Count; i++)
             for (var j = 0; j < i; j++) Check(!Rect.Inflate(bar.Parts[i].Area, -0.1, 0).IntersectsWith(Rect.Inflate(bar.Parts[j].Area, -0.1, 0)), $"{bar.Parts[i].Kind} and {bar.Parts[j].Kind} apart");
         Screen("70-bar");
@@ -1811,26 +1824,30 @@ internal static class Suite
         Native.SetWindowPos(window, 0, 500, 160, 900, 500, 0x40);
         Wait(0.6);
 
-        // The control window.
+        // Every item has its own window.
         var panel = bar.Panel;
-        Press(TopBar.Kind.Status);
-        Wait(2, () => panel.Window.IsVisible);
-        Wait(0.6);
-        var body = panel.Window.Frame.Inset(Bubble.Shade);
-        Say($"  control window {body}, dark {panel.Dark}: {string.Join(", ", panel.Cards.Select(c => c.Card))}");
-        Check(panel.Open && panel.Window.IsVisible && d.Work.Contains(body) && Math.Abs(body.Right - (d.Frame.Right - 16)) <= 1, "the control window opens below the bar");
-        Check(Native.GetForegroundWindow() == window, "the application keeps the keyboard");
-        Check(panel.Cards.Any(c => c.Card == ControlPanel.Card.Network) && panel.Cards[^1].Card == ControlPanel.Card.Quick);
-        Screen("73-bar-control");
+        Box Body() => panel.Window.Frame.Inset(Bubble.Shade);
+        void Opened(TopBar.Kind kind, ControlPanel.View view, params ControlPanel.Card[] cards)
+        {
+            Wait(2, () => panel.Window.IsVisible);
+            Wait(0.5);
+            Say($"  {view} {Body()}, dark {panel.Dark}: {string.Join(", ", panel.Cards.Select(c => c.Card))}");
+            Check(panel.Open && panel.Shown == view && panel.Window.IsVisible && panel.Cards.Select(c => c.Card).SequenceEqual(cards), $"the window of {kind}");
+            Check(Math.Abs(Body().X - Math.Min(d.Frame.X + Part(kind)!.Area.X, d.Frame.Right - 16 - 320)) <= 1 && Math.Abs(Body().Y - d.Frame.Y - TopBar.High - 8) <= 1, $"it is below {kind}, {Body()}");
+            Check(Native.GetForegroundWindow() == window, "the application keeps the keyboard");
+        }
+        Press(TopBar.Kind.Network);
+        Opened(TopBar.Kind.Network, ControlPanel.View.Network, ControlPanel.Card.Network, ControlPanel.Card.NetworkSettings);
+        Screen("73-bar-network");
         Key(0x1B);
         Check(!panel.Open, "Esc closes it");
         Wait(0.4);
         Check(!panel.Window.IsVisible, "it is gone after its motion");
-        Press(TopBar.Kind.Status);
+        Press(TopBar.Kind.Controls);
         Check(panel.Open);
-        Press(TopBar.Kind.Status);
+        Press(TopBar.Kind.Controls);
         Check(!panel.Open, "a second click closes it");
-        Press(TopBar.Kind.Status);
+        Press(TopBar.Kind.Controls);
         Check(panel.Open);
         var (px, py, _, _) = d.ToPixels(new(d.Frame.MidX - 100, d.Frame.MidY, 1, 1));
         Click(new() { X = px, Y = py });
@@ -1840,19 +1857,31 @@ internal static class Suite
 
         // With everything a laptop has.
         SystemStatus.Laptop = true;
-        Wait(8, () => Part(TopBar.Kind.Status)!.Text == "82%");
-        Check(Part(TopBar.Kind.Status)!.Text == "82%", "the battery is in the bar");
+        Wait(8, () => Part(TopBar.Kind.Battery) is not null);
+        Check(Part(TopBar.Kind.Battery)?.Text == "82%", "the battery is in the bar");
         List();
-        Press(TopBar.Kind.Status);
-        Wait(1);
-        Check(panel.Cards.Select(c => c.Card).SequenceEqual([ControlPanel.Card.Network, ControlPanel.Card.Battery, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]), "all cards");
-        Screen("74-bar-laptop");
+        Zoom(bar, "74-bar-laptop-close");
+        Press(TopBar.Kind.Network);
+        Opened(TopBar.Kind.Network, ControlPanel.View.Network, ControlPanel.Card.Network, ControlPanel.Card.Networks, ControlPanel.Card.NetworkSettings);
+        Screen("74-bar-wifi");
+        // The pointer alone goes on to the next one.
+        foreach (var (kind, view, name, cards) in new[]
+        {
+            (TopBar.Kind.Sound, ControlPanel.View.Sound, "74-bar-sound", new[] { ControlPanel.Card.Sound, ControlPanel.Card.SoundSettings }),
+            (TopBar.Kind.Battery, ControlPanel.View.Battery, "74-bar-battery", [ControlPanel.Card.Battery, ControlPanel.Card.BatterySettings]),
+            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Battery, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]),
+        })
+        {
+            SetCursorPos(Place(kind).X, Place(kind).Y);
+            Wait(1);
+            Opened(kind, view, cards);
+            Screen(name);
+        }
         Click(panel.At(ControlPanel.Card.Sound, 0.8));
         Check(panel.Open && Math.Abs((panel.Sound ?? 0) - 0.8) < 0.03, $"the slider follows the pointer, {panel.Sound}");
         mouse_event(0x800, 0, 0, 120, 0);
         Wait(0.4);
         Check(Math.Abs((panel.Sound ?? 0) - 0.84) < 0.03, $"the wheel changes it too, {panel.Sound}");
-        Screen("75-bar-slider");
         Key(0x1B);
         SystemStatus.Laptop = false;
 
@@ -1871,7 +1900,7 @@ internal static class Suite
         Opens("the date", () => Press(TopBar.Kind.Date));
         Opens("quick settings", () =>
         {
-            Press(TopBar.Kind.Status);
+            Press(TopBar.Kind.Controls);
             var quick = panel.Cards[^1].Area;
             Click(Pixel(panel, quick.X + quick.Width / 2, quick.Y + quick.Height / 2));
             Wait(1.5);
@@ -1880,16 +1909,30 @@ internal static class Suite
         Say($"  hidden icons known {HiddenIcons.Known}, {ClassOf(HiddenIcons.Window)}");
         if (Part(TopBar.Kind.Hidden) is not null)
         {
+            var clock = Stopwatch.StartNew();
             Press(TopBar.Kind.Hidden);
+            bool Becomes(double seconds, bool shown)
+            {
+                Wait(seconds, () => HiddenIcons.Open == shown);
+                return HiddenIcons.Open == shown;
+            }
+            var opened = Becomes(6, true);
+            var after = clock.ElapsedMilliseconds;
             Wait(1);
             var icons = HiddenIcons.Window;
             Native.GetWindowRect(icons, out var at);
-            Say($"  hidden icons visible {Native.IsWindowVisible(icons)}, {at.Left},{at.Top}-{at.Right},{at.Bottom}, in front {ClassOf(Native.GetForegroundWindow())}");
+            Say($"  hidden icons open {opened} after {after} ms, {at.Left},{at.Top}-{at.Right},{at.Bottom}, in front {ClassOf(Native.GetForegroundWindow())}, item {Part(TopBar.Kind.Hidden) is not null}");
             Screen("77-bar-hidden-icons");
-            if (Native.IsWindowVisible(icons)) Check(at.Top >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
+            Check(opened && at.Top >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
+            Check(!TaskbarShown, "the taskbar is still away");
             Press(TopBar.Kind.Hidden);
+            Check(Becomes(3, false), "another click closes them");
+            Wait(0.5);
+            Press(TopBar.Kind.Hidden);
+            Check(Becomes(6, true), "they open again");
             Wait(0.6);
-            Say($"  hidden icons after another click visible {Native.IsWindowVisible(icons)}");
+            Native.SetForegroundWindow(window);
+            Check(Becomes(3, false), "another window in front closes them");
         }
         Native.SetForegroundWindow(window);
         Wait(0.5);
@@ -1964,7 +2007,7 @@ internal static class Suite
         SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper-bar.png")), 3);
         Wait(8, () => bar.Ink == Bubble.Ink);
         Check(bar.Ink == Bubble.Ink, "dark text on a light wallpaper");
-        Click(Pixel(bar, bar.Parts.First(p => p.Kind == TopBar.Kind.Status).Area.X + 12, 16));
+        Click(Pixel(bar, bar.Parts.First(p => p.Kind == TopBar.Kind.Controls).Area.X + 12, 16));
         Wait(1);
         Screen("79-bar-light");
         bar.Panel.Close();
