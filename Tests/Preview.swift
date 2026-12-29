@@ -1,37 +1,21 @@
 import Cocoa
 
 /// Render the README illustration with real widget drawing routines and invented data.
-/// No screen capture, network requests, bookmarks or reminders are needed.
+/// No network requests, bookmarks or reminders are needed.
 func renderPreview() throws {
     let size = NSSize(width: 824, height: 326)
     let monitor = sampleMonitor()
     let activity = sampleActivity()
-    let image = bitmap(size) {
-        let ctx = NSGraphicsContext.current!.cgContext
-        let area = R(origin: .zero, size: size)
-        NSGradient(colors: [color(0x192f46), color(0x447978), color(0xc79779)])!.draw(in: area, angle: 28)
-        func glass(_ r: R, _ radius: CGFloat) {
-            ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 22, color: color(0x0b2037, 0.3).cgColor)
-            pill(r, radius, color(0x122333, 0.5), color(0xffffff, 0.26), 0.7)
-            ctx.restoreGState()
-        }
-        for (index, number) in ["09", "41"].enumerated() {
-            let x = CGFloat(36 + index * 218)
-            glass(R(x: x, y: 55, width: 200, height: 216), 25)
-            for upper in [true, false] {
-                ctx.draw(face(number, top: upper), in: R(x: x, y: upper ? 163 : 55, width: 200, height: 108))
-            }
-        }
+    WidgetPreview.covers = GlassShot.covers
+    let area = R(origin: .zero, size: size)
+    func ground() { GlassShot.hills([0x192f46, 0x447978, 0xc79779], in: area) }
+    func draw() {
+        WidgetPreview.clock(R(x: 36, y: 55, width: 418, height: 216))
         for (view, y) in [(monitor, 36.0), (activity, 170.0)] {
-            view.frame.size = NSSize(width: 330, height: 128)
-            ctx.saveGState()
-            ctx.translateBy(x: 466, y: y - 4)
-            glass(view.tileRect, 17)
-            view.draw(view.bounds)
-            ctx.restoreGState()
+            WidgetPreview.tile(view, in: R(x: 474, y: y, width: 314, height: 120))
         }
     }
+    let image = GlassShot.picture(size, ground: ground, draw: draw)
     let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     try data?.write(to: URL(fileURLWithPath: "preview.png"))
 }

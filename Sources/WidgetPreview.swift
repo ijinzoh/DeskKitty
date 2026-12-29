@@ -3,7 +3,14 @@ import Cocoa
 /// Pictures of the widgets, made with their real drawing code and invented data.
 /// They never show the reminders, folders or terminal output of the user.
 enum WidgetPreview {
+    #if DESKKITTY_TESTS
+        static var covers: (R, CGFloat) -> Bool = { _, _ in false }
+    #endif
+
     static func glass(_ r: R, radius: CGFloat) {
+        #if DESKKITTY_TESTS
+            if covers(r, radius) { return }
+        #endif
         let ctx = NSGraphicsContext.current!.cgContext
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: -5), blur: 16, color: color(0x0e1b2e, 0.25).cgColor)
