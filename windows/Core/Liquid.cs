@@ -38,6 +38,17 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     /// <summary>The same with white text, for a dark screen.</summary>
     public static readonly GlassLook Night = new(20, 34, 0.3, 1.5, 0.22, 1, 0.9, 0.03, 26);
 
+    /// <summary>
+    /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends strongly and has a fine
+    /// line of light, and through the flat middle the wallpaper itself is seen.
+    /// </summary>
+    public static readonly GlassLook Card = new(22, 40, 0.15, 1, 0, 0.5, 1, 0, 0, 1, 0.6);
+
+    /// <summary>How dark clear glass has to be for white text, and no darker, where the background has this brightness.</summary>
+    /// <param name="strength">1 for the usual glass. The user can choose more or less for the clock.</param>
+    public static double Cover(double light, double strength) =>
+        Math.Min(0.75, Math.Clamp(1 - 0.58 / Math.Max(0.01, light), 0.15, 0.42) * strength);
+
     /// <summary>The brightness of the glass on a background of brightness <paramref name="light"/>, from 0 to 1.</summary>
     public double Seen(double light) => light * (1 - White) + White * Tone / 255;
 }
@@ -152,19 +163,20 @@ public static class Liquid
                     }
                 }
                 var gray = seen[0] * 0.114 + seen[1] * 0.587 + seen[2] * 0.299;
-                // The curved edge is clearer than the middle, with light from the upper left that also leaves at the lower right.
-                var white = look.White * (1 - 0.22 * curve * curve);
+                // The curved edge of milky glass is clearer than the middle, with light from the upper left that also leaves at the lower right.
+                var white = look.White * (1 - 0.22 * curve * curve * (1 - look.Through));
                 var facing = nx * -0.5 + ny * -0.866;
                 var line = Math.Clamp(1.5 + d * Math.Min(scale, 2) / 1.1, 0, 1);
                 var shine = look.Rim * (line * (look.Even + (1 - look.Even) * Math.Pow(Math.Abs(facing), 2.2) * (facing > 0 ? 1 : 0.75)) + 0.16 * curve * curve * Math.Max(0, facing));
                 shine = Math.Clamp(shine, 0, 1);
                 var shade = 1 - 0.1 * curve * curve * Math.Max(0, -facing);
                 // The curved edge is not open, or what it bends would be seen twice.
-                var open = look.Through * (1 - curve) * (1 - white) * (1 - shine);
+                var clear = look.Through * (1 - Math.Min(1, curve * look.Sharp * 6));
+                var open = clear * (1 - white) * (1 - shine);
                 for (var c = 0; c < 3; c++)
                 {
                     var value = Math.Clamp(gray + (seen[c] - gray) * look.Color, 0, 255);
-                    value = (value * (1 - white) * (1 - look.Through * (1 - curve)) + look.Tone * white) * shade;
+                    value = (value * (1 - white) * (1 - clear) + look.Tone * white) * shade;
                     value += (255 - value) * shine;
                     image[o + c] = Byte(Math.Min(value, 255 * (1 - open)) * cover);
                 }

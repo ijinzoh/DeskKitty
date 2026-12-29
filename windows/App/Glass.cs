@@ -72,7 +72,7 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
             Array.Copy(other.Bits, (y * other.W + from) * 4, Bits, ((y + dy) * W + from + dx) * 4, (to - from) * 4);
     }
 
-    /// <summary>What is behind an area in pixels of the screen.</summary>
+    /// <summary>What is behind an area in pixels of the screen. Clear glass needs no blur.</summary>
     public Scenery Behind(double x, double y, double w, double h, double blur)
     {
         var spare = 2 * blur + 8;
@@ -80,7 +80,7 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
         int wide = Math.Clamp((int)((x + w + spare - X) / 2) - left, 1, W - left), tall = Math.Clamp((int)((y + h + spare - Y) / 2) - top, 1, H - top);
         var part = new byte[wide * tall * 4];
         for (var row = 0; row < tall; row++) Array.Copy(Bits, ((top + row) * W + left) * 4, part, row * wide * 4, wide * 4);
-        return Scenery.From(part, wide, tall, X + left * 2, Y + top * 2, 0.5, blur);
+        return blur > 0 ? Scenery.From(part, wide, tall, X + left * 2, Y + top * 2, 0.5, blur) : new(part, part, wide, tall, X + left * 2, Y + top * 2, 0.5);
     }
 }
 

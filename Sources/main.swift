@@ -80,6 +80,7 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // What was needed for the start, menus and windows goes back to the system.
         ticks += 1
         if ticks == 15 || ticks % 900 == 0 { malloc_zone_pressure_relief(nil, 0) }
+        if ticks % 10 == 1 { Wallpaper.look() }
         compact.refreshDate()
         todo.refreshDay()
         if !editor.active { shelf.rescan() }

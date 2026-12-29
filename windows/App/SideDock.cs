@@ -208,7 +208,7 @@ internal sealed class SideDock
         {
             ground.Behind = null;
             if (screen is null || Shot.Take(screen, frame.Inset(-24)) is not { } shot) return;
-            ground.Behind = shot.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, Ground.Blur * screen.Scale);
+            ground.Behind = shot.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, 0);
             InvalidateVisual();
         }
 

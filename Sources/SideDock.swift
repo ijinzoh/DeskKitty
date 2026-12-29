@@ -86,6 +86,7 @@ private final class DockGlass: NSView {
     override var isFlipped: Bool { true }
     init() {
         super.init(frame: .zero)
+        card.grounded = false
         addSubview(card)
     }
     required init?(coder: NSCoder) { nil }

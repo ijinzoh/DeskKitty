@@ -5,7 +5,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -171,17 +170,19 @@ internal static class Walls
     private static (Scenery Made, bool Failed) Make(DisplayInfo display, string? path, int fit, Color color, List<(int X, int Y, int W, int H)> all)
     {
         var (x, y, w, h) = display.ToPixels(display.Frame);
-        int wide = Math.Max(1, w / 2), tall = Math.Max(1, h / 2);
+        // The edges of the cards are as sharp as the wallpaper. A very large screen has pixels too small to see.
+        var k = (long)w * h > 5_000_000 ? 0.5 : 1;
+        int wide = Math.Max(1, (int)(w * k)), tall = Math.Max(1, (int)(h * k));
         var bits = new byte[wide * tall * 4];
         for (var i = 0; i < bits.Length; i += 4) (bits[i], bits[i + 1], bits[i + 2], bits[i + 3]) = (color.B, color.G, color.R, 255);
         var failed = false;
         if (path is not null)
-            try { Paste(path, fit, display, all, bits, wide, tall); }
+            try { Paste(path, fit, display, all, bits, wide, tall, k); }
             catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or COMException or OverflowException) { failed = true; }
-        return (Scenery.From(bits, wide, tall, x, y, 0.5, Ground.Blur * display.Scale), failed);
+        return (new(bits, bits, wide, tall, x, y, k), failed);
     }
 
-    private static void Paste(string path, int fit, DisplayInfo display, List<(int X, int Y, int W, int H)> all, byte[] bits, int wide, int tall)
+    private static void Paste(string path, int fit, DisplayInfo display, List<(int X, int Y, int W, int H)> all, byte[] bits, int wide, int tall, double k)
     {
         double w, h;
         using (var file = File.OpenRead(path))
@@ -203,13 +204,13 @@ internal static class Walls
         picture.BeginInit();
         picture.CacheOption = BitmapCacheOption.OnLoad;
         picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.IgnoreImageCache;
-        picture.DecodePixelWidth = Math.Max(1, (int)Math.Round(at.Width / 2));
-        picture.DecodePixelHeight = Math.Max(1, (int)Math.Round(at.Height / 2));
+        picture.DecodePixelWidth = Math.Max(1, (int)Math.Round(at.Width * k));
+        picture.DecodePixelHeight = Math.Max(1, (int)Math.Round(at.Height * k));
         picture.UriSource = new(path);
         picture.EndInit();
         picture.Freeze();
         var plain = new FormatConvertedBitmap(picture, PixelFormats.Bgr32, null, 0);
-        int pw = plain.PixelWidth, ph = plain.PixelHeight, dx = (int)Math.Round(at.X / 2), dy = (int)Math.Round(at.Y / 2);
+        int pw = plain.PixelWidth, ph = plain.PixelHeight, dx = (int)Math.Round(at.X * k), dy = (int)Math.Round(at.Y * k);
         var tiles = fit == 1;
         for (var ty = dy; ty < (tiles ? tall : dy + 1); ty += ph)
             for (var tx = dx; tx < (tiles ? wide : dx + 1); tx += pw)
@@ -247,17 +248,12 @@ internal sealed class Ground
 {
     /// <summary>The corners of every card.</summary>
     public const double Round = 20;
-    public const double Blur = 9;
-
-    private static readonly DependencyProperty Glow = DependencyProperty.RegisterAttached(
-        nameof(Glow), typeof(double), typeof(Ground), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
     private readonly FrameworkElement view;
     private object? made;
     private BitmapSource? image;
     private Rect last;
     private double opacity = 0.62;
-    private Point pointer;
 #if DESKKITTY_TESTS
     /// <summary>How long every picture took, in milliseconds.</summary>
     public static List<double> Times { get; } = [];
@@ -274,18 +270,6 @@ internal sealed class Ground
     {
         this.view = view;
         Walls.Add(this);
-        view.MouseEnter += (_, e) => Light(1, e);
-        view.PreviewMouseMove += (_, e) => { pointer = e.GetPosition(view); if (Shines) view.InvalidateVisual(); };
-        view.MouseLeave += (_, e) => Light(0, e);
-    }
-
-    private bool Shines => image is not null && (double)view.GetValue(Glow) > 0;
-
-    private void Light(double to, MouseEventArgs e)
-    {
-        if (image is null || !SystemParameters.ClientAreaAnimation) return;
-        if (to > 0) pointer = e.GetPosition(view);
-        view.BeginAnimation(Glow, new DoubleAnimation(to, TimeSpan.FromMilliseconds(to > 0 ? 160 : 240)));
     }
 
     /// <summary>Draws the card again when it is not where its glass was made for.</summary>
@@ -340,53 +324,33 @@ internal sealed class Ground
 #endif
         }
         if (image is null) g.Card(card, round, opacity);
-        else
-        {
-            g.DrawImage(image, card);
-            if (Shines) Shine(g, card, round);
-        }
+        else g.DrawImage(image, card);
     }
 
-    /// <summary>Measured on the glass of the Mac widgets: a white rim, a bent edge, and a middle through which most of the wallpaper is seen as it is.</summary>
+    /// <summary>The same glass as that of the Mac widgets, and as dark as there.</summary>
     public static BitmapSource Make(Scenery behind, double scale, Point origin, Rect card, double round, double opacity)
     {
         double x = Math.Round(origin.X + card.X * scale), y = Math.Round(origin.Y + card.Y * scale);
         int w = Math.Max(1, (int)Math.Round(card.Width * scale)), h = Math.Max(1, (int)Math.Round(card.Height * scale));
-        var light = Brightest(behind, x, y, w, h);
-        const double dark = 26 / 255.0, most = 0.56; // White text needs glass that is no brighter than this.
-        var tint = Math.Max(0.15 + 0.4 * opacity, light > most ? (light - most) / (light - dark) : 0);
-        var look = GlassLook.Night with { White = Math.Min(tint, 0.92), Edge = 18, Bend = 30, Color = 1.1, Shadow = 0, Rim = 0.9, Through = 0.75, Even = 0.5 };
+        var look = GlassLook.Card with { White = GlassLook.Cover(Light(behind, x, y, w, h), opacity / 0.62) };
         var bits = Core.Liquid.Draw(behind, w, h, x, y, scale, new(0, 0, w / scale, h / scale), round, null, 0, look);
         var image = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, bits, w * 4);
         image.Freeze();
         return image;
     }
 
-    /// <summary>The brightest part of an area, except for very small ones.</summary>
-    private static double Brightest(Scenery s, double x, double y, double w, double h)
+    /// <summary>The brighter part of an area, because the text can be anywhere on it.</summary>
+    private static double Light(Scenery s, double x, double y, double w, double h)
     {
         int left = Math.Clamp((int)((x - s.X) * s.K), 0, s.W - 1), right = Math.Clamp((int)((x + w - s.X) * s.K), left + 1, s.W);
         int top = Math.Clamp((int)((y - s.Y) * s.K), 0, s.H - 1), bottom = Math.Clamp((int)((y + h - s.Y) * s.K), top + 1, s.H);
         var counts = new int[256];
         for (var row = top; row < bottom; row++)
             for (var i = (row * s.W + left) * 4; i < (row * s.W + right) * 4; i += 4)
-                counts[(114 * s.Soft[i] + 587 * s.Soft[i + 1] + 299 * s.Soft[i + 2]) / 1000]++;
-        int rest = (right - left) * (bottom - top) / 20, value = 255;
+                counts[(114 * s.Clear[i] + 587 * s.Clear[i + 1] + 299 * s.Clear[i + 2]) / 1000]++;
+        int rest = (right - left) * (bottom - top) / 5, value = 255;
         while (value > 0 && (rest -= counts[value]) > 0) value--;
         return value / 255.0;
-    }
-
-    /// <summary>Soft light around the pointer, brighter on the edge that is close to it.</summary>
-    private void Shine(DrawingContext g, Rect card, double round)
-    {
-        var strength = (double)view.GetValue(Glow);
-        RadialGradientBrush Around(double reach, double alpha) => new(
-            Color.FromArgb((byte)(255 * alpha * strength), 255, 255, 255), Color.FromArgb(0, 255, 255, 255))
-        {
-            MappingMode = BrushMappingMode.Absolute, Center = pointer, GradientOrigin = pointer, RadiusX = reach, RadiusY = reach,
-        };
-        g.DrawRoundedRectangle(Around(150, 0.13), null, card, round, round);
-        g.DrawRoundedRectangle(null, new Pen(Around(110, 0.8), 1.2), Rect.Inflate(card, -0.6, -0.6), round - 0.6, round - 0.6);
     }
 
     /// <summary>The card gives way under a click and springs back.</summary>

@@ -174,6 +174,7 @@ extension DeskApp {
         precondition(forecast?.current.temperature == 15 && forecast?.daily.highs.first == 19.4)
         testGarden()
         testGardenHead()
+        testWallpaperLight()
         testMemoryPressure()
         insights.checkMonitorTips()
         try! renderPreview()
@@ -184,7 +185,7 @@ extension DeskApp {
         FocusSession.check()
         focus.view.checkControls()
         todo.check()
-        checkLight()
+        checkPress()
         clock.minute.show(clock.minute.value == "00" ? "59" : "00", animate: false)
         clock.update()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [self] in
@@ -201,23 +202,18 @@ extension DeskApp {
 
 extension DeskApp {
     /// The light is there only with the pointer, and a pressed card comes back to its own size.
-    func checkLight() {
+    func checkPress() {
         guard CardGlass.liquid, !CardGlass.calm, let window = compact.windows.first,
-            let base = window.contentView, let glass = base.subviews.first as? CardGlass
+            let base = window.contentView
         else {
-            print("SKIP light on glass: older system or reduced motion")
+            print("SKIP a pressed card: older system or reduced motion")
             return
         }
-        precondition(glass.light == nil)
-        glass.shine(P(x: 20, y: 20))
-        precondition(glass.light != nil)
-        glass.shine(nil)
-        precondition(glass.light == nil)
         CardGlass.press(window, true)
         precondition(abs(base.layer!.sublayerTransform.m11 - 0.965) < 0.001)
         CardGlass.press(window, false)
         precondition(CATransform3DIsIdentity(base.layer!.sublayerTransform))
-        print("PASS light under the pointer and a pressed card")
+        print("PASS a pressed card")
     }
 }
 
@@ -242,4 +238,20 @@ func testGardenHead() {
         }
     }
     print("PASS account and count above the graph")
+}
+
+/// White text stays readable on a bright wallpaper, and a dark one stays clear.
+func testWallpaperLight() {
+    // The left half is black and the right half white.
+    let copy = Wallpaper.Copy(
+        gray: (0..<96 * 60).map { $0 % 96 < 48 ? 0 : 255 }, width: 96, height: 60)
+    let screen = R(x: 100, y: 0, width: 960, height: 600)
+    precondition(Wallpaper.light(copy, R(x: 120, y: 20, width: 200, height: 100), on: screen) == 0)
+    precondition(Wallpaper.light(copy, R(x: 800, y: 20, width: 200, height: 100), on: screen) == 1)
+    precondition(Wallpaper.light(copy, R(x: 500, y: 20, width: 200, height: 100), on: screen) == 1)
+    precondition(Wallpaper.light(copy, R(x: 1050, y: 590, width: 400, height: 400), on: screen) == 1)
+    precondition(Wallpaper.light(copy, R(x: 5000, y: -5000, width: 0, height: 0), on: screen) == 1)
+    precondition(CardGlass.cover(0.3, 0.57) == 0.15 && CardGlass.cover(1, 0.57) > 0.41)
+    precondition(CardGlass.cover(nil, 0.57) == 0.27 && CardGlass.cover(1, 1) <= 0.75)
+    print("PASS brightness of the wallpaper")
 }

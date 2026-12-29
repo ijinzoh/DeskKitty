@@ -3574,7 +3574,7 @@ internal static class Suite
         int wide = ground.PixelWidth, tall = ground.PixelHeight;
         var bits = new byte[wide * tall * 4];
         ground.CopyPixels(bits, wide * 4, 0);
-        Ground.Stage = (Scenery.From(bits, wide, tall, 0, 0, 1, Ground.Blur * 3), new(x * 3, y * 3), 3);
+        Ground.Stage = (new(bits, bits, wide, tall, 0, 0, 1), new(x * 3, y * 3), 3);
         try
         {
             view.Width = w;
