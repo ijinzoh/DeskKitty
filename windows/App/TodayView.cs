@@ -79,9 +79,8 @@ internal sealed class TodayTile() : Tile("To do list")
         InvalidateVisual();
     }
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         double w = ActualWidth, h = ActualHeight;
         spots.Clear();
         overflow = 0;

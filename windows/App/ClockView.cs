@@ -75,7 +75,12 @@ internal sealed class ClockView : Tile
         double kx = ActualWidth / 418, ky = ActualHeight / 216;
         ground.Draw(g, new(0, 0, 200 * kx, 216 * ky), Round * kx, glass);
         other.Draw(g, new(218 * kx, 0, 200 * kx, 216 * ky), Round * kx, glass);
-        g.PushTransform(new ScaleTransform(kx, ky));
+        Ink(Write);
+    }
+
+    protected override void Write(DrawingContext g)
+    {
+        g.PushTransform(new ScaleTransform(ActualWidth / 418, ActualHeight / 216));
         Pair(g, 0, hour, oldHour, (double)GetValue(HourTurn));
         Pair(g, 218, minute, oldMinute, (double)GetValue(MinuteTurn));
         g.Pop();

@@ -101,6 +101,7 @@ internal sealed class TerminalView : Decorator
         DockPanel.SetDock(footer, Dock.Bottom);
         foreach (var e in new UIElement[] { header, rule, footer, prompt, log }) layout.Children.Add(e);
         var back = new Backdrop { Child = layout };
+        layout.Effect = Ground.Lift;
         Child = back;
 
         AutomationProperties.SetName(input, "Enter a command");
@@ -204,6 +205,7 @@ internal sealed class TerminalView : Decorator
         if (Expanded) { Collapse(); return; }
         Expanded = true;
         ((Backdrop)Child).Strength = 0.93;
+        layout.Effect = null; // The large one is nearly opaque and has a lot of text.
         window.Level = Level.Normal;
         window.Place(Large());
         window.Raise();
@@ -216,6 +218,7 @@ internal sealed class TerminalView : Decorator
         if (!Expanded) return;
         Expanded = false;
         ((Backdrop)Child).Strength = 0.62;
+        layout.Effect = Ground.Lift;
         window.Place(Compact);
         window.Level = Level.Desk;
         Refresh();

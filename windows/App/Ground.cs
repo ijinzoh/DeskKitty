@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeskKitty.Core;
@@ -163,7 +164,8 @@ internal static class Walls
     {
         if (fit == 2) return new(0, 0, wide, tall);
         if (fit == 1) return new(0, 0, w, h);
-        var k = fit switch { 0 => 1, 3 => Math.Min(wide / w, tall / h), _ => Math.Max(wide / w, tall / h) };
+        if (fit is 4 or 5) return DockArt.Fill(w, h, wide, tall);
+        var k = fit == 0 ? 1 : Math.Min(wide / w, tall / h);
         return new((wide - w * k) / 2, (tall - h * k) / 2, w * k, h * k);
     }
 
@@ -248,6 +250,15 @@ internal sealed class Ground
 {
     /// <summary>The corners of every card.</summary>
     public const double Round = 20;
+    /// <summary>The shadow of what is written on the glass.</summary>
+    public static readonly Effect Lift = Shadow();
+
+    private static Effect Shadow()
+    {
+        var shadow = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 0.5, Direction = 270, Opacity = 0.55, Color = Colors.Black };
+        shadow.Freeze();
+        return shadow;
+    }
 
     private readonly FrameworkElement view;
     private object? made;

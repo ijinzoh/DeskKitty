@@ -100,9 +100,8 @@ internal sealed class FocusView : Tile
         InvalidateVisual();
     }
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         var k = Unit;
         var mid = ActualHeight / 2;
         var width = g.Label(Session.Label, 20 * k, mid - 21 * k, 12 * k, FontWeights.SemiBold, Session.Resting ? 0xa7ffdb : 0xffbfab);

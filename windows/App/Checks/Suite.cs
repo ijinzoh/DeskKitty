@@ -101,6 +101,7 @@ internal static class Suite
                 Widgets("pomodoro buttons", () => Pomodoro(kitty));
                 Preview("reading files for the preview", PreviewReads);
                 Preview("preview in File Explorer", () => PreviewExplorer(kitty));
+                Bar("places of the wallpaper", WallpaperPlaces);
                 Bar("top bar", () => WithApplication(w => TopBarWorks(kitty, w)));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
@@ -249,7 +250,8 @@ internal static class Suite
     {
         // Where Windows puts a picture of 200 x 100 on a monitor of 400 x 400.
         Check(Walls.Place(0, 200, 100, 400, 400) == new Rect(100, 150, 200, 100) && Walls.Place(2, 200, 100, 400, 400) == new Rect(0, 0, 400, 400)
-            && Walls.Place(3, 200, 100, 400, 400) == new Rect(0, 100, 400, 200) && Walls.Place(4, 200, 100, 400, 400) == new Rect(-200, 0, 800, 400), "places of a wallpaper");
+            && Walls.Place(3, 200, 100, 400, 400) == new Rect(0, 100, 400, 200) && Walls.Place(4, 200, 100, 400, 400) == new Rect(-200, 0, 800, 400)
+            && Walls.Place(4, 100, 250, 400, 400) == new Rect(0, -200, 400, 1000), "places of a wallpaper");
         Piece[] keys = [.. Pieces.All.Where(Settings.Now.Shows)];
         void Rest() { Wait(0.4); Wait(8, () => !Walls.Busy); Wait(0.3); }
         void Wallpaper(string name, Action<DrawingContext> paint)
@@ -2137,6 +2139,67 @@ internal static class Suite
         var image = new RenderTargetBitmap(part * 3, h * 6 + 12, 96, 96, PixelFormats.Pbgra32);
         image.Render(visual);
         Save(image, name);
+    }
+
+    /// <summary>The glass shows the wallpaper where Windows really puts it.</summary>
+    private static void WallpaperPlaces()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", true);
+        if (key is null) return;
+        var (path, style) = (key.GetValue("WallPaper") as string ?? "", key.GetValue("WallpaperStyle") as string ?? "10");
+        var (_, _, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
+        // Dark up to the middle and light after it, read beside the widgets, windows and icons of the desktop.
+        static int Border(List<byte> line)
+        {
+            int best = -1, at = 0, right = line.Count(v => v > 127);
+            for (var i = 0; i <= line.Count; i++)
+            {
+                if (right > best) (best, at) = (right, i);
+                if (i < line.Count) right += line[i] > 127 ? -1 : 1;
+            }
+            return at;
+        }
+        foreach (var (name, number, fit, wide, tall, down) in new[]
+        {
+            ("fill, tall", "10", 4, 1600, 1400, true), ("fill, wide", "10", 4, 2400, 900, false), ("fit, tall", "6", 3, 1600, 1400, true),
+            ("fit, wide", "6", 3, 2400, 900, true), ("center, large", "0", 0, 2300, 1500, true), ("all monitors, tall", "22", 5, 1600, 1400, true),
+        })
+        {
+            var visual = new DrawingVisual();
+            using (var g = visual.RenderOpen())
+            {
+                g.DrawRectangle(Brushes.Black, null, new(0, 0, wide, tall));
+                g.DrawRectangle(Brushes.White, null, down ? new(0, tall / 2, wide, tall) : new(wide / 2, 0, wide, tall));
+            }
+            var image = new RenderTargetBitmap(wide, tall, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
+            var file = $"place-{number}-{wide}";
+            Save(image, file);
+            key.SetValue("WallpaperStyle", number);
+            SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, file + ".png")), 3);
+            var place = Walls.Place(fit, wide, tall, w, h);
+            var expected = down ? place.Y + place.Height / 2 : place.X + place.Width / 2;
+            var seen = 0;
+            Wait(6, () =>
+            {
+                var found = new List<int>();
+                // The last columns are right of the widgets, and the rows are above the taskbar.
+                for (var i = 0; i < 9; i++)
+                {
+                    var line = down ? Shot.Read((int)(w * 0.985) + i * 2, 0, 1, (int)(h * 0.94)) : Shot.Read(0, (int)(h * 0.90) + i * 3, w, 1);
+                    if (line is null) return true;
+                    found.Add(Border([.. Enumerable.Range(0, line.Length / 4).Select(n => line[n * 4 + 1])]));
+                }
+                found.Sort();
+                seen = found[4];
+                return Math.Abs(seen - expected) <= 1.5;
+            });
+            Check(Math.Abs(seen - expected) <= 1.5, $"wallpaper, {name}: the middle is at {seen}, expected {expected:0.0}");
+            Say($"  wallpaper, {name}: the middle is at {seen}, expected {expected:0.0}");
+        }
+        key.SetValue("WallpaperStyle", style);
+        SystemParametersInfoW(20, 0, path, 3);
+        Wait(2);
     }
 
     /// <summary>On a light wallpaper the text is dark.</summary>

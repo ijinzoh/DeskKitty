@@ -250,11 +250,14 @@ internal static class DockArt
         }
     }
 
-    /// <summary>How Windows fills a monitor with a picture by default: no empty edges, cut on two sides.</summary>
+    /// <summary>
+    /// How Windows fills a monitor with a picture by default: no empty edges, cut on two sides. Of a tall picture
+    /// it cuts a third above and the rest below, because the upper part is usually the more important one.
+    /// </summary>
     public static Rect Fill(double w, double h, double wide, double tall)
     {
         var k = Math.Max(wide / w, tall / h);
-        return new((wide - w * k) / 2, (tall - h * k) / 2, w * k, h * k);
+        return new((wide - w * k) / 2, (tall - h * k) / 3, w * k, h * k);
     }
 
     /// <summary>Returns true when the wallpaper or the monitor is different from the last time.</summary>

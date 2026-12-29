@@ -111,8 +111,13 @@ internal sealed class ShelfView : Tile
 
     protected override void OnRender(DrawingContext g)
     {
+        ground.Draw(g, Bounds, Ground.Round * Math.Min(1, Unit), 0.66);
+        Ink(Write);
+    }
+
+    protected override void Write(DrawingContext g)
+    {
         var k = Unit;
-        ground.Draw(g, Bounds, Ground.Round * Math.Min(1, k), 0.66);
         g.PushTransform(new ScaleTransform(k, k));
         if (Horizontal)
         {

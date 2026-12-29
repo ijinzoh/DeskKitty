@@ -15,6 +15,7 @@ internal abstract class Tile : FrameworkElement
 {
     private bool pressed;
     protected readonly Ground ground;
+    private readonly DrawingVisual ink = new();
     public Action? Clicked { get; set; }
     public Action? Menu { get; set; }
 
@@ -23,6 +24,27 @@ internal abstract class Tile : FrameworkElement
         AutomationProperties.SetName(this, name);
         ground = new(this);
         Cursor = Cursors.Hand;
+        AddVisualChild(ink);
+    }
+
+    protected override int VisualChildrenCount => 1;
+    protected override Visual GetVisualChild(int index) => ink;
+
+    protected override void OnRender(DrawingContext g)
+    {
+        ground.Draw(g, Bounds);
+        Ink(Write);
+    }
+
+    /// <summary>What is written on the glass.</summary>
+    protected virtual void Write(DrawingContext g) { }
+
+    /// <summary>Draws above the glass, with the soft shadow that keeps white text readable on a bright wallpaper.</summary>
+    protected void OnGlass(Action<DrawingContext> write)
+    {
+        ink.Effect ??= Ground.Lift;
+        using var g = ink.RenderOpen();
+        write(g);
     }
 
     /// <summary>A card that does one thing as a whole gives way under a click.</summary>
@@ -68,9 +90,8 @@ internal sealed class WeatherTile() : Tile("날씨")
 {
     public Conditions? Weather;
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         var k = Math.Min(Math.Min(ActualWidth / 142, ActualHeight / 72),
             Math.Max(1, Math.Min(ActualWidth / (142 * 1.18), ActualHeight / (72 * 1.45))));
         g.PushTransform(new ScaleTransform(k, k));
@@ -99,9 +120,8 @@ internal sealed class CalendarTile() : Tile("달력")
 {
     public DateTime Day = DateTime.Today;
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         var wide = ActualWidth >= 248;
         double rw = wide ? 248 : 158, rh = wide ? 62 : 78;
         var k = Math.Min(Math.Min(ActualWidth / rw, ActualHeight / rh),
@@ -155,9 +175,8 @@ internal sealed class TodoTile() : Tile("일정")
     public TodoList List = new();
     public int Mode = TodoList.Automatic;
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         double w = ActualWidth, h = ActualHeight;
         var open = List.Open;
         if (h < 118)
@@ -226,9 +245,8 @@ internal sealed class MonitorTile() : Tile("시스템 모니터")
         Pressure.Normal => 0x64e5a1, Pressure.Warning => 0xffd45e, Pressure.Critical => 0xff686e, _ => 0xbabec7,
     };
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         var k = Math.Min(Math.Min(ActualWidth / 168, ActualHeight / 104),
             Math.Max(1, Math.Min(ActualWidth / 210, ActualHeight / 138)));
         g.PushTransform(new ScaleTransform(k, k));
@@ -259,9 +277,8 @@ internal sealed class GardenTile() : Tile("GitHub 잔디")
     public DateTime Today = DateTime.Today;
     public string? Account;
 
-    protected override void OnRender(DrawingContext g)
+    protected override void Write(DrawingContext g)
     {
-        ground.Draw(g, Bounds);
         var k = Math.Min(Math.Min(ActualWidth / 244, ActualHeight / 104),
             Math.Max(1, Math.Min(ActualWidth / 305, ActualHeight / 138)));
         g.PushTransform(new ScaleTransform(k, k));
