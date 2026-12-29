@@ -1641,6 +1641,7 @@ internal static class Suite
             // Another window, and the switch in the menu.
             Key(0x20);
             Wait(3, () => PreviewWindow.Shown == first);
+            if (PreviewWindow.Shown != first) Stolen();
             Check(PreviewWindow.Shown == first, $"open again after a name was written: {PreviewWindow.Shown}");
             WithApplication(_ => Check(PreviewWindow.Shown is null && kitty.PreviewKeys.Held == "", $"another application closes it, {kitty.PreviewKeys.Held}"));
             Native.SetForegroundWindow(window);
