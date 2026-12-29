@@ -100,6 +100,30 @@ internal sealed class PreviewKeys(DockFiles files)
         Look();
     }
 
+    /// <summary>
+    /// Called once a second. Windows does not always tell that a window came back to the front, for example after
+    /// a page of Windows itself closed, and the space bar would do nothing until the next click.
+    /// </summary>
+    public void Check()
+    {
+        if (window is null || settle.IsEnabled || Native.GetForegroundWindow() is not (not 0 and var now) || now == front) return;
+        Note($"found {now:x} in front instead of {front:x}");
+        front = now;
+        looks = 0;
+        Again();
+        Look();
+    }
+
+#if DESKKITTY_TESTS
+    /// <summary>As if another window were in front and Windows had not told that it is gone.</summary>
+    public void Miss()
+    {
+        settle.Stop();
+        front = 1;
+        Look();
+    }
+#endif
+
     /// <summary>The keyboard, the window in front or the preview is another one than before.</summary>
     private void Look()
     {

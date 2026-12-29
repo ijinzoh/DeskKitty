@@ -171,6 +171,7 @@ internal sealed partial class Kitty
 
     private void Refresh()
     {
+        previewKeys.Check();
         CheckDisplays();
         var now = DateTime.Now;
         Clock.Show(now, true);

@@ -1438,6 +1438,13 @@ internal static class Suite
             Say($"    now {DateTime.Now:ss.fff}, front {Native.GetForegroundWindow():x}, list {ExplorerView.List(Native.GetForegroundWindow()):x}");
             PreviewKeys.Notes.Clear();
             Check(selected == first && kitty.PreviewKeys.Held == "32", "Explorer tells the selected file, and the space bar is held");
+            if (Native.GetForegroundWindow() == window)
+            {
+                kitty.PreviewKeys.Miss();
+                Check(kitty.PreviewKeys.Held == "", "no key is held for another window");
+                Wait(4, () => kitty.PreviewKeys.Held == "32");
+                Check(kitty.PreviewKeys.Held == "32" || Native.GetForegroundWindow() != window, "the space bar is held again without a call from Windows");
+            }
 
             var clock = Stopwatch.StartNew();
             keybd_event(0x20, 0, 0, 0);
