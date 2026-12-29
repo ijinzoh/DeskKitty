@@ -288,14 +288,18 @@ internal sealed class PreviewWindow : WidgetWindow
             var page = window.Page;
             var body = new Rect(Bubble.Shade, Bubble.Shade, page.Width + 2 * Inside, page.Height + Head + 2 * Inside);
             double wide = body.Right + Bubble.Shade, tall = body.Bottom + Bubble.Shade;
-            // Every pixel of glass is computed, so there is none behind the contents. The parts meet between two pixels.
+            // Every pixel of glass is computed, so there is none behind a photo or a page. The parts meet between two pixels.
             double from = Math.Ceiling((page.X + Round) * scale) / scale, to = Math.Floor((page.Right - Round) * scale) / scale;
             double upper = Math.Ceiling((page.Y + 1) * scale) / scale, lower = Math.Floor((page.Bottom - 1) * scale) / scale;
             void Part(Pane pane, double x0, double y0, double x1, double y1) => pane.Draw(g, window.behind, new(x, y), scale, body, Round, null, GlassLook.Page, new(x0, y0, x1 - x0, y1 - y0));
-            Part(left, 0, 0, from, tall);
-            Part(right, to, 0, wide, tall);
-            Part(top, from, 0, to, upper);
-            Part(bottom, from, lower, to, tall);
+            if (file.Kind == PreviewKind.Other) Part(left, 0, 0, wide, tall); // An icon lies on the glass itself.
+            else
+            {
+                Part(left, 0, 0, from, tall);
+                Part(right, to, 0, wide, tall);
+                Part(top, from, 0, to, upper);
+                Part(bottom, from, lower, to, tall);
+            }
 
             var middle = body.Y + Inside + Head / 2 - 2;
             var label = Paint.Text("Enter로 열기", 12.5, FontWeights.SemiBold, Paint.Brush(Blue));

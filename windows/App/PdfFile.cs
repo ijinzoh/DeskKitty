@@ -55,7 +55,11 @@ internal sealed class PdfFile : IDisposable
         return picture;
     }
 
-    public void Dispose() => file.Dispose();
+    public void Dispose()
+    {
+        file.Dispose();
+        Marshal.ReleaseComObject(document);
+    }
 
     // The usual way to wait belongs to a library that is not a part of every Windows.
 
