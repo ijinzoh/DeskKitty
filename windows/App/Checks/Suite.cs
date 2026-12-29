@@ -427,8 +427,13 @@ internal static class Suite
             if (Menu is { IsOpen: true } menu)
             {
                 var group = Group(menu.Items, "위젯 관리");
-                SetCursorPos(Pixel(group, 60, 12).X, Pixel(group, 60, 12).Y);
-                Wait(0.9);
+                // A hand moves a little all the time. Windows can miss one jump of the pointer.
+                for (var i = 0; i < 10 && !group.IsSubmenuOpen; i++)
+                {
+                    SetCursorPos(Pixel(group, 60 + i % 2 * 3, 12).X, Pixel(group, 60, 12).Y);
+                    Wait(0.9, () => group.IsSubmenuOpen);
+                }
+                Wait(0.3);
                 Check(group.IsSubmenuOpen, $"{when}: submenu opens");
                 Screen(raised ? "09-menu-raised" : "09-menu");
                 Click(new() { X = 500, Y = 900 });
