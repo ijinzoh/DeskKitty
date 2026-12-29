@@ -16,13 +16,19 @@ internal sealed class ClockView : Tile
     private static readonly Dictionary<char, Geometry> Digits = [];
     private string hour = "", minute = "", oldHour = "", oldMinute = "";
     private double glass = 0.65;
+    private const double Round = 23;
+    private readonly Ground other;
 
     private static DependencyProperty Register(string name) => DependencyProperty.Register(
         name, typeof(double), typeof(ClockView), new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public ClockView() : base("시계") => Cursor = null;
+    public ClockView() : base("시계")
+    {
+        Cursor = null;
+        other = new(this);
+    }
 
-    public double Glass
+    public double Opaque
     {
         get => glass;
         set { glass = value; InvalidateVisual(); }
@@ -66,7 +72,10 @@ internal sealed class ClockView : Tile
     protected override void OnRender(DrawingContext g)
     {
         if (hour.Length == 0) return;
-        g.PushTransform(new ScaleTransform(ActualWidth / 418, ActualHeight / 216));
+        double kx = ActualWidth / 418, ky = ActualHeight / 216;
+        ground.Draw(g, new(0, 0, 200 * kx, 216 * ky), Round * kx, glass);
+        other.Draw(g, new(218 * kx, 0, 200 * kx, 216 * ky), Round * kx, glass);
+        g.PushTransform(new ScaleTransform(kx, ky));
         Pair(g, 0, hour, oldHour, (double)GetValue(HourTurn));
         Pair(g, 218, minute, oldMinute, (double)GetValue(MinuteTurn));
         g.Pop();
@@ -75,7 +84,6 @@ internal sealed class ClockView : Tile
     private void Pair(DrawingContext g, double x, string now, string old, double t)
     {
         g.PushTransform(new TranslateTransform(x, 0));
-        g.Card(new(0, 0, 200, 216), 25, glass);
         void Draw(string value, Rect clip, double squash)
         {
             if (value.Length != 2 || clip.Height <= 0 || squash <= 0.001) return;

@@ -33,7 +33,7 @@ enum WidgetPreview {
             ctx.scaleBy(x: frame.width / 418, y: frame.height / 216)
             for (i, value) in ["09", "41"].enumerated() {
                 let x = CGFloat(i) * 218
-                glass(R(x: x, y: 0, width: 200, height: 216), radius: 25)
+                glass(R(x: x, y: 0, width: 200, height: 216), radius: flipRadius)
                 for top in [true, false] {
                     ctx.draw(face(value, top: top), in: R(x: x, y: top ? 108 : 0, width: 200, height: 108))
                 }

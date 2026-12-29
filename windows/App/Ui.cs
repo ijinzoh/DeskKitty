@@ -205,9 +205,14 @@ internal static class Picker
 /// <summary>Dark rounded background for windows with real controls.</summary>
 internal sealed class Backdrop : Decorator
 {
-    public double Radius { get; init; } = 17;
+    private readonly Ground ground;
+    public Backdrop() => ground = new(this);
+    public double Radius { get; init; } = Ground.Round;
     public double Strength { get; set; } = 0.62;
-    protected override void OnRender(DrawingContext g) => g.Card(new(0, 0, ActualWidth, ActualHeight), Radius, Strength);
+    protected override void OnRender(DrawingContext g) => ground.Draw(g, new(0, 0, ActualWidth, ActualHeight), Radius, Strength);
+#if DESKKITTY_TESTS
+    public Ground Glass => ground;
+#endif
 }
 
 internal sealed class IconButton : Button

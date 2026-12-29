@@ -87,6 +87,7 @@ internal static class Suite
             if (kitty is not null)
             {
                 Widgets("weather, calendar and to-dos separately", () => Separately(kitty));
+                Widgets("glass", () => Glassy(kitty));
                 Widgets("windows stay between the desktop and applications", () => WithApplication(w => Layers(kitty, w)));
                 Widgets("mouse and keyboard", () => WithApplication(w => Hands(kitty, w)));
                 Widgets("to-do categories", () => Categories(kitty));
@@ -218,6 +219,91 @@ internal static class Suite
             Check(kitty.Window(key).IsVisible && Pieces.Kinds.All(k => kitty.Frames[k] == before[k]), $"{name} on again");
         }
         Placed(kitty);
+    }
+
+    // Glass
+
+    private static Ground GlassOf(Kitty kitty, Piece key)
+    {
+        static Ground? Find(DependencyObject at) => at switch
+        {
+            Tile tile => tile.Glass,
+            Backdrop back => back.Glass,
+            _ => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(at)).Select(i => Find(VisualTreeHelper.GetChild(at, i))).FirstOrDefault(g => g is not null),
+        };
+        return Find((FrameworkElement)kitty.Window(key).Content)!;
+    }
+
+    private static double Brightness(BitmapSource image)
+    {
+        int w = image.PixelWidth, h = image.PixelHeight;
+        var bits = new byte[w * h * 4];
+        image.CopyPixels(bits, w * 4, 0);
+        var middle = (h / 2 * w + w / 2) * 4;
+        return (0.114 * bits[middle] + 0.587 * bits[middle + 1] + 0.299 * bits[middle + 2]) / 255;
+    }
+
+    /// <summary>The widgets are glass with the wallpaper behind them, and glass at rest costs nothing.</summary>
+    private static void Glassy(Kitty kitty)
+    {
+        // Where Windows puts a picture of 200 x 100 on a monitor of 400 x 400.
+        Check(Walls.Place(0, 200, 100, 400, 400) == new Rect(100, 150, 200, 100) && Walls.Place(2, 200, 100, 400, 400) == new Rect(0, 0, 400, 400)
+            && Walls.Place(3, 200, 100, 400, 400) == new Rect(0, 100, 400, 200) && Walls.Place(4, 200, 100, 400, 400) == new Rect(-200, 0, 800, 400), "places of a wallpaper");
+        Piece[] keys = [.. Pieces.All.Where(Settings.Now.Shows)];
+        void Rest() { Wait(0.4); Wait(8, () => !Walls.Busy); Wait(0.3); }
+        void Wallpaper(string name, Action<DrawingContext> paint)
+        {
+            var visual = new DrawingVisual();
+            using (var g = visual.RenderOpen()) paint(g);
+            var image = new RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
+            Save(image, name);
+            var version = Walls.Version;
+            SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, name + ".png")), 3);
+            Wait(12, () => Walls.Version != version);
+            Check(Walls.Version != version, $"{name} is noticed");
+            Rest();
+        }
+        Rest();
+        foreach (var key in keys) Check(GlassOf(kitty, key).Liquid, $"{key} is glass");
+        using var registry = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+        var before = registry?.GetValue("WallPaper") as string ?? "";
+        Ground.Times.Clear();
+        Wallpaper("white-wallpaper", g => g.DrawRectangle(Brushes.White, null, new(0, 0, 1600, 900)));
+        foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.42, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
+        Screen("02-glass-white");
+        Wallpaper("colorful-wallpaper", g =>
+        {
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x17, 0x3a, 0x5e), Color.FromRgb(0xd9, 0x8f, 0x6a), 35), null, new(0, 0, 1600, 900));
+            foreach (var (y, color) in new[] { (260, 0x2f5f86), (430, 0x4f9d90), (600, 0xe2a878), (760, 0x1a2a4c) })
+                g.DrawGeometry(Paint.Brush(color), null, Geometry.Parse($"M0,{y} C250,{y - 190} 420,{y + 150} 760,{y - 20} S1250,{y - 170} 1600,{y + 60} V900 H0 Z"));
+        });
+        Screen("02-glass-colorful");
+        Say($"  GLASS {Ground.Times.Count} pictures, {Ground.Times.Average():0.0} ms on average, {Ground.Times.Max():0.0} ms at most");
+
+        // Many small steps end in one new picture.
+        var box = kitty.Window(Piece.Weather).Frame;
+        var count = Ground.Times.Count;
+        for (var i = 1; i <= 20; i++) { kitty.Put(Piece.Weather, box with { X = box.X + i }); Wait(0.01); }
+        Rest();
+        Check(Ground.Times.Count - count is >= 1 and <= 4, $"{Ground.Times.Count - count} pictures for a widget that moved");
+        kitty.Put(Piece.Weather, box);
+        Rest();
+        count = Ground.Times.Count;
+        Wait(5.5);
+        Check(Ground.Times.Count == count && Walls.Kept == 0, $"at rest: {Ground.Times.Count - count} pictures, {Walls.Kept} wallpapers in memory");
+        Ground.Press(kitty.Weather, true);
+        Wait(0.2);
+        Check(((ScaleTransform)kitty.Weather.RenderTransform).ScaleX < 0.97, "a card gives way under a click");
+        Ground.Press(kitty.Weather, false);
+        Wait(0.7);
+        Check(Math.Abs(((ScaleTransform)kitty.Weather.RenderTransform).ScaleX - 1) < 0.001, "and springs back");
+
+        var last = Walls.Version;
+        SystemParametersInfoW(20, 0, before, 3);
+        Wait(12, () => Walls.Version != last);
+        Rest();
+        Check(keys.All(k => GlassOf(kitty, k).Liquid), "glass with the first wallpaper again");
     }
 
     // Order
@@ -3545,7 +3631,7 @@ internal static class Suite
             Add(new TodoTile(), 184, 124, 250);
             Add(new TodoTile { List = stress, Mode = 1 }, 184, 124, 250);
             Add(new TodoTile { List = stress }, 164, 82, 250);
-            Add(new GardenTile(), 250, 138, 250);
+            Add(new GardenTile { Garden = Samples.Garden(day), Today = day, Account = "a-very-long-name-with-thirty-nine-signs" }, 250, 138, 250);
             var grouped = new TodoList();
             Samples.Group(grouped);
             grouped.Add("분류 없는 일");

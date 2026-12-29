@@ -35,6 +35,8 @@ internal sealed class TodayTile() : Tile("To do list")
     public Action<TodoItem>? Checked { get; set; }
     public Action<Part>? Pressed { get; set; }
 
+    protected override bool Springs => false;
+
     private const double Top = 36, Bottom = 9, HeadRow = 27, ItemRow = 21, Gap = 4, Arrow = 24;
     private const int Loose = 0xd5d9e4;
     private readonly Dictionary<object, Rect> spots = [];
@@ -79,7 +81,7 @@ internal sealed class TodayTile() : Tile("To do list")
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         double w = ActualWidth, h = ActualHeight;
         spots.Clear();
         overflow = 0;

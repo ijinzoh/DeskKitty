@@ -48,7 +48,7 @@ internal static class Paint
     /// Desktop widgets cannot blur the wallpaper without losing their corners, so the dark tint is
     /// a little stronger than on macOS to keep white text readable on bright pictures.
     /// </summary>
-    public static void Card(this DrawingContext g, Rect r, double radius = 17, double opacity = 0.62)
+    public static void Card(this DrawingContext g, Rect r, double radius = Ground.Round, double opacity = 0.62)
     {
         var key = ((int)Math.Round(opacity * 100), 0, true);
         if (!Gradients.TryGetValue(key, out var fill))
@@ -70,6 +70,9 @@ internal static class Paint
             value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(font ?? Font, FontStyles.Normal, weight, FontStretches.Normal), size, tint, null,
             TextFormattingMode.Ideal, 1.25);
+
+    public static double Wide(string value, double size, FontWeight weight) =>
+        value == "" ? 0 : Text(value, size, weight, Brush(White)).Width;
 
     /// <summary>Draw text centered vertically on <paramref name="y"/>. Returns its width.</summary>
     public static double Label(

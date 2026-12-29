@@ -29,6 +29,7 @@ internal sealed class ShelfView : Tile
 
     public ShelfView() : base("폴더 보관함") => AllowDrop = true;
 
+    protected override bool Springs => false;
     private Extent Design => DefaultLayout.ShelfSize(Horizontal ? ShelfPlace.BottomRight : ShelfPlace.RightColumn, Entries.Count);
     private double Unit => Math.Min(ActualWidth / Design.W, ActualHeight / Design.H);
 
@@ -111,7 +112,7 @@ internal sealed class ShelfView : Tile
     protected override void OnRender(DrawingContext g)
     {
         var k = Unit;
-        g.Card(Bounds, (Horizontal ? 22 : 23) * k, 0.66);
+        ground.Draw(g, Bounds, Ground.Round * Math.Min(1, k), 0.66);
         g.PushTransform(new ScaleTransform(k, k));
         var icon = Shell.FolderIcon(128);
         if (Horizontal)

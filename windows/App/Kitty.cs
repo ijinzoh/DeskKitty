@@ -32,7 +32,7 @@ internal sealed partial class Kitty
     private readonly PreviewKeys previewKeys;
     private TodoWindow? todoWindow, dailyWindow;
     private Tray? tray;
-    private DateTime scanDue;
+    private DateTime scanDue, wallDue;
     private bool stopped;
 
     public ClockView Clock { get; } = new();
@@ -155,6 +155,7 @@ internal sealed partial class Kitty
     private void PreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => Later(() =>
     {
         tray?.Recolor();
+        wallDue = default;
         settle.Start();
     });
 
@@ -192,6 +193,11 @@ internal sealed partial class Kitty
         }
         Online.Refresh();
         Desk.Sync();
+        if (now >= wallDue)
+        {
+            wallDue = now.AddSeconds(5);
+            Walls.Look();
+        }
     }
 
     private void ShowLoad()
@@ -227,7 +233,7 @@ internal sealed partial class Kitty
     {
         if (editor.Active) return;
         LoadFolders();
-        Clock.Glass = S.Glass / 100.0;
+        Clock.Opaque = S.Glass / 100.0;
         Clock.Show(DateTime.Now, false);
         Todo.List = todos;
         Todo.Mode = S.TodoMode;

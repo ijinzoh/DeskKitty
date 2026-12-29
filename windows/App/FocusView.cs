@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using DeskKitty.Core;
 
@@ -24,6 +25,19 @@ internal sealed class FocusView : Tile
         Cursor = null;
         timer.Tick += (_, _) => Update(DateTime.UtcNow);
         Update(DateTime.UtcNow);
+    }
+
+    private static readonly DependencyProperty Ears = DependencyProperty.Register(
+        nameof(Ears), typeof(double), typeof(FocusView), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>The head shakes its ears once. The symbol on it stands still.</summary>
+    private void Twitch()
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var turn = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(500), FillBehavior = FillBehavior.Stop };
+        foreach (var (at, angle) in new[] { (0.25, -7.0), (0.55, 6), (0.8, -2), (1, 0) })
+            turn.KeyFrames.Add(new EasingDoubleKeyFrame(angle, KeyTime.FromPercent(at), new SineEase { EasingMode = EasingMode.EaseInOut }));
+        BeginAnimation(Ears, turn);
     }
 
     private double Unit => Math.Min(ActualWidth / 264, ActualHeight / 84);
@@ -57,6 +71,7 @@ internal sealed class FocusView : Tile
     {
         if (next == hover) return;
         hover = next;
+        if (next == 1) Twitch();
         Cursor = next >= 0 ? Cursors.Hand : null;
         ToolTip = next < 0 ? null : next == 1 ? Session.Action : Names[next];
         InvalidateVisual();
@@ -87,7 +102,7 @@ internal sealed class FocusView : Tile
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         var k = Unit;
         var mid = ActualHeight / 2;
         var width = g.Label(Session.Label, 20 * k, mid - 21 * k, 12 * k, FontWeights.SemiBold, Session.Resting ? 0xa7ffdb : 0xffbfab);
@@ -103,7 +118,12 @@ internal sealed class FocusView : Tile
             var r = Button(i);
             var alpha = (i == 1 ? 0.18 : 0) + (hover == i ? 0.14 : 0);
             double x = r.X + r.Width / 2, y = r.Y + r.Height * Level(i);
-            if (i == 1) g.Head(x, y, r.Height, alpha);
+            if (i == 1)
+            {
+                g.PushTransform(new RotateTransform((double)GetValue(Ears), x, r.Bottom - r.Height * 0.1));
+                g.Head(x, y, r.Height, alpha);
+                g.Pop();
+            }
             else if (alpha > 0) g.DrawEllipse(Paint.Brush(Paint.White, alpha), null, new(x, y), r.Width / 2, r.Height / 2);
             g.Draw(icons[i], x, y, r.Width * (i == 1 ? 0.45 : 0.56), i != 0, stroke: 2.1);
         }

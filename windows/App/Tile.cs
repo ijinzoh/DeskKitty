@@ -14,14 +14,22 @@ namespace DeskKitty;
 internal abstract class Tile : FrameworkElement
 {
     private bool pressed;
+    protected readonly Ground ground;
     public Action? Clicked { get; set; }
     public Action? Menu { get; set; }
 
     protected Tile(string name)
     {
         AutomationProperties.SetName(this, name);
+        ground = new(this);
         Cursor = Cursors.Hand;
     }
+
+    /// <summary>A card that does one thing as a whole gives way under a click.</summary>
+    protected virtual bool Springs => true;
+#if DESKKITTY_TESTS
+    public Ground Glass => ground;
+#endif
 
     protected Rect Bounds => new(0, 0, ActualWidth, ActualHeight);
     protected override Size MeasureOverride(Size available) => new(0, 0);
@@ -30,6 +38,7 @@ internal abstract class Tile : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         pressed = true;
+        if (Clicked is not null && Springs) Ground.Press(this, true);
         CaptureMouse();
         e.Handled = true;
     }
@@ -38,6 +47,7 @@ internal abstract class Tile : FrameworkElement
     {
         var click = pressed && Bounds.Contains(e.GetPosition(this));
         pressed = false;
+        if (Springs) Ground.Press(this, false);
         ReleaseMouseCapture();
         e.Handled = true;
         if (click) OnClick(e.GetPosition(this));
@@ -60,7 +70,7 @@ internal sealed class WeatherTile() : Tile("날씨")
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         var k = Math.Min(Math.Min(ActualWidth / 142, ActualHeight / 72),
             Math.Max(1, Math.Min(ActualWidth / (142 * 1.18), ActualHeight / (72 * 1.45))));
         g.PushTransform(new ScaleTransform(k, k));
@@ -91,7 +101,7 @@ internal sealed class CalendarTile() : Tile("달력")
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         var wide = ActualWidth >= 248;
         double rw = wide ? 248 : 158, rh = wide ? 62 : 78;
         var k = Math.Min(Math.Min(ActualWidth / rw, ActualHeight / rh),
@@ -147,7 +157,7 @@ internal sealed class TodoTile() : Tile("일정")
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         double w = ActualWidth, h = ActualHeight;
         var open = List.Open;
         if (h < 118)
@@ -218,7 +228,7 @@ internal sealed class MonitorTile() : Tile("시스템 모니터")
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         var k = Math.Min(Math.Min(ActualWidth / 168, ActualHeight / 104),
             Math.Max(1, Math.Min(ActualWidth / 210, ActualHeight / 138)));
         g.PushTransform(new ScaleTransform(k, k));
@@ -251,7 +261,7 @@ internal sealed class GardenTile() : Tile("GitHub 잔디")
 
     protected override void OnRender(DrawingContext g)
     {
-        g.Card(Bounds);
+        ground.Draw(g, Bounds);
         var k = Math.Min(Math.Min(ActualWidth / 244, ActualHeight / 104),
             Math.Max(1, Math.Min(ActualWidth / 305, ActualHeight / 138)));
         g.PushTransform(new ScaleTransform(k, k));
@@ -263,16 +273,24 @@ internal sealed class GardenTile() : Tile("GitHub 잔디")
         g.Pop();
         foreach (var (x, y) in new[] { (18.0, head - 6.5), (18.0, head + 6.5), (29.5, head - 5) })
             g.DrawEllipse(Paint.Brush(mint), null, new(x, y), 2.4, 2.4);
-        var title = g.Label("GitHub", 39, head, 14, FontWeights.Bold);
+        // The account and today's count share this line. A long name loses its end before it runs into the count.
+        var name = string.IsNullOrEmpty(Account) ? "GitHub" : Account!;
         if (Garden is null)
         {
+            g.Label(name, 39, head, 14, FontWeights.Bold, max: Math.Max(30, w - 16 - 39));
             g.Label(Stale ? "다시 연결하는 중…" : "기여 기록을 불러오는 중…", 16, h * 0.6, 12, FontWeights.Medium);
             g.Pop();
             return;
         }
-        var caption = Stale ? "저장된 기록"
-            : Garden.Days.TryGetValue(Garden.Key(Today), out var today) && today.Count is { } n ? $"오늘 {n:N0}회 기여" : "@" + (Account ?? "");
-        g.Label(caption, w - 16, head, 12, FontWeights.SemiBold, 0xdbffef, align: TextAlignment.Right, max: Math.Max(30, w - 16 - 39 - title - 12));
+        int? count = Garden.Days.TryGetValue(Garden.Key(Today), out var today) ? today.Count : null;
+        var caption = Stale ? "저장된 기록" : count is { } n ? $"오늘 {n:N0}회 기여" : "";
+        var room = Math.Max(40, w - 16 - 39 - (caption == "" ? 0 : 12));
+        if (!Stale && count is { } some && Paint.Wide(name, 14, FontWeights.Bold) + Paint.Wide(caption, 12, FontWeights.SemiBold) > room)
+            caption = $"{some:N0}회";
+        var side = Paint.Wide(caption, 12, FontWeights.SemiBold);
+        var title = g.Label(name, 39, head, 14, FontWeights.Bold, max: Math.Max(room * 0.5, room - side));
+        if (caption != "")
+            g.Label(caption, w - 16, head, 12, FontWeights.SemiBold, 0xdbffef, align: TextAlignment.Right, max: Math.Max(30, room - title));
         var step = Math.Min(18, (h - 47) / 7);
         var cols = Math.Min(53, (int)((w - 30) / step));
         var pitch = (w - 30) / cols;

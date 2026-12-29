@@ -130,6 +130,7 @@ internal sealed class SideDock
         entered = null;
         window.SetVisible(false);
         face.Hover = -1;
+        face.Look(null, default);
     }
 
     public void Close()
@@ -177,6 +178,7 @@ internal sealed class SideDock
             if (Closed(screen, p)) return;
             screenId = screen.Id;
             Stand(screen, p.Y);
+            face.Look(screen, window.Frame);
             window.SetVisible(true);
             window.Raise();
             until = now.AddSeconds(0.65);
@@ -199,6 +201,16 @@ internal sealed class SideDock
     private sealed class Face(SideDock dock) : Tile("보조 Dock")
     {
         private int hover = -1;
+        protected override bool Springs => false;
+
+        /// <summary>It opens over other windows, so its glass shows what is there now.</summary>
+        public void Look(DisplayInfo? screen, Box frame)
+        {
+            ground.Behind = null;
+            if (screen is null || Shot.Take(screen, frame.Inset(-24)) is not { } shot) return;
+            ground.Behind = shot.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, Ground.Blur * screen.Scale);
+            InvalidateVisual();
+        }
 
         public int Hover
         {
@@ -234,7 +246,7 @@ internal sealed class SideDock
 
         protected override void OnRender(DrawingContext g)
         {
-            g.Card(Bounds, 23, 0.85);
+            ground.Draw(g, Bounds, opacity: 0.62);
             for (var i = 0; i < dock.items.Count; i++)
             {
                 var r = Slot(i);

@@ -40,7 +40,7 @@ func face(_ value: String, top: Bool) -> CGImage {
         let ctx = NSGraphicsContext.current!.cgContext
         if !top { ctx.translateBy(x: 0, y: 108) }
         let rect = R(x: 0, y: -108, width: 200, height: 216)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 25, yRadius: 25)
+        let path = NSBezierPath(roundedRect: rect, xRadius: flipRadius, yRadius: flipRadius)
         NSGradient(starting: color(0xffffff, 0.115), ending: color(0x16182a, 0.085))!.draw(
             in: path, angle: 270)
         let base =
@@ -170,7 +170,7 @@ final class ClockView: NSView {
         for (i, v) in glass.enumerated() {
             v.shape(
                 R(x: Double(i) * 218 * scale, y: 0, width: 200 * scale, height: 216 * scale),
-                radius: 25 * scale)
+                radius: flipRadius * scale)
             v.strength = opacity
         }
         CATransaction.commit()

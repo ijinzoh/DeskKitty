@@ -1,7 +1,9 @@
 import Cocoa
 
 /// The corners of every card on the desktop.
-let cardRadius: CGFloat = 26
+let cardRadius: CGFloat = 20
+/// The flip cards are drawn larger than they are shown.
+let flipRadius: CGFloat = 23
 
 /// What is behind the text of a widget. macOS 26 has Liquid Glass, which bends the wallpaper at its
 /// edges. Older systems get the blurred background they had before.

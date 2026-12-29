@@ -93,6 +93,7 @@ internal class WidgetWindow : Window
                 Native.SetWindowPos(Handle, 0, x, y, w, h, flags);
         }
         finally { placing = false; }
+        if (level == Level.Desk) Walls.Moved();
     }
 
     public void SetVisible(bool visible)
