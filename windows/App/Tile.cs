@@ -40,9 +40,10 @@ internal abstract class Tile : FrameworkElement
     protected virtual void Write(DrawingContext g) { }
 
     /// <summary>Draws above the glass, with the soft shadow that keeps white text readable on a bright wallpaper.</summary>
-    protected void OnGlass(Action<DrawingContext> write)
+    /// <param name="lifted">Without the shadow for dark text, which it would only blur.</param>
+    protected void OnGlass(Action<DrawingContext> write, bool lifted = true)
     {
-        ink.Effect ??= Ground.Lift;
+        ink.Effect = lifted ? Ground.Lift : null;
         using var g = ink.RenderOpen();
         write(g);
     }

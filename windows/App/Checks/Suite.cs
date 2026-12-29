@@ -1928,11 +1928,10 @@ internal static class Suite
             return;
         }
         SetCursorPos(900, 300);
-        Check(Part(TopBar.Kind.Start) is { Area.X: 8 }, "the Windows button is at the left end");
-        var row = bar.Parts.Where(p => p.Kind != TopBar.Kind.Start).OrderBy(p => p.Area.X).ToList();
+        var row = bar.Parts.OrderBy(p => p.Area.X).ToList();
         Check(row.Select(p => p.Kind).SequenceEqual(row.Select(p => p.Kind).OrderBy(k => k)), "the order of the Mac");
         Check(row.Zip(row.Skip(1), (a, b) => Math.Abs(b.Area.X - a.Area.Right)).All(d => d < 0.1), "the same room between all items");
-        Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Controls) is not null && Part(TopBar.Kind.Network) is not null && Part(TopBar.Kind.Sound) is not null, "the clock is at the right end");
+        Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Controls) is not null && Part(TopBar.Kind.Sound) is not null, "the clock is at the right end");
         for (var i = 0; i < bar.Parts.Count; i++)
             for (var j = 0; j < i; j++) Check(!Rect.Inflate(bar.Parts[i].Area, -0.1, 0).IntersectsWith(Rect.Inflate(bar.Parts[j].Area, -0.1, 0)), $"{bar.Parts[i].Kind} and {bar.Parts[j].Kind} apart");
         Screen("70-bar");
@@ -1964,14 +1963,16 @@ internal static class Suite
         {
             Wait(2, () => panel.Window.IsVisible);
             Wait(0.5);
-            Say($"  {view} {Body()}, dark {panel.Dark}: {string.Join(", ", panel.Cards.Select(c => c.Card))}");
+            Say($"  {view} {Body()}, glass {panel.Look.White:0.00}: {string.Join(", ", panel.Cards.Select(c => c.Card))}");
             Check(panel.Open && panel.Shown == view && panel.Window.IsVisible && panel.Cards.Select(c => c.Card).SequenceEqual(cards), $"the window of {kind}");
             Check(Math.Abs(Body().X - Math.Min(d.Frame.X + Part(kind)!.Area.X, d.Frame.Right - 16 - 320)) <= 1 && Math.Abs(Body().Y - d.Frame.Y - TopBar.High - 8) <= 1, $"it is below {kind}, {Body()}");
             Check(Native.GetForegroundWindow() == window, "the application keeps the keyboard");
         }
-        Press(TopBar.Kind.Network);
-        Opened(TopBar.Kind.Network, ControlPanel.View.Network, ControlPanel.Card.Network, ControlPanel.Card.NetworkSettings);
-        Screen("73-bar-network");
+        Check(Part(TopBar.Kind.Network)?.Name.Contains("유선") != true, "no icon for a cable");
+        Check(bar.Ink == Paint.White, "white text");
+        Press(TopBar.Kind.Sound);
+        Check(panel.Open);
+        Wait(0.5);
         Key(0x1B);
         Check(!panel.Open, "Esc closes it");
         Wait(0.4);
@@ -2032,7 +2033,6 @@ internal static class Suite
             Wait(0.6);
         }
         Opens("the date", () => Press(TopBar.Kind.Date));
-        Opens("the Windows button", () => Press(TopBar.Kind.Start));
         Opens("quick settings", () =>
         {
             Press(TopBar.Kind.Controls);

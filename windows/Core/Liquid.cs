@@ -39,6 +39,10 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     /// <summary>The same with white text, for a dark screen.</summary>
     public static readonly GlassLook Night = new(20, 34, 0.3, 1.5, 0.22, 1, 0.9, 0.03, 26);
 
+    /// <summary>The same where the background has this brightness, and no darker than white text needs.</summary>
+    public static GlassLook Dusk(double light) =>
+        Night with { White = Math.Clamp((light - 0.5) / Math.Max(0.1, light - Night.Tone / 255), Night.White, 0.6) };
+
     /// <summary>
     /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine
     /// line of light, and through the flat middle the wallpaper itself is seen.

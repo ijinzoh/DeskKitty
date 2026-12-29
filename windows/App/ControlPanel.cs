@@ -36,7 +36,8 @@ internal sealed class ControlPanel : Tile
     private double? brightness, volume;
     private Card? held;
     private int hover = -1, turn;
-    private bool dark, open;
+    private bool open;
+    private GlassLook look = GlassLook.Night;
     private nint front;
     private double left, top;
     private string? name;
@@ -46,7 +47,7 @@ internal sealed class ControlPanel : Tile
     public View Shown { get; private set; }
     public WidgetWindow Window => window;
     public IReadOnlyList<(Card Card, Rect Area)> Cards => cards;
-    public bool Dark => dark;
+    public GlassLook Look => look;
 
     public ControlPanel(SystemStatus status) : base("와이파이, 배터리, 화면 밝기와 소리")
     {
@@ -199,18 +200,18 @@ internal sealed class ControlPanel : Tile
             if (hidden) window.SetVisible(true);
             window.Place(frame);
             behind = shot?.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, 7 * screen.Scale);
-            dark = behind is not null && Brightest(behind) < 0.5;
+            look = GlassLook.Dusk(behind is null ? 1 : Brightest(behind));
         }
         AutomationProperties.SetHelpText(this, string.Join(", ", cards.Select(c => Title(c.Card) + " " + Detail(c.Card))));
         InvalidateVisual();
     }
 
-    /// <summary>White text is only readable when nothing behind it is bright, except for very small parts.</summary>
+    /// <summary>The text is white, so the glass is as dark as the brighter part of what is behind it needs.</summary>
     private static double Brightest(Scenery s)
     {
         var counts = new int[256];
         for (var i = 0; i < s.Soft.Length; i += 4) counts[(114 * s.Soft[i] + 587 * s.Soft[i + 1] + 299 * s.Soft[i + 2]) / 1000]++;
-        int left = s.W * s.H / 20, value = 255;
+        int left = s.W * s.H / 7, value = 255;
         while (value > 0 && (left -= counts[value]) > 0) value--;
         return value / 255.0;
     }
@@ -250,14 +251,22 @@ internal sealed class ControlPanel : Tile
     protected override void OnRender(DrawingContext g)
     {
         var (x, y, _, _) = screen.ToPixels(window.Frame);
-        var ink = dark ? Paint.White : Bubble.Ink;
         for (var i = 0; i < cards.Count; i++)
         {
             var (card, r) = cards[i];
             if (!panes.TryGetValue(card, out var pane)) panes[card] = pane = new();
             var round = Math.Min(Round, r.Height / 2);
-            pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, dark ? GlassLook.Night : GlassLook.Drop, Rect.Inflate(r, Shade, Shade));
-            if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(ink, 0.07));
+            pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, look, Rect.Inflate(r, Shade, Shade));
+            if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(Paint.White, 0.1));
+        }
+        OnGlass(Write);
+    }
+
+    protected override void Write(DrawingContext g)
+    {
+        const int ink = Paint.White;
+        foreach (var (card, r) in cards)
+        {
             switch (card)
             {
                 case Card.Network or Card.Battery:
@@ -283,8 +292,8 @@ internal sealed class ControlPanel : Tile
                     if (card == Card.Sound) g.Volume(value < 0.005, r.X + Inside + 10, line, 20, ink);
                     else g.Draw(Icon.Sun, r.X + Inside + 10, line, 20, false, ink, stroke: 2.1);
                     var knob = from + (to - from) * value;
-                    g.Pill(new(from - 18, line - 4, to - from + 36, 8), 4, Paint.Brush(ink, dark ? 0.28 : 0.2));
-                    g.Pill(new(from - 18, line - 4, knob - from + 18, 8), 4, Paint.Brush(dark ? Paint.White : Blue));
+                    g.Pill(new(from - 18, line - 4, to - from + 36, 8), 4, Paint.Brush(ink, 0.28));
+                    g.Pill(new(from - 18, line - 4, knob - from + 18, 8), 4, Paint.Brush(ink));
                     for (var s = 3; s > 0; s--) g.Pill(new(knob - 18 - s * 0.6, line - 12 + 0.6, 36 + s * 1.2, 24 + s * 0.9), 12 + s * 0.6, Paint.Brush(0x001030, 0.07));
                     g.Pill(new(knob - 18, line - 12, 36, 24), 12, Knob, Paint.Line(0x001030, 0.14, 0.5));
                     break;

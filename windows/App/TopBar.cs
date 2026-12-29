@@ -11,9 +11,10 @@ using DeskKitty.Core;
 namespace DeskKitty;
 
 /// <summary>
-/// The bar at the top of the main monitor while the Dock is in the place of the taskbar: the Windows button,
-/// the language of the keyboard, hidden icons, network, sound, battery and the clock. Like the menu bar of a Mac it
-/// is only text on the wallpaper, with the sizes and the order of the Mac, and every item opens its own window. Glass is under what was clicked, and under text that would be hard to read.
+/// The bar at the top of the main monitor while the Dock is in the place of the taskbar: hidden icons, the language
+/// of the keyboard, sound, network, battery and the clock. Like the menu bar of a Mac it is only white text on the
+/// wallpaper, with the sizes and the order of the Mac, and every item opens its own window. Glass is under what was
+/// clicked, and under text that would be hard to read.
 /// </summary>
 internal sealed class TopBar : Tile
 {
@@ -21,22 +22,22 @@ internal sealed class TopBar : Tile
     private const double Edge = 8, Pad = 10, Size = 18, Letter = 13;
     private static readonly CultureInfo Korean = CultureInfo.GetCultureInfo("ko-KR");
 
-    public enum Kind { Start, Hidden, Letters, Sound, Network, Battery, Controls, Date }
+    public enum Kind { Hidden, Letters, Sound, Network, Battery, Controls, Date }
     public sealed record Part(Kind Kind, Rect Area, string Text, string Name);
 
     private readonly WidgetWindow window;
     private readonly Strip strip;
     private readonly SystemStatus status;
     private readonly ControlPanel panel;
-    private readonly Pane left = new(), right = new(), under = new();
+    private readonly Pane back = new(), under = new();
     private List<Part> parts = [];
     private DisplayInfo screen = Displays.Primary;
     private string? letters;
     private nint front;
     private DateTime asked;
-    /// <summary>Whether the text on the left and on the right is dark, and whether it needs glass.</summary>
-    private (bool Dark, bool Plate) first, last;
-    private Ground start = new(default, null, false, true, 0), end = new(default, null, false, true, 0);
+    /// <summary>Whether the text is dark, and whether it needs glass.</summary>
+    private (bool Dark, bool Plate) look;
+    private Ground known = new(default, null, false, true, 0);
     private readonly Dictionary<string, double> widths = [];
     private (DateTime, Link, bool, double?, bool, string?, Box) told;
     private int hover = -1;
@@ -44,8 +45,6 @@ internal sealed class TopBar : Tile
 
     /// <summary>The menu for a right click.</summary>
     public required Func<IEnumerable<object?>> Options { get; init; }
-    /// <summary>The menu for a right click on the Windows button.</summary>
-    public required Func<IEnumerable<object?>> StartOptions { get; init; }
 
     public TopBar(SystemStatus status) : base("상단 바")
     {
@@ -59,8 +58,8 @@ internal sealed class TopBar : Tile
     public ControlPanel Panel => panel;
     public IReadOnlyList<Part> Parts => parts;
     public string? Letters => letters;
-    /// <summary>The color of the text at the right end.</summary>
-    public int Ink => last.Dark ? Bubble.Ink : Paint.White;
+    /// <summary>The color of the text.</summary>
+    public int Ink => look.Dark ? Bubble.Ink : Paint.White;
 
     public void Apply(DisplayInfo at, bool show)
     {
@@ -149,47 +148,46 @@ internal sealed class TopBar : Tile
     // Look
 
     private Rect All => new(screen.Frame.X, screen.Frame.Y, screen.Frame.W, screen.Frame.H);
-    private Rect Group(bool end)
+    private Rect Items
     {
-        var all = Rect.Empty;
-        foreach (var p in parts) if (p.Kind == Kind.Start != end) all.Union(p.Area);
-        return all;
-    }
-
-    /// <summary>Black or white, whichever is easier to read on the wallpaper, and glass where neither is good enough.</summary>
-    private void Judge()
-    {
-        if (parts.Count == 0) return;
-        var before = (first, last);
-        first = Of(ref start, Group(false));
-        last = Of(ref end, Group(true));
-        if (before != (first, last)) InvalidateVisual();
-
-        (bool, bool) Of(ref Ground known, Rect area)
+        get
         {
-            if (area.IsEmpty) return (false, false);
-            area.Offset(window.Frame.X, window.Frame.Y);
-            if (known.Area != area || known.Picture != DockArt.Above) known = Read(area);
-            return known.Clear && !Over(area) ? (known.Dark, false) : (known.Light > 0.35, true);
+            var all = Rect.Empty;
+            foreach (var p in parts) all.Union(p.Area);
+            return all;
         }
     }
 
+    /// <summary>White, as everything on the glass, except on a wallpaper that is nearly white. Glass where neither can be read.</summary>
+    private void Judge()
+    {
+        if (parts.Count == 0) return;
+        var area = Items;
+        area.Offset(window.Frame.X, window.Frame.Y);
+        if (known.Area != area || known.Picture != DockArt.Above) known = Read(area);
+        var next = (known.Dark, !known.Clear || Over(area));
+        if (next == look) return;
+        look = next;
+        InvalidateVisual();
+    }
+
     /// <summary>The wallpaper under some text. It is only read again when one of the two changes.</summary>
-    /// <param name="Dark">Dark text is easier to read than white text.</param>
+    /// <param name="Dark">Too bright for white text, even with its shadow.</param>
     /// <param name="Clear">It is easy enough without glass.</param>
     private sealed record Ground(Rect Area, Scenery? Picture, bool Dark, bool Clear, double Light);
 
     private Ground Read(Rect area)
     {
-        double black = 99, white = 99, sum = 0;
+        double least = 1, most = 0, sum = 0;
         const int slices = 8;
+        const double bright = 0.8;
         for (var i = 0; i < slices; i++)
         {
             var gray = DockArt.Light(new(area.X + area.Width * i / slices, area.Y, area.Width / slices, area.Height), All);
-            var light = Math.Pow(gray, 2.2);
-            (black, white, sum) = (Math.Min(black, (light + 0.05) / 0.062), Math.Min(white, 1.05 / (light + 0.05)), sum + gray);
+            (least, most, sum) = (Math.Min(least, gray), Math.Max(most, gray), sum + gray);
         }
-        return new(area, DockArt.Above, black > white, Math.Max(black, white) >= 4.5, sum / slices);
+        var dark = sum / slices > bright;
+        return new(area, DockArt.Above, dark, dark ? least > 0.55 : most <= bright, most);
     }
 
     /// <summary>A window was moved under the text.</summary>
@@ -220,11 +218,11 @@ internal sealed class TopBar : Tile
         Add(Kind.Controls, Size, "", "제어 센터");
         // How full it is can be seen. The number is in the window that it opens.
         if (status.Battery is { } b) Add(Kind.Battery, 26, "", $"배터리 {b * 100:0}%" + (status.Charging ? ", 전원 연결됨" : ""));
-        Add(Kind.Network, Size, "", status.Network switch { Link.Wireless => "와이파이 연결됨", Link.Wired => "유선 인터넷 연결됨", _ => "인터넷 연결 안 됨" });
+        // As on the Mac there is nothing to see for a cable. The control center tells about it.
+        if (status.Network != Link.Wired) Add(Kind.Network, Size, "", status.Network == Link.Wireless ? "와이파이 연결됨" : "인터넷 연결 안 됨");
         Add(Kind.Sound, Size, "", status.Muted ? "소리 꺼짐" : "소리 켜짐");
         if (letters is { } l) Add(Kind.Letters, l.Length > 1 ? 24 : Size, l, l == "한" ? "한글 입력" : l == "A" ? "영문 입력" : "키보드 " + l);
         if (HiddenIcons.Known) Add(Kind.Hidden, Size, "", "숨은 아이콘");
-        next.Add(new(Kind.Start, new(Edge, 0, Size + 2 * Pad, High), "", "시작"));
         parts = next;
         if (panel.Open) panel.InvalidateVisual();
         AutomationProperties.SetHelpText(this, string.Join(", ", parts.ConvertAll(p => p.Name)));
@@ -279,7 +277,6 @@ internal sealed class TopBar : Tile
         panel.Close();
         switch (part.Kind)
         {
-            case Kind.Start: Native.Press(0x5B); break;
             case Kind.Letters:
                 if (letters is "한" or "A") Native.Press(0x15); else Native.Press(0x5B, 0x20);
                 asked = default;
@@ -294,37 +291,35 @@ internal sealed class TopBar : Tile
     {
         e.Handled = true;
         panel.Close();
-        Menus.OpenGlass(Hit(e.GetPosition(this)) is >= 0 and var i && parts[i].Kind == Kind.Start ? StartOptions() : Options());
+        Menus.OpenGlass(Options());
     }
 
     protected override void OnRender(DrawingContext g)
     {
         if (parts.Count == 0) return;
         var (x, y, _, _) = screen.ToPixels(window.Frame);
-        void Glass(Pane pane, Rect area, bool dark) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
-            dark ? GlassLook.Drop : GlassLook.Night, new(area.X - 8, 0, area.Width + 16, High));
-        if (first.Plate) Glass(left, Group(false), first.Dark);
-        if (last.Plate) Glass(right, Group(true), last.Dark);
+        void Glass(Pane pane, Rect area) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
+            look.Dark ? GlassLook.Drop : GlassLook.Dusk(known.Light), new(area.X - 8, 0, area.Width + 16, High));
+        if (look.Plate) Glass(back, Items);
         for (var i = 0; i < parts.Count; i++)
         {
-            var part = parts[i];
-            var area = part.Area;
-            var ink = (part.Kind == Kind.Start ? first : last).Dark ? Bubble.Ink : Paint.White;
-            var open = panel.Open && Of(part.Kind) == panel.Shown;
+            var area = parts[i].Area;
             g.DrawRectangle(Paint.Brush(Paint.White, 0.01), null, area); // Nothing at all could not be clicked.
-            if (open) Glass(under, area, last.Dark);
-            else if (i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(ink, 0.12));
+            if (panel.Open && Of(parts[i].Kind) == panel.Shown) Glass(under, area);
+            else if (i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(Ink, 0.16));
+        }
+        OnGlass(Write, !look.Dark);
+    }
+
+    protected override void Write(DrawingContext g)
+    {
+        var ink = Ink;
+        foreach (var part in parts)
+        {
+            var area = part.Area;
             double at = area.X + Pad, middle = High / 2;
             switch (part.Kind)
             {
-                case Kind.Start:
-                    // Whole pixels, or one of the four panes looks larger than the others.
-                    double side = Math.Round(6.6 * screen.Scale) / screen.Scale, gap = Math.Max(1, Math.Round(1.3 * screen.Scale)) / screen.Scale;
-                    double l = Math.Round((area.X + area.Width / 2 - side - gap / 2) * screen.Scale) / screen.Scale, t = Math.Round((middle - side - gap / 2) * screen.Scale) / screen.Scale;
-                    foreach (var dx in new[] { 0, side + gap })
-                        foreach (var dy in new[] { 0, side + gap })
-                            g.Pill(new(l + dx, t + dy, side, side), 1.1, Paint.Brush(ink));
-                    break;
                 case Kind.Date: g.Label(part.Text, at, middle, Letter, FontWeights.SemiBold, ink); break;
                 case Kind.Letters:
                     g.Pill(new(at, middle - 8, area.Width - 2 * Pad, 16), 4.5, Paint.Brush(ink));
