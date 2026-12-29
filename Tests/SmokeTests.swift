@@ -12,7 +12,7 @@ extension DeskApp {
         ReminderList.check()
         let s = NSScreen.screens[0]
         let p = P(x: NSScreen.screens[0].frame.minX, y: NSScreen.screens[0].frame.midY)
-        precondition(dock.shortcuts.count >= 2)
+        precondition(dock.buttons.count >= 2)
         precondition(s.visibleFrame.contains(timeWidget.frame))
         precondition(s.visibleFrame.contains(shelf.panel.frame))
         let free = s.visibleFrame.maxX - shelf.panel.frame.maxX
@@ -145,19 +145,20 @@ extension DeskApp {
         precondition(!dock.panel.isVisible)
         dock.track(p, 0.2, s)
         precondition(dock.panel.isVisible)
-        precondition(dock.buttons.count == dock.shortcuts.count && dock.panel.frame.height == dock.height)
+        precondition(dock.buttons.count == DockApps.shown.count + 2 && dock.panel.frame.height == dock.height)
         precondition(s.visibleFrame.contains(dock.panel.frame))
         for (i, b) in dock.buttons.enumerated() {
-            let pt = P(x: b.frame.midX, y: b.frame.midY)
+            let pt = b.convert(P(x: b.bounds.midX, y: b.bounds.midY), to: nil)
             dock.track(dock.panel.convertPoint(toScreen: pt), 0.25, s)
             precondition(dock.hover == i && b.tag == i && b.image != nil && b.action != nil)
             precondition(dock.panel.contentView!.bounds.contains(b.frame))
             print(
-                dock.shortcuts[i].0, Int(pt.y), Bundle(url: dock.shortcuts[i].1)?.bundleIdentifier ?? "folder"
+                b.toolTip!, Int(pt.y), Bundle(path: b.path)?.bundleIdentifier ?? "folder"
             )
         }
         dock.track(P(x: p.x + 200, y: p.y), 2, s)
         precondition(!dock.panel.isVisible)
+        dock.checkDragging(s)
         let first = status.button!.image
         precondition(first != nil)
         let panels = Piece.allCases.filter(editor.shown).map { editor.frame($0) }

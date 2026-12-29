@@ -11,7 +11,11 @@ final class DeskApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     lazy var focus = FocusWidget()
     lazy var todo = TodoWidget()
     lazy var editor = LayoutEditor(self)
-    lazy var dock = SideDock()
+    lazy var dock: SideDock = {
+        let dock = SideDock()
+        dock.addApps = { [weak self] in self?.addDockApps() }
+        return dock
+    }()
     lazy var compact = CompactRow()
     lazy var shelf = FolderShelf()
     lazy var reminderFeed = ReminderFeed(compact.cards[2])

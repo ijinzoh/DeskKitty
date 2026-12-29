@@ -109,7 +109,9 @@ extension WidgetExamples {
                 "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/DownloadsFolder.icns"
             for (index, button) in dock.buttons.enumerated() {
                 let icon = index == dock.buttons.count - 1 ? NSImage(contentsOfFile: stock) : button.image
-                icon?.draw(in: dock.frame(index, false))
+                var place = dock.frame(index, false)
+                place.origin.y = dock.height - place.maxY
+                icon?.draw(in: place)
             }
         }
         try contactSheet(cards)
