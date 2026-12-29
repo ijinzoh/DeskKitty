@@ -1994,6 +1994,7 @@ internal static class Suite
         // With everything a laptop has.
         Icons24();
         SystemStatus.Laptop = true;
+        Music.Example = new("고양이의 낮잠", "창가의 밴드", true, true, Cover());
         Wait(8, () => Part(TopBar.Kind.Battery) is not null);
         Check(Part(TopBar.Kind.Battery)?.Name.Contains("82%") == true, "the battery is in the bar");
         List();
@@ -2006,7 +2007,8 @@ internal static class Suite
         {
             (TopBar.Kind.Sound, ControlPanel.View.Sound, "74-bar-sound", new[] { ControlPanel.Card.Sound, ControlPanel.Card.SoundSettings }),
             (TopBar.Kind.Battery, ControlPanel.View.Battery, "74-bar-battery", [ControlPanel.Card.Battery, ControlPanel.Card.BatterySettings]),
-            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]),
+            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery,
+                ControlPanel.Card.Capture, ControlPanel.Card.Dark, ControlPanel.Card.Timer, ControlPanel.Card.Calculator, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Music, ControlPanel.Card.Quick]),
         })
         {
             SetCursorPos(Place(kind).X, Place(kind).Y);
@@ -2021,19 +2023,23 @@ internal static class Suite
         Wait(0.4);
         Check(Math.Abs((panel.Sound ?? 0) - 0.84) < 0.03, $"the wheel changes it too, {panel.Sound}");
         const ControlPanel.Card tooth = ControlPanel.Card.Bluetooth;
-        Check(panel.Told(tooth) == "내 이어폰", $"the connected device is named, {panel.Told(tooth)}");
+        Check(panel.About(tooth) == "내 이어폰", $"the connected device is named, {panel.About(tooth)}");
         void Toggle() { Click(Pixel(panel, panel.Toggle.X, panel.Toggle.Y)); Wait(0.4); }
         Toggle();
-        Check(panel.Told(tooth) == "다시 누르면 끔" && Bluetooth.On == true, "a connected device is not cut off by one click");
+        Check(panel.About(tooth) == "다시 누르면 끔" && Bluetooth.On == true, "a connected device is not cut off by one click");
         Toggle();
-        Check(panel.Open && panel.Told(tooth) == "꺼짐" && Bluetooth.On == false, "the second click switches Bluetooth off");
+        Check(panel.Open && panel.About(tooth) == "꺼짐" && Bluetooth.On == false, "the second click switches Bluetooth off");
         Screen("75-bar-controls-bluetooth-off");
         Toggle();
         Check(Bluetooth.On == true, "one click switches it on again");
-        Wait(3, () => panel.Told(tooth) == "내 이어폰");
-        Check(panel.Told(tooth) == "내 이어폰", "the device comes back");
+        Wait(3, () => panel.About(tooth) == "내 이어폰");
+        Check(panel.About(tooth) == "내 이어폰", "the device comes back");
+        RoundButtons(kitty, panel);
         Key(0x1B);
         SystemStatus.Laptop = false;
+        Wait(0.6);
+        RealMusic(panel, () => Press(TopBar.Kind.Controls));
+        CaptureAndCalculator(panel, window, () => Press(TopBar.Kind.Controls));
         var real = Stopwatch.StartNew();
         Say($"  Bluetooth of this machine {(Bluetooth.On is { } radio ? radio.ToString() : "none")}, {Bluetooth.Connected.Count} devices, {real.ElapsedMilliseconds} ms");
 
@@ -2204,6 +2210,147 @@ internal static class Suite
         kitty.Apply();
         Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
         Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
+    }
+
+    /// <summary>A picture for the example of a song.</summary>
+    private static BitmapSource Cover()
+    {
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xff, 0xb8, 0x8c), Color.FromRgb(0x8a, 0x5c, 0xd8), 60), null, new(0, 0, 108, 108));
+            g.Head(54, 62, 62, 0.95);
+        }
+        var image = new RenderTargetBitmap(108, 108, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        image.Freeze();
+        return image;
+    }
+
+    private static void RoundButtons(Kitty kitty, ControlPanel panel)
+    {
+        Native.POINT On(ControlPanel.Card card) => Pixel(panel, panel.Center(card).X, panel.Center(card).Y);
+        const string place = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        object? Theme(string name) => Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\" + place, name, null);
+        var (apps, system, was) = (Theme("AppsUseLightTheme"), Theme("SystemUsesLightTheme"), Appearance.Dark);
+        SetCursorPos(On(ControlPanel.Card.Dark).X, On(ControlPanel.Card.Dark).Y);
+        Wait(2, () => panel.Told.IsOpen);
+        Wait(0.3);
+        Check(panel.Told.IsOpen && panel.Told.Content is string says && says == (was ? "다크 모드 끄기" : "다크 모드 켜기"), $"the pointer on a round button tells its name, {panel.Told.Content}");
+        Screen("75-bar-controls-name");
+        Click(On(ControlPanel.Card.Dark));
+        Wait(2.5);
+        Check(Appearance.Dark != was && Theme("SystemUsesLightTheme") is int all && all == (was ? 1 : 0), "one click changes between light and dark");
+        Check(panel.Open && !TaskbarShown, "the control center stays open and the taskbar away");
+        Screen("75-bar-controls-dark");
+        Click(On(ControlPanel.Card.Dark));
+        Wait(1.5);
+        Check(Appearance.Dark == was, "another click changes it back");
+        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(place))
+            foreach (var (name, value) in new[] { ("AppsUseLightTheme", apps), ("SystemUsesLightTheme", system) })
+                if (value is null) key.DeleteValue(name, false); else key.SetValue(name, value);
+
+        var focus = kitty.Focus;
+        Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer) == "", "the timer waits");
+        Click(On(ControlPanel.Card.Timer));
+        Wait(2.4);
+        Check(focus.Session.Running && focus.Called && panel.Open && panel.About(ControlPanel.Card.Timer).StartsWith("24:5"), $"one click starts the timer, {panel.About(ControlPanel.Card.Timer)}");
+        SetCursorPos(900, 300);
+        Wait(0.5);
+        Screen("75-bar-controls-timer");
+        Click(On(ControlPanel.Card.Timer));
+        Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer) != "", "another click pauses it");
+        Click(On(ControlPanel.Card.Timer), true);
+        Check(panel.About(ControlPanel.Card.Timer) == "" && panel.Open, "a right click starts from the beginning");
+
+        Check(panel.Song is { Playing: true }, "the music is there");
+        var (play, next) = panel.MusicKeys;
+        Click(Pixel(panel, play.X, play.Y));
+        Wait(1.6);
+        Check(panel.Song is { Playing: false } && Music.Example is { Playing: false }, "a click pauses the music");
+        Click(Pixel(panel, next.X, next.Y));
+        Wait(2.5, () => panel.Song?.Title == "다음 노래");
+        Check(panel.Song?.Title == "다음 노래", $"the next song, {panel.Song?.Title}");
+        Music.Example = null;
+        Wait(6, () => panel.Cards.All(c => c.Card != ControlPanel.Card.Music));
+        Check(panel.Open && panel.Cards.All(c => c.Card != ControlPanel.Card.Music), "without music there is no card for it");
+    }
+
+    /// <summary>What an application tells Windows about its music, and what comes back from the control center.</summary>
+    private static void RealMusic(ControlPanel panel, Action press)
+    {
+        global::Windows.Media.Playback.MediaPlayer? player = null;
+        try
+        {
+            player = new();
+            player.CommandManager.IsEnabled = false;
+            var its = player.SystemMediaTransportControls;
+            (its.IsEnabled, its.IsPlayEnabled, its.IsPauseEnabled, its.IsNextEnabled) = (true, true, true, false);
+            its.DisplayUpdater.Type = global::Windows.Media.MediaPlaybackType.Music;
+            its.DisplayUpdater.MusicProperties.Title = "검사용 노래";
+            its.DisplayUpdater.MusicProperties.Artist = "검사";
+            its.DisplayUpdater.Update();
+            its.PlaybackStatus = global::Windows.Media.MediaPlaybackStatus.Playing;
+            var pressed = "";
+            its.ButtonPressed += (_, e) => pressed += e.Button;
+            Wait(1);
+            var time = Stopwatch.StartNew();
+            var seen = System.Threading.Tasks.Task.Run(() => Music.Now).Result;
+            Say($"  music of Windows: {seen?.Title}, {seen?.Artist}, playing {seen?.Playing}, next {seen?.Skips}, {time.ElapsedMilliseconds} ms");
+            if (seen?.Title != "검사용 노래") { Say("  not checked: Windows does not tell about the music here"); return; }
+            Check(seen is { Artist: "검사", Playing: true, Skips: false }, "the music is read as it was told");
+            press();
+            Wait(3, () => panel.Song is not null && panel.Cards.Any(c => c.Card == ControlPanel.Card.Music));
+            Wait(0.6);
+            Check(panel.Song?.Title == "검사용 노래", $"the control center has it, {panel.Song?.Title}");
+            Screen("75-bar-controls-music");
+            var (play, _) = panel.MusicKeys;
+            Click(Pixel(panel, play.X, play.Y));
+            Wait(3, () => pressed != "");
+            Check(pressed == "Pause", $"the application is asked to pause, {pressed}");
+            Key(0x1B);
+            Wait(0.5);
+        }
+        catch (Exception e) when (e is COMException or TypeLoadException or InvalidOperationException or UnauthorizedAccessException) { Say($"  not checked: no music on this machine, {e.Message}"); }
+        finally { player?.Dispose(); }
+    }
+
+    private static void CaptureAndCalculator(ControlPanel panel, nint window, Action press)
+    {
+        void Use(ControlPanel.Card card)
+        {
+            press();
+            Wait(0.6);
+            Click(Pixel(panel, panel.Center(card).X, panel.Center(card).Y));
+        }
+        var (made, done) = ("", panel.Captured);
+        panel.Captured = file => made = file;
+        Use(ControlPanel.Card.Capture);
+        Wait(8, () => made != "");
+        panel.Captured = done;
+        Say($"  captured “{made}”");
+        Check(made != "", "a picture of the screen is saved");
+        if (made != "")
+        {
+            Wait(1);
+            File.Copy(made, Path.Combine(output, "77-captured.png"), true);
+            File.Delete(made);
+        }
+        else Key(0x1B);
+        Native.SetForegroundWindow(window);
+        Wait(0.5);
+        static HashSet<int> Running() => [.. Process.GetProcesses().Where(p => p.ProcessName.IndexOf("calc", StringComparison.OrdinalIgnoreCase) >= 0).Select(p => p.Id)];
+        var before = Running();
+        Use(ControlPanel.Card.Calculator);
+        Wait(10, () => Running().Except(before).Any());
+        Wait(1.5);
+        var front = Native.GetForegroundWindow();
+        Say($"  calculator: {ClassOf(front)} “{TitleOf(front)}”");
+        Check(Running().Except(before).Any(), "the calculator opens");
+        foreach (var id in Running().Except(before)) try { Process.GetProcessById(id).Kill(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        Wait(0.8);
+        Native.SetForegroundWindow(window);
+        Wait(0.6);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint LoadKeyboardLayoutW(string name, uint flags);

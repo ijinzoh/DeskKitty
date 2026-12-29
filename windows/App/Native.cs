@@ -142,6 +142,7 @@ internal static partial class Native
     [DllImport("user32.dll")] public static extern nint GetKeyboardLayout(uint thread);
     [DllImport("user32.dll")] public static extern nint GetAncestor(nint hwnd, uint kind);
     [DllImport("user32.dll")] public static extern nint SendMessageTimeoutW(nint hwnd, uint message, nint w, nint l, uint flags, uint wait, out nint result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint SendMessageTimeoutW(nint hwnd, uint message, nint w, string l, uint flags, uint wait, out nint result);
     [DllImport("user32.dll")] public static extern nint MonitorFromPoint(POINT at, uint flags);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 1)]

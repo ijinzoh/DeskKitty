@@ -81,7 +81,9 @@ internal sealed partial class Kitty
         WireToday();
         Garden.Clicked = () => Shell.Open("https://github.com/" + S.GitHubUser);
         Monitor.Clicked = () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe"));
-        Focus.Finished = resting => { if (S.Focus && S.FocusSound) Chime.Play(resting); };
+        Focus.Finished = resting => { if ((S.Focus || Focus.Called) && S.FocusSound) Chime.Play(resting); };
+        MainDock.TopBar.Panel.Timer = Focus;
+        MainDock.TopBar.Panel.Captured = file => tray?.Tell("화면을 저장했습니다", "사진 폴더의 스크린샷에 있습니다. 누르면 열립니다.", () => Shell.Open(file));
         WireFolders();
         Online.Changed += ShowOnline;
         tick.Tick += (_, _) => Refresh();

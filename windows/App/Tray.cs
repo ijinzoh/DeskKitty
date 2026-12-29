@@ -18,13 +18,19 @@ internal sealed class Tray : IDisposable
     private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated");
     private nint icon;
     private bool? light;
+    /// <summary>What a click on the last message does. Without it the menu opens.</summary>
+    private Action? told;
 
     public Tray(Action menu)
     {
         window.AddHook((nint _, int message, nint _, nint what, ref bool _) =>
         {
             // The left button, the right button, and a click on the message.
-            if (message == Told && ((int)what & 0xffff) is 0x202 or 0x205 or 0x405) window.Dispatcher.BeginInvoke(menu);
+            if (message == Told && ((int)what & 0xffff) is 0x202 or 0x205 or 0x405)
+            {
+                window.Dispatcher.BeginInvoke(((int)what & 0xffff) == 0x405 && told is { } does ? does : menu);
+                told = null;
+            }
             else if (message == explorerStarted) Send(Add, Message | Picture32 | Tip); // Explorer started again and forgot it.
             return IntPtr.Zero;
         });
@@ -53,6 +59,12 @@ internal sealed class Tray : IDisposable
         icon = Render(next ? 0x202020 : Paint.White);
         Send(Change, Picture32);
         if (old != 0) Native.DestroyIcon(old);
+    }
+
+    public void Tell(string title, string text, Action clicked)
+    {
+        told = clicked;
+        Send(Change, Info, title, text);
     }
 
     public void Welcome() => Send(Change, Info,

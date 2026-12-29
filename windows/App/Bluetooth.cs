@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Threading;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
-using Windows.Foundation;
+using static DeskKitty.WinRt;
 
 namespace DeskKitty;
 
@@ -57,21 +55,4 @@ internal static class Bluetooth
     }
 
     private static Radio? Find() => Wait(Radio.GetRadiosAsync()).FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
-
-    private static T Try<T>(Func<T> use, T none)
-    {
-        try { return use(); }
-        catch (Exception e) when (e is COMException or UnauthorizedAccessException or TypeLoadException or InvalidOperationException or TimeoutException or ArgumentException or System.IO.IOException) { return none; }
-    }
-
-    private static T Wait<T>(IAsyncOperation<T> work)
-    {
-        for (var i = 0; work.Status == AsyncStatus.Started; i++)
-        {
-            if (i > 500) throw new TimeoutException();
-            Thread.Sleep(10);
-        }
-        if (work.Status == AsyncStatus.Error) throw work.ErrorCode;
-        return work.GetResults();
-    }
 }

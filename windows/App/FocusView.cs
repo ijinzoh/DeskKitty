@@ -19,6 +19,8 @@ internal sealed class FocusView : Tile
     public FocusSession Session { get; private set; } = new();
     /// <summary>Called with true when a break begins and false when the next focus period is ready.</summary>
     public Action<bool>? Finished { get; set; }
+    /// <summary>It was last used from the control center, where it also works without the widget.</summary>
+    public bool Called { get; private set; }
 
     public FocusView() : base("포모도로")
     {
@@ -77,7 +79,17 @@ internal sealed class FocusView : Tile
         InvalidateVisual();
     }
 
-    protected override void OnClick(Point p) => Press(Hit(p), DateTime.UtcNow);
+    protected override void OnClick(Point p)
+    {
+        Called = false;
+        Press(Hit(p), DateTime.UtcNow);
+    }
+
+    public void Call(int button)
+    {
+        Called = true;
+        Press(button, DateTime.UtcNow);
+    }
 
     public void Press(int button, DateTime now)
     {
