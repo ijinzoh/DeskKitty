@@ -4,7 +4,9 @@ import Cocoa
 /// and the empty cards on the screen for a moment and photograph only these windows of their own.
 enum GlassShot {
     static let wanted = CommandLine.arguments.contains("--pictures") && CardGlass.liquid
-    private static var cards: [(R, CGFloat)]?
+    private static var cards: [(R, CGFloat, Bool)]?
+    /// For a card without small text, except for the clock, which is known by its corners.
+    static var large = false
 
     /// Called for every card of a picture. Returns true when the card is already in the background.
     static func covers(_ rect: R, _ radius: CGFloat) -> Bool {
@@ -14,8 +16,10 @@ enum GlassShot {
         cards!.append(
             (
                 R(
-                    x: real.minX / scale, y: real.minY / scale, width: real.width / scale,
-                    height: real.height / scale), radius * k
+                    x: real.minX / scale, y: (CGFloat(ctx.height) - real.maxY) / scale,
+                    width: real.width / scale,
+                    height: real.height / scale), radius * k,
+                !large && radius != flipRadius
             ))
         return true
     }
@@ -38,7 +42,7 @@ enum GlassShot {
         }
     }
 
-    private static func take(_ ground: CGImage, _ size: NSSize, _ cards: [(R, CGFloat)]) -> CGImage {
+    private static func take(_ ground: CGImage, _ size: NSSize, _ cards: [(R, CGFloat, Bool)]) -> CGImage {
         let screen = NSScreen.screens[0].frame
         let place = R(x: screen.minX + 60, y: screen.minY + 60, width: size.width, height: size.height)
         func window(_ frame: R, _ view: NSView, _ level: Int) -> NSPanel {
@@ -58,8 +62,8 @@ enum GlassShot {
         var all = [window(place, picture, 3)]
         Wallpaper.shown = Wallpaper.shrink(ground).map { ($0, place) }
         defer { Wallpaper.shown = nil }
-        for (rect, radius) in cards {
-            let glass = CardGlass(0.62)
+        for (rect, radius, small) in cards {
+            let glass = CardGlass(0.62, small: small)
             let panel = window(rect.offsetBy(dx: place.minX, dy: place.minY), glass, 4)
             glass.shape(R(origin: .zero, size: rect.size), radius: radius)
             panel.hasShadow = true

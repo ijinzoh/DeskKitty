@@ -100,7 +100,9 @@ extension WidgetExamples {
             let scale = 196 / dock.height
             ctx.translateBy(x: 12, y: 10)
             ctx.scaleBy(x: scale, y: scale)
+            GlassShot.large = true
             WidgetPreview.glass(R(x: 0, y: 0, width: 68, height: dock.height), radius: cardRadius)
+            GlassShot.large = false
             pill(R(x: 11, y: 65, width: 46, height: 1), 0.5, color(0xffffff, 0.24))
             // Use the stock Downloads artwork even if the local folder has a custom icon.
             let stock =

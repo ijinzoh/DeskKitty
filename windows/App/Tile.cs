@@ -82,14 +82,14 @@ internal sealed class WeatherTile() : Tile("날씨")
             var degrees = $"{Math.Round(now.Temperature, MidpointRounding.AwayFromZero):0}°";
             g.Label(degrees, x + 2, mid + 10, degrees.Length > 3 ? 23 : Math.Min(31, h * 0.39), FontWeights.SemiBold, align: TextAlignment.Center);
             g.Weather(now.Style.Sky, now.Day, x2, mid - pad, 21);
-            g.Label(now.Style.Name, x2, mid + 3, 11, FontWeights.SemiBold, align: TextAlignment.Center);
-            g.Label($"{Math.Round(now.High):0}° / {Math.Round(now.Low):0}°", x2, mid + pad + 3, 11, FontWeights.SemiBold, alpha: 0.83, align: TextAlignment.Center);
+            g.Label(now.Style.Name, x2, mid + 3, 11, FontWeights.Bold, align: TextAlignment.Center);
+            g.Label($"{Math.Round(now.High):0}° / {Math.Round(now.Low):0}°", x2, mid + pad + 3, 11, FontWeights.Bold, alpha: 0.95, align: TextAlignment.Center);
         }
         else
         {
             g.Weather(Sky.Partly, true, x, mid, 30);
             g.Label(city ?? "날씨", x2 - 4, mid - 9, 13, FontWeights.SemiBold, align: TextAlignment.Center);
-            g.Label(city is null ? "지역 선택" : "연결 중…", x2 - 4, mid + 10, 11, FontWeights.SemiBold, alpha: 0.8, align: TextAlignment.Center);
+            g.Label(city is null ? "지역 선택" : "연결 중…", x2 - 4, mid + 10, 11, FontWeights.Bold, alpha: 0.95, align: TextAlignment.Center);
         }
         g.Pop();
     }

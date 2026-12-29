@@ -69,7 +69,8 @@ enum CardLayout {
             height: calendar.height)
         let second = R(
             x: week.maxX + 16, y: bottom + floor(max(0, calendar.height - weather.height) / 2),
-            width: weather.width, height: weather.height)
+            // The row ends where the clock ends.
+            width: max(weather.width, min(240, f.maxX - week.maxX - 16)), height: weather.height)
         return [second, week, first].map { $0.insetBy(dx: -8, dy: -4) }
     }
 }
@@ -236,12 +237,12 @@ final class TileContent: NSView {
                 let temperature = "\(Int(w.current.temperature.rounded()))°"
                 text(temperature, x, mid - 10, temperature.count > 3 ? 23 : min(31, tileRect.height * 0.39))
                 icon(w.style.0, x2, mid + pad, 17, w.current.code < 2 ? color(0xffe3a3) : .white)
-                text(w.style.1, x2, mid - 3, 11)
-                text("\(Int(high.rounded()))° / \(Int(low.rounded()))°", x2, mid - pad - 3, 11, .medium, 0.83)
+                text(w.style.1, x2, mid - 3, 11, .bold)
+                text("\(Int(high.rounded()))° / \(Int(low.rounded()))°", x2, mid - pad - 3, 11, .bold, 0.95)
             } else {
                 icon("cloud.sun.fill", x, mid, 23)
                 text(Profile.city?.name ?? "날씨", x2 - 4, mid + 9, 13)
-                text("날씨 앱 열기", x2 - 4, mid - 10, 11, .medium, 0.8)
+                text("날씨 앱 열기", x2 - 4, mid - 10, 11, .bold, 0.95)
             }
         } else if kind == 1 {
             context.translateBy(x: (bounds.width - 180) / 2, y: (bounds.height - 90) / 2)

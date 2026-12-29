@@ -222,7 +222,7 @@ final class LayoutEditor: NSObject {
         }.map(frame)
         for key in keys where layout[key] == nil {
             let base = key == .garden ? cal : sky
-            let width = key == .garden ? min(360, max(250, base.width)) : min(240, max(170, base.width))
+            let width = key == .garden ? min(360, max(250, base.width)) : min(240, max(146, base.width))
             let top = min(cal.minY, sky.minY) - 16
             let start = R(x: base.minX, y: top - 138, width: width, height: 138)
             func fits(_ r: R) -> Bool {

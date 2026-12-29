@@ -179,7 +179,7 @@ internal static class Walls
         if (path is not null)
             try { Paste(path, fit, display, all, bits, wide, tall, k); }
             catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or COMException or OverflowException) { failed = true; }
-        return (new(bits, bits, wide, tall, x, y, k), failed);
+        return (Scenery.From(bits, wide, tall, x, y, k, Ground.Blur * display.Scale), failed);
     }
 
     private static void Paste(string path, int fit, DisplayInfo display, List<(int X, int Y, int W, int H)> all, byte[] bits, int wide, int tall, double k)
@@ -248,6 +248,8 @@ internal sealed class Ground
 {
     /// <summary>The corners of every card.</summary>
     public const double Round = 20;
+    /// <summary>How much the wallpaper is blurred behind small text.</summary>
+    public const double Blur = 16;
 
     private readonly FrameworkElement view;
     private object? made;
@@ -292,7 +294,8 @@ internal sealed class Ground
     private object Key((DisplayInfo Screen, Point Origin) place, Rect card) => (Walls.Version, place.Screen, place.Origin, card, opacity, Behind);
 
     /// <param name="opacity">How much of the wallpaper is covered, as the user can choose for the clock.</param>
-    public void Draw(DrawingContext g, Rect card, double round = Round, double opacity = 0.62)
+    /// <param name="small">Whether the card has small text, which needs a calmer and darker background.</param>
+    public void Draw(DrawingContext g, Rect card, double round = Round, double opacity = 0.62, bool small = true)
     {
         if (card.Width <= 0 || card.Height <= 0) return;
         round = Math.Min(round, Math.Min(card.Width, card.Height) / 2);
@@ -300,7 +303,7 @@ internal sealed class Ground
 #if DESKKITTY_TESTS
         if (Stage is { } stage)
         {
-            g.DrawImage(Make(stage.Behind, stage.Scale, stage.Origin, card, round, opacity), card);
+            g.DrawImage(Make(stage.Behind, stage.Scale, stage.Origin, card, round, opacity, small), card);
             return;
         }
 #endif
@@ -317,7 +320,7 @@ internal sealed class Ground
 #if DESKKITTY_TESTS
             var from = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            image = Make(behind, place.Screen.Scale, place.Origin, card, round, opacity);
+            image = Make(behind, place.Screen.Scale, place.Origin, card, round, opacity, small);
             made = key;
 #if DESKKITTY_TESTS
             Times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
@@ -328,11 +331,11 @@ internal sealed class Ground
     }
 
     /// <summary>The same glass as that of the Mac widgets, and as dark as there.</summary>
-    public static BitmapSource Make(Scenery behind, double scale, Point origin, Rect card, double round, double opacity)
+    public static BitmapSource Make(Scenery behind, double scale, Point origin, Rect card, double round, double opacity, bool small)
     {
         double x = Math.Round(origin.X + card.X * scale), y = Math.Round(origin.Y + card.Y * scale);
         int w = Math.Max(1, (int)Math.Round(card.Width * scale)), h = Math.Max(1, (int)Math.Round(card.Height * scale));
-        var look = GlassLook.Card with { White = GlassLook.Cover(Light(behind, x, y, w, h), opacity / 0.62) };
+        var look = (small ? GlassLook.Calm : GlassLook.Card) with { White = GlassLook.Cover(Light(behind, x, y, w, h), opacity / 0.62, small) };
         var bits = Core.Liquid.Draw(behind, w, h, x, y, scale, new(0, 0, w / scale, h / scale), round, null, 0, look);
         var image = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, bits, w * 4);
         image.Freeze();

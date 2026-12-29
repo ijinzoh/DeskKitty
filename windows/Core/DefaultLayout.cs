@@ -112,8 +112,10 @@ public static class DefaultLayout
             if (x + o.Calendar.W + Gap + o.Weather.W > column - Gap)
                 below = Math.Max(below, y + (Shown(Piece.Reminders) ? o.Reminders.H + Gap : 0));
             Put(Piece.Calendar, new Box(x, below + Math.Floor((row - o.Calendar.H) / 2), o.Calendar.W, o.Calendar.H));
+            // The row ends where the clock ends.
+            var left = x + o.Calendar.W + Gap;
             Put(Piece.Weather, new Box(
-                x + o.Calendar.W + Gap, below + Math.Floor((row - o.Weather.H) / 2), o.Weather.W, o.Weather.H));
+                left, below + Math.Floor((row - o.Weather.H) / 2), Math.Max(o.Weather.W, Math.Min(240, clock.Right - left)), o.Weather.H));
         }
         else
         {
@@ -154,7 +156,7 @@ public static class DefaultLayout
         var week = result[Piece.Calendar];
         var top = (Shown(Piece.Weather) || Shown(Piece.Calendar) ? Math.Max(sky.Bottom, week.Bottom) : clock.Bottom) + Gap;
         Put(Piece.Garden, new Box(week.X, top, Math.Clamp(week.W, 250, 360), 138), new Box(week.X, top, 218, 98));
-        Put(Piece.Monitor, new Box(sky.X, top, Math.Clamp(sky.W, 170, 240), 138), new Box(sky.X, top, 146, 98));
+        Put(Piece.Monitor, new Box(sky.X, top, Math.Clamp(sky.W, 146, 240), 138), new Box(sky.X, top, 146, 98));
         Put(Piece.Terminal, new Box(week.X, top, 380, 178), new Box(week.X, top, 320, 154), new Box(week.X, top, 285, 148));
         Put(Piece.Focus, new Box(week.X, top, 264, 84), new Box(week.X, top, 200, 64));
         Put(Piece.Today, new Box(week.X, top, 240, 240), new Box(week.X, top, 216, 178), new Box(week.X, top, 184, 124));
