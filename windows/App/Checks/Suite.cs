@@ -1618,7 +1618,8 @@ internal static class Suite
             Key(0x20);
             Check(PreviewWindow.Shown is null && kitty.PreviewKeys.Held == "32", $"the space bar closes it, {kitty.PreviewKeys.Held}");
             Key(0x20);
-            Check(PreviewWindow.Shown == first);
+            Wait(3, () => PreviewWindow.Shown == first);
+            Check(PreviewWindow.Shown == first, $"the space bar opens it again, {PreviewWindow.Shown}");
             Key(0x1B);
             Check(PreviewWindow.Shown is null, "Esc closes it");
 
