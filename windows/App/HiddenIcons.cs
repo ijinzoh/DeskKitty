@@ -50,7 +50,7 @@ internal static class HiddenIcons
                 // It closes by itself when another window comes to the front.
                 Native.SetForegroundWindow(before != 0 && Native.IsWindowVisible(before) ? before : Native.FindWindowExW(0, 0, "Progman", null));
                 await Task.Delay(250);
-                if (Open) await Task.Run(() => Taskbar.Lend(Push));
+                if (Open) await Task.Run(() => Taskbar.Lend(Arrow == 0, Push));
                 return;
             }
             before = Native.GetForegroundWindow();
@@ -63,7 +63,7 @@ internal static class HiddenIcons
 
     private static bool Show(int right, int top, int least)
     {
-        var found = Taskbar.Lend(bar =>
+        var found = Taskbar.Lend(Arrow == 0, bar =>
         {
             // The arrow also closes the window, and it can still believe that the window is open.
             for (var i = 0; i < 2; i++)
@@ -95,19 +95,17 @@ internal static class HiddenIcons
         const uint click = 0xF5;
         if (Arrow is not 0 and var arrow) return Native.PostMessageW(arrow, click, 0, 0);
         try { return Automation(bar); }
-        catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or COMException or TimeoutException) { return true; } // The same.
+        catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or COMException or TimeoutException) { return true; } // It may work the next time.
     }
 
     /// <summary>Apart from the rest, so that its library is not loaded before the first click.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool Automation(nint bar)
     {
-        // A taskbar that hides by itself only has its buttons while it is in front.
-        if (Taskbar.Away) Native.SetForegroundWindow(bar);
         AutomationElement? arrow = null;
         var which = new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "SystemTrayIcon"), new PropertyCondition(AutomationElement.ClassNameProperty, "SystemTray.NormalButton"));
         Until(3000, () => (arrow = AutomationElement.FromHandle(bar).FindFirst(TreeScope.Descendants, which)) is not null);
-        if (arrow is null) return Taskbar.Away && Native.GetForegroundWindow() != bar; // Then it may work the next time.
+        if (arrow is null) return false;
         ((InvokePattern)arrow.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         return true;
     }

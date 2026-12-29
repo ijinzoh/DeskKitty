@@ -27,6 +27,7 @@ internal static class Taskbar
     }
 
     public static bool Away { get; private set; }
+    public static bool Lent => lent;
     public static nint Bar => Native.FindWindowExW(0, 0, "Shell_TrayWnd", null);
     private static string Note => Store.At("taskbar.json");
 
@@ -72,7 +73,11 @@ internal static class Taskbar
     /// Its buttons only answer while it is shown. So it is shown for a moment, but completely transparent,
     /// which also lets every click through.
     /// </summary>
-    public static T Lend<T>(Func<nint, T> use)
+    /// <param name="unfolded">
+    /// In Windows 11 it has no buttons at all while it is folded away at the edge. Unfolding does not move
+    /// any window, because the strip of the Dock is higher than the taskbar.
+    /// </param>
+    public static T Lend<T>(bool unfolded, Func<nint, T> use)
     {
         var bar = Bar;
         if (!Away || bar == 0) return use(bar);
@@ -81,12 +86,20 @@ internal static class Taskbar
         Native.SetWindowLongPtr(bar, Native.GWL_EXSTYLE, style | Layered);
         try
         {
-            if (Native.SetLayeredWindowAttributes(bar, 0, 0, Alpha)) Native.ShowWindow(bar, 8);
+            if (Native.SetLayeredWindowAttributes(bar, 0, 0, Alpha))
+            {
+                if (unfolded) State &= ~AutoHide;
+                Native.ShowWindow(bar, 8);
+            }
             return use(bar);
         }
         finally
         {
-            if (Away) Native.ShowWindow(bar, 0);
+            if (Away)
+            {
+                Native.ShowWindow(bar, 0);
+                if (unfolded) State |= AutoHide;
+            }
             Native.SetLayeredWindowAttributes(bar, 0, 255, Alpha);
             Native.SetWindowLongPtr(bar, Native.GWL_EXSTYLE, style);
             lent = false;
@@ -162,6 +175,7 @@ internal sealed class Strip(nint window, bool above = false)
             held = default;
             if (!added) return above ? screen.Work.Y : screen.Work.Bottom;
         }
+        if (Taskbar.Lent && !held.Equals(default(Native.RECT))) return screen.ToLayout(0, above ? held.Top : held.Bottom).Y;
         var (x, y, w, h) = screen.ToPixels(screen.Frame);
         var tall = (int)Box.Round(height * screen.Scale);
         data.rc = new() { Left = x, Right = x + w, Top = above ? y : y + h - tall, Bottom = above ? y + tall : y + h };

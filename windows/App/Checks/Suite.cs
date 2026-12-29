@@ -1909,11 +1909,20 @@ internal static class Suite
         Say($"  hidden icons known {HiddenIcons.Known}, {ClassOf(HiddenIcons.Window)}");
         if (Part(TopBar.Kind.Hidden) is not null)
         {
+            Native.ShowWindow(window, 3);
+            Wait(1);
+            Native.GetWindowRect(window, out var large);
+            var (free, place, moved) = (Displays.Primary.Work, dock.Window.Frame, "");
             var clock = Stopwatch.StartNew();
             Press(TopBar.Kind.Hidden);
             bool Becomes(double seconds, bool shown)
             {
-                Wait(seconds, () => HiddenIcons.Open == shown);
+                Wait(seconds, () =>
+                {
+                    Native.GetWindowRect(window, out var r);
+                    if (Displays.Primary.Work != free || dock.Window.Frame != place || !r.Equals(large)) moved = $"{Displays.Primary.Work} {dock.Window.Frame} {r.Top}-{r.Bottom}";
+                    return HiddenIcons.Open == shown;
+                });
                 return HiddenIcons.Open == shown;
             }
             var opened = Becomes(6, true);
@@ -1924,7 +1933,8 @@ internal static class Suite
             Say($"  hidden icons open {opened} after {after} ms, {at.Left},{at.Top}-{at.Right},{at.Bottom}, in front {ClassOf(Native.GetForegroundWindow())}, item {Part(TopBar.Kind.Hidden) is not null}");
             Screen("77-bar-hidden-icons");
             Check(opened && at.Top >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
-            Check(!TaskbarShown, "the taskbar is still away");
+            Check(!TaskbarShown && (Taskbar.State & 1) != 0, "the taskbar is still away");
+            Check(moved == "", $"nothing moves meanwhile, {free} {place} {large.Top}-{large.Bottom}, then {moved}");
             if (opened && Part(TopBar.Kind.Hidden) is not null)
             {
                 Press(TopBar.Kind.Hidden);
@@ -1933,11 +1943,13 @@ internal static class Suite
                 Press(TopBar.Kind.Hidden);
                 Check(Becomes(6, true), "they open again");
                 Wait(0.6);
-                Native.SetForegroundWindow(window);
-                Check(Becomes(3, false), "another window in front closes them");
+                Say($"  another window in front {Native.SetForegroundWindow(window)}, {ClassOf(Native.GetForegroundWindow())}");
+                Check(Becomes(3, false), $"another window in front closes them, {ClassOf(Native.GetForegroundWindow())}");
                 Wait(0.5);
                 Check(!TaskbarShown && Part(TopBar.Kind.Name) is not null, "the bar still names the application");
             }
+            Native.ShowWindow(window, 9);
+            Wait(0.5);
         }
         Native.SetForegroundWindow(window);
         Wait(0.5);
