@@ -113,7 +113,7 @@ internal static class Suite
             app.Shutdown(failures == 0 ? 0 : 1);
         }, DispatcherPriority.ApplicationIdle);
         var code = app.Run();
-        try { Directory.Delete(data, true); } catch (IOException) { }
+        try { Directory.Delete(data, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return code;
     }
 
