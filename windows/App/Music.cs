@@ -9,8 +9,9 @@ using Status = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPl
 
 namespace DeskKitty;
 
+/// <param name="Back">There can be one before it.</param>
 /// <param name="Skips">There can be a next one.</param>
-internal sealed record Song(string Title, string Artist, bool Playing, bool Skips, ImageSource? Art);
+internal sealed record Song(string Title, string Artist, bool Playing, bool Back, bool Skips, ImageSource? Art);
 
 /// <summary>
 /// The music or video that the media keys of a keyboard control, whichever application plays it. It is only asked for
@@ -48,20 +49,18 @@ internal static class Music
         }
     }
 
-    public static void Toggle()
+    /// <param name="way">0 plays or pauses, 1 goes to the next song and -1 to the one before.</param>
+    public static void Press(int way)
     {
 #if DESKKITTY_TESTS
-        if (SystemStatus.Laptop) { Example = Example! with { Playing = !Example.Playing }; return; }
+        if (SystemStatus.Laptop)
+        {
+            Example = way == 0 ? Example! with { Playing = !Example.Playing } : Example! with { Title = way > 0 ? "다음 노래" : "이전 노래" };
+            return;
+        }
 #endif
-        Try(() => manager?.GetCurrentSession() is { } s && Wait(s.TryTogglePlayPauseAsync()), false);
-    }
-
-    public static void Skip()
-    {
-#if DESKKITTY_TESTS
-        if (SystemStatus.Laptop) { Example = Example! with { Title = "다음 노래" }; return; }
-#endif
-        Try(() => manager?.GetCurrentSession() is { } s && Wait(s.TrySkipNextAsync()), false);
+        Try(() => manager?.GetCurrentSession() is { } s
+            && Wait(way == 0 ? s.TryTogglePlayPauseAsync() : way > 0 ? s.TrySkipNextAsync() : s.TrySkipPreviousAsync()), false);
     }
 
     private static Song? Read()
@@ -75,7 +74,7 @@ internal static class Music
         var known = last?.Title == title && last.Artist == artist ? last : null;
         // Between two songs it is neither.
         var playing = info.PlaybackStatus == Status.Changing ? known?.Playing ?? true : info.PlaybackStatus == Status.Playing;
-        return new(title, artist, playing, info.Controls.IsNextEnabled, known?.Art ?? Try(() => Picture(about.Thumbnail), null));
+        return new(title, artist, playing, info.Controls.IsPreviousEnabled, info.Controls.IsNextEnabled, known?.Art ?? Try(() => Picture(about.Thumbnail), null));
     }
 
     private static BitmapSource? Picture(IRandomAccessStreamReference? from)

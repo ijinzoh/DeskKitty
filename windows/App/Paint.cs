@@ -117,7 +117,6 @@ internal static class Icon
     public static readonly Geometry Cross = Shape("M6,6 L18,18 M18,6 L6,18");
     public static readonly Geometry Left = Shape("M14.5,5.5 L8,12 L14.5,18.5");
     public static readonly Geometry Up = Shape("M6.8,14.6 L12,9.4 L17.2,14.6");
-    public static readonly Geometry Sun = Shape("M12,8 A4,4 0 1 1 11.99,8 Z M12,2.8 V4.4 M12,19.6 V21.2 M2.8,12 H4.4 M19.6,12 H21.2 M5.5,5.5 L6.6,6.6 M17.4,17.4 L18.5,18.5 M18.5,5.5 L17.4,6.6 M6.6,17.4 L5.5,18.5");
     public static readonly Geometry Right = Shape("M9.5,5.5 L16,12 L9.5,18.5");
     public static readonly Geometry More = Shape("M5,10.8 A1.2,1.2 0 1 1 4.99,10.8 Z M12,10.8 A1.2,1.2 0 1 1 11.99,10.8 Z M19,10.8 A1.2,1.2 0 1 1 18.99,10.8 Z");
     public static readonly Geometry Cat = Shape("M4.2,3.4 C4.2,2.3 5.4,1.8 6.2,2.4 L9.3,4.9 C11,4.5 13,4.5 14.7,4.9 L17.8,2.4 C18.6,1.8 19.8,2.3 19.8,3.4 V9 C21,10.5 21.5,12 21.5,13.6 C21.5,18.4 17.3,21.8 12,21.8 C6.7,21.8 2.5,18.4 2.5,13.6 C2.5,12 3,10.5 4.2,9 Z");
@@ -160,11 +159,15 @@ internal static class Icon
     // Network, sound, battery and controls are filled, as in the menu bar of a Mac: thin lines blur at this size.
     private static readonly Geometry Waves = Shape("M1.37,8.59 A15.3,15.3 0 0 1 22.63,8.59 L20.54,10.75 A12.3,12.3 0 0 0 3.46,10.75 Z M5.33,12.69 A9.6,9.6 0 0 1 18.67,12.69 L16.58,14.85 A6.6,6.6 0 0 0 7.42,14.85 Z M12,19.6 L9.15,16.65 A4.1,4.1 0 0 1 14.85,16.65 Z");
     private static readonly Geometry Rune = Shape("M7,7.6 L17,16.4 L12,20.8 V3.2 L17,7.6 L7,16.4");
-    public static readonly Geometry Capture = Shape("M4,8.5 V6 A2,2 0 0 1 6,4 H8.5 M15.5,4 H18 A2,2 0 0 1 20,6 V8.5 M20,15.5 V18 A2,2 0 0 1 18,20 H15.5 M8.5,20 H6 A2,2 0 0 1 4,18 V15.5 M12,8.6 A3.4,3.4 0 1 1 11.99,8.6 Z");
     public static readonly Geometry Timer = Shape("M12,5.4 A7.8,7.8 0 1 1 11.99,5.4 Z M12,9.2 V13.2 L14.6,15 M9.8,2.6 H14.2");
     public static readonly Geometry Calculator = Shape("M7.2,3 H16.8 A2,2 0 0 1 18.8,5 V19 A2,2 0 0 1 16.8,21 H7.2 A2,2 0 0 1 5.2,19 V5 A2,2 0 0 1 7.2,3 Z M8.8,7.2 H15.2 M8.8,12 H8.9 M12,12 H12.1 M15.1,12 H15.2 M8.8,16.6 H8.9 M12,16.6 H12.1 M15.1,16.6 H15.2");
     public static readonly Geometry Note = Shape("M9.2,17.2 V6.4 L18.4,4.4 V15.2 M9.2,17.2 A2.4,2.4 0 1 1 9.19,17.1 M18.4,15.2 A2.4,2.4 0 1 1 18.39,15.1");
-    private static readonly Geometry HalfRing = Shape("M12,3.6 A8.4,8.4 0 1 1 11.99,3.6 Z"), Half = Shape("M12,3.6 A8.4,8.4 0 0 1 12,20.4 Z");
+    public static readonly Geometry Mirror = Shape("M9.2,8.4 H18.8 A2,2 0 0 1 20.8,10.4 V16.8 A2,2 0 0 1 18.8,18.8 H9.2 A2,2 0 0 1 7.2,16.8 V10.4 A2,2 0 0 1 9.2,8.4 Z M7.2,15 H5.2 A2,2 0 0 1 3.2,13 V7 A2,2 0 0 1 5.2,5 H14.4 A2,2 0 0 1 16.4,7 V8.4");
+    private static readonly Geometry Corners = Shape("M4,8.4 V6.4 A2.4,2.4 0 0 1 6.4,4 H8.4 M15.6,4 H17.6 A2.4,2.4 0 0 1 20,6.4 V8.4 M20,15.6 V17.6 A2.4,2.4 0 0 1 17.6,20 H15.6 M8.4,20 H6.4 A2.4,2.4 0 0 1 4,17.6 V15.6");
+    private static readonly Geometry Body = Shape("M10.2,7.9 H13.8 L14.6,9.1 H15.8 A1.4,1.4 0 0 1 17.2,10.5 V14.7 A1.4,1.4 0 0 1 15.8,16.1 H8.2 A1.4,1.4 0 0 1 6.8,14.7 V10.5 A1.4,1.4 0 0 1 8.2,9.1 H9.4 Z M12,10.4 A2.1,2.1 0 1 0 12.01,10.4 Z");
+    private static readonly Geometry Ring = Shape("M12,3.6 A8.4,8.4 0 1 1 11.99,3.6 Z"), Half = Shape("M12,3.6 A8.4,8.4 0 0 0 12,20.4 V16 A4,4 0 0 1 12,8 Z M12,8 A4,4 0 0 1 12,16 Z");
+    private static readonly Geometry Triangle = Shape("M5.4,4.6 L19.4,12 L5.4,19.4 Z");
+    private static readonly Geometry Forward = Shape("M2.6,7.2 L11,12 L2.6,16.8 Z M12.8,7.2 L21.2,12 L12.8,16.8 Z"), Backward = Shape("M21.4,7.2 L13,12 L21.4,16.8 Z M11.2,7.2 L2.8,12 L11.2,16.8 Z");
     private static readonly Geometry Slash = Shape("M4.5,4.5 L19.5,19.5");
     private static readonly Geometry Screen = Shape("M5.4,4.6 H18.6 A2.2,2.2 0 0 1 20.8,6.8 V13.4 A2.2,2.2 0 0 1 18.6,15.6 H5.4 A2.2,2.2 0 0 1 3.2,13.4 V6.8 A2.2,2.2 0 0 1 5.4,4.6 Z M12,15.6 V19.2 M8.2,19.4 H15.8");
     private static readonly Geometry Speaker = Shape("M3.4,9 H6.9 L11.6,5 V19 L6.9,15 H3.4 Z");
@@ -206,8 +209,37 @@ internal static class Icon
     /// <summary>Half light and half dark, the sign of a Mac for its appearance.</summary>
     public static void Halves(this DrawingContext g, double x, double y, double size, int hex)
     {
-        g.Draw(HalfRing, x, y, size, false, hex, stroke: 2);
+        g.Draw(Ring, x, y, size, false, hex, stroke: 1.8);
         g.Draw(Half, x, y, size, true, hex);
+    }
+
+    public static void Camera(this DrawingContext g, double x, double y, double size, int hex)
+    {
+        g.Draw(Corners, x, y, size, false, hex, stroke: 1.8);
+        g.Draw(Body, x, y, size, true, hex);
+    }
+
+    public static void Start(this DrawingContext g, bool playing, double x, double y, double size, int hex, double alpha)
+    {
+        if (playing) g.Draw(Pause, x, y, size, true, hex, alpha);
+        else Solid(g, Triangle, x, y, size, hex, alpha, 2);
+    }
+
+    public static void Skip(this DrawingContext g, bool back, double x, double y, double size, int hex, double alpha) =>
+        Solid(g, back ? Backward : Forward, x, y, size, hex, alpha, 1.6);
+
+    /// <summary>As on the sliders of a Mac: dots around the small one and rays around the large one.</summary>
+    public static void Sun(this DrawingContext g, double x, double y, double size, bool bright, int hex)
+    {
+        var k = size / 24;
+        g.DrawEllipse(Paint.Brush(hex), null, new(x, y), 5.6 * k, 5.6 * k);
+        for (var i = 0; i < 8; i++)
+        {
+            var (s, c) = Math.SinCos(i * Math.PI / 4);
+            var from = 9.8 * k;
+            var to = bright ? 11.6 * k : from + 0.01;
+            g.DrawLine(Paint.Line(hex, 1, 2.2 * k, true), new(x + c * from, y + s * from), new(x + c * to, y + s * to));
+        }
     }
 
     public static void Volume(this DrawingContext g, bool muted, double x, double y, double size, int hex, bool waves = true)

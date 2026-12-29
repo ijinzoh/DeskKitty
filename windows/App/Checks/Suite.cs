@@ -1994,7 +1994,7 @@ internal static class Suite
         // With everything a laptop has.
         Icons24();
         SystemStatus.Laptop = true;
-        Music.Example = new("고양이의 낮잠", "창가의 밴드", true, true, Cover());
+        Music.Example = new("고양이의 낮잠", "창가의 밴드", true, true, true, Cover());
         Wait(8, () => Part(TopBar.Kind.Battery) is not null);
         Check(Part(TopBar.Kind.Battery)?.Name.Contains("82%") == true, "the battery is in the bar");
         List();
@@ -2007,8 +2007,8 @@ internal static class Suite
         {
             (TopBar.Kind.Sound, ControlPanel.View.Sound, "74-bar-sound", new[] { ControlPanel.Card.Sound, ControlPanel.Card.SoundSettings }),
             (TopBar.Kind.Battery, ControlPanel.View.Battery, "74-bar-battery", [ControlPanel.Card.Battery, ControlPanel.Card.BatterySettings]),
-            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery,
-                ControlPanel.Card.Capture, ControlPanel.Card.Dark, ControlPanel.Card.Timer, ControlPanel.Card.Calculator, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Music, ControlPanel.Card.Quick]),
+            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Music, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery, ControlPanel.Card.Calculator, ControlPanel.Card.Mirror,
+                ControlPanel.Card.Dark, ControlPanel.Card.Capture, ControlPanel.Card.Timer, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]),
         })
         {
             SetCursorPos(Place(kind).X, Place(kind).Y);
@@ -2251,7 +2251,7 @@ internal static class Suite
                 if (value is null) key.DeleteValue(name, false); else key.SetValue(name, value);
 
         var focus = kitty.Focus;
-        Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer) == "", "the timer waits");
+        Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer) == "25분", "the timer waits");
         Click(On(ControlPanel.Card.Timer));
         Wait(2.4);
         Check(focus.Session.Running && focus.Called && panel.Open && panel.About(ControlPanel.Card.Timer).StartsWith("24:5"), $"one click starts the timer, {panel.About(ControlPanel.Card.Timer)}");
@@ -2259,21 +2259,27 @@ internal static class Suite
         Wait(0.5);
         Screen("75-bar-controls-timer");
         Click(On(ControlPanel.Card.Timer));
-        Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer) != "", "another click pauses it");
+        Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer).EndsWith("멈춤"), "another click pauses it");
         Click(On(ControlPanel.Card.Timer), true);
-        Check(panel.About(ControlPanel.Card.Timer) == "" && panel.Open, "a right click starts from the beginning");
+        Check(panel.About(ControlPanel.Card.Timer) == "25분" && panel.Open, "a right click starts from the beginning");
 
         Check(panel.Song is { Playing: true }, "the music is there");
-        var (play, next) = panel.MusicKeys;
-        Click(Pixel(panel, play.X, play.Y));
+        void Play(int way) => Click(Pixel(panel, panel.Key(way).X, panel.Key(way).Y));
+        Play(0);
         Wait(1.6);
         Check(panel.Song is { Playing: false } && Music.Example is { Playing: false }, "a click pauses the music");
-        Click(Pixel(panel, next.X, next.Y));
+        Play(1);
         Wait(2.5, () => panel.Song?.Title == "다음 노래");
         Check(panel.Song?.Title == "다음 노래", $"the next song, {panel.Song?.Title}");
+        Play(-1);
+        Wait(2.5, () => panel.Song?.Title == "이전 노래");
+        Check(panel.Song?.Title == "이전 노래", $"the song before, {panel.Song?.Title}");
         Music.Example = null;
-        Wait(6, () => panel.Cards.All(c => c.Card != ControlPanel.Card.Music));
-        Check(panel.Open && panel.Cards.All(c => c.Card != ControlPanel.Card.Music), "without music there is no card for it");
+        Wait(6, () => panel.Song is null);
+        SetCursorPos(900, 300);
+        Wait(0.4);
+        Check(panel.Open && panel.Song is null && panel.About(ControlPanel.Card.Music) == "재생 중이 아님", "it tells that nothing plays");
+        Screen("75-bar-controls-silent");
     }
 
     /// <summary>What an application tells Windows about its music, and what comes back from the control center.</summary>
@@ -2300,12 +2306,11 @@ internal static class Suite
             if (seen?.Title != "검사용 노래") { Say("  not checked: Windows does not tell about the music here"); return; }
             Check(seen is { Artist: "검사", Playing: true, Skips: false }, "the music is read as it was told");
             press();
-            Wait(3, () => panel.Song is not null && panel.Cards.Any(c => c.Card == ControlPanel.Card.Music));
+            Wait(3, () => panel.Song is not null);
             Wait(0.6);
             Check(panel.Song?.Title == "검사용 노래", $"the control center has it, {panel.Song?.Title}");
             Screen("75-bar-controls-music");
-            var (play, _) = panel.MusicKeys;
-            Click(Pixel(panel, play.X, play.Y));
+            Click(Pixel(panel, panel.Key(0).X, panel.Key(0).Y));
             Wait(3, () => pressed != "");
             Check(pressed == "Pause", $"the application is asked to pause, {pressed}");
             Key(0x1B);

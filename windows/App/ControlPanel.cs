@@ -23,11 +23,11 @@ namespace DeskKitty;
 internal sealed class ControlPanel : Tile
 {
     public enum View { All, Network, Sound, Battery, Date }
-    public enum Card { Network, Bluetooth, Battery, Brightness, Sound, Music, Month, Capture, Dark, Timer, Calculator, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings, Notices }
+    public enum Card { Network, Bluetooth, Battery, Timer, Music, Brightness, Sound, Month, Dark, Capture, Calculator, Mirror, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings, Notices }
     /// <summary>The sizes of the Control Center of macOS, measured on a Mac.</summary>
     public const double Wide = 292;
-    private const double Gap = 8, Inside = 13, High = 62, Button = 30, Weeks = 78, Week = 28, Round = 20, Shade = Bubble.Shade;
-    private const int Blue = 0x0071e3;
+    private const double Gap = 12, Inside = 14, High = 64, Half = (Wide - Gap) / 2, Button = 26, Weeks = 78, Week = 28, Round = 24, Shade = Bubble.Shade;
+    private const int Blue = 0x007aff;
 
     private readonly WidgetWindow window;
     private readonly SystemStatus status;
@@ -154,25 +154,25 @@ internal sealed class ControlPanel : Tile
             var now = await next;
             if (me != turn) return;
             // Between two songs there can be nothing for a moment.
-            gone = now is null && window.IsVisible ? gone + 1 : 0;
+            gone = now is null && next != first ? gone + 1 : 0;
             if (DateTime.UtcNow >= asked && now != song && (now is not null || gone is 0 or > 2))
             {
-                var other = now is null != song is null;
                 song = now;
-                if (window.IsVisible) { if (other) Arrange(); else InvalidateVisual(); }
+                InvalidateVisual();
             }
             await Task.Delay(1000);
             if (me != turn) return;
         }
     }
 
-    private void Play(bool skip)
+    /// <param name="way">0 plays or pauses, 1 goes to the next song and -1 to the one before.</param>
+    private void Play(int way)
     {
         if (song is null) return;
-        asked = DateTime.UtcNow.AddSeconds(skip ? 0.3 : 1.2);
-        if (!skip) song = song with { Playing = !song.Playing };
+        asked = DateTime.UtcNow.AddSeconds(way != 0 ? 0.3 : 1.2);
+        if (way == 0) song = song with { Playing = !song.Playing };
         InvalidateVisual();
-        if (skip) Task.Run(Music.Skip); else Task.Run(Music.Toggle);
+        Task.Run(() => Music.Press(way));
     }
 
     /// <summary>The picture is taken when this window is no longer on it.</summary>
@@ -296,11 +296,12 @@ internal sealed class ControlPanel : Tile
             for (var i = 0; i < wide.Length; at += wide[i++] + Gap) next.Add((those[i], new(Math.Round(at), y, wide[i], Button)));
             y += Button + Gap;
         }
-        void Circles(params Card[] those)
+        // The grid of a Mac: four columns, and a card has one, two or all of them.
+        void Set(Card card, int column, int row, int wide = 1, int tall = 1) =>
+            next.Add((card, new(x + column * (High + Gap), y + row * (High + Gap), wide * (High + Gap) - Gap, tall * (High + Gap) - Gap)));
+        void Row(int row, params Card[] those)
         {
-            var gap = (Wide - those.Length * High) / (those.Length - 1);
-            for (var i = 0; i < those.Length; i++) next.Add((those[i], new(x + i * (High + gap), y, High, High)));
-            y += High + Gap;
+            for (var i = 0; i < those.Length; i++) Set(those[i], i, row);
         }
         switch (Shown)
         {
@@ -323,20 +324,33 @@ internal sealed class ControlPanel : Tile
                 Buttons(Card.Notices);
                 break;
             default:
-                Card? beside = bluetooth is not null ? Card.Bluetooth : status.Battery is not null ? Card.Battery : null;
-                if (beside is not { } second) Add(Card.Network);
+                Set(Card.Network, 0, 0, 2);
+                Set(Card.Music, 2, 0, 2, 2);
+                var rows = 3;
+                if (bluetooth is not null && status.Battery is not null)
+                {
+                    Set(Card.Bluetooth, 0, 1, 2);
+                    Set(Card.Battery, 0, 2, 2);
+                    Set(Card.Calculator, 2, 2);
+                    Set(Card.Mirror, 3, 2);
+                    Set(Card.Dark, 0, 3);
+                    Set(Card.Capture, 1, 3);
+                    Set(Card.Timer, 2, 3, 2);
+                    rows = 4;
+                }
+                else if (bluetooth is null && status.Battery is null)
+                {
+                    Set(Card.Timer, 0, 1, 2);
+                    Row(2, Card.Dark, Card.Capture, Card.Calculator, Card.Mirror);
+                }
                 else
                 {
-                    const double half = (Wide - Gap) / 2;
-                    next.Add((Card.Network, new(x, y, half, High)));
-                    next.Add((second, new(x + half + Gap, y, half, High)));
-                    y += High + Gap;
-                    if (second == Card.Bluetooth && status.Battery is not null) Add(Card.Battery);
+                    Set(bluetooth is not null ? Card.Bluetooth : Card.Battery, 0, 1, 2);
+                    Row(2, Card.Dark, Card.Capture, Card.Timer, Card.Calculator);
                 }
-                Circles(Card.Capture, Card.Dark, Card.Timer, Card.Calculator);
+                y += rows * (High + Gap);
                 if (brightness is not null) Add(Card.Brightness);
                 if (volume is not null) Add(Card.Sound);
-                if (song is not null) Add(Card.Music); // It comes and goes, so nothing but the button is below it.
                 Buttons(Card.Quick);
                 break;
         }
@@ -376,6 +390,7 @@ internal sealed class ControlPanel : Tile
         Card.Dark => "다크 모드",
         Card.Timer => "타이머",
         Card.Calculator => "계산기",
+        Card.Mirror => "화면 미러링",
         Card.Networks => "다른 네트워크 고르기",
         Card.NetworkSettings => "네트워크 설정",
         Card.SoundSettings => "소리 설정",
@@ -391,9 +406,9 @@ internal sealed class ControlPanel : Tile
         Card.Bluetooth => warned ? "다시 누르면 끔" : bluetooth != true ? "꺼짐" : devices.Count == 0 ? "켜짐" : devices.Count == 1 ? devices[0] : $"기기 {devices.Count}개",
         Card.Brightness => $"{brightness * 100:0}%",
         Card.Sound => $"{volume * 100:0}%",
-        Card.Music => song is null ? "" : song.Title + (song.Artist == "" ? "" : ", " + song.Artist),
+        Card.Music => song is null ? "재생 중이 아님" : song.Title + (song.Artist == "" ? "" : ", " + song.Artist),
         Card.Dark => dark ? "켜짐" : "꺼짐",
-        Card.Timer => Counts ? Timer!.Session.Clock : "",
+        Card.Timer => !Counts ? $"{Timer?.Session.Duration / 60:0}분" : Timer!.Session.Clock + (Timer.Session.Running ? "" : ", 멈춤"),
         _ => "",
     };
 
@@ -405,6 +420,7 @@ internal sealed class ControlPanel : Tile
         Card.Timer when Counts => (Timer!.Session.Running ? "타이머 일시 정지" : "타이머 계속") + " · 우클릭하면 처음부터",
         Card.Timer => $"타이머 {Timer?.Session.Duration / 60:0}분 시작",
         Card.Calculator => "계산기 열기",
+        Card.Mirror => "모니터나 TV에 화면 띄우기",
         _ => null,
     };
 
@@ -418,15 +434,24 @@ internal sealed class ControlPanel : Tile
     private static bool Simple(Card card) => card >= Card.Quick;
     /// <summary>In its own window the network or the battery is only told, and buttons follow.</summary>
     private bool Usable(Card card) => Simple(card) || (Shown == View.All && Value(card) is null && card != Card.Music);
-    private static bool Circular(Card card) => card is >= Card.Capture and <= Card.Calculator;
+    private static double Corner(Card card, Rect r) => card == Card.Music ? 28 : r.Width <= Half || r.Height == Button ? r.Height / 2 : Round;
 
     private static DateTime First(DateTime day) => new(day.Year, day.Month, 1);
     private static Rect Circle(Rect r) => new(r.X + Inside, r.Y + (r.Height - 36) / 2, 36, 36);
     /// <summary>The arrows beside the name of the month.</summary>
     private static (Rect Back, Rect Next) Arrows(Rect r) => (new(r.Right - 8 - 72, r.Y + 6, 36, 36), new(r.Right - 8 - 36, r.Y + 6, 36, 36));
 
-    /// <summary>Beside the name of the music.</summary>
-    private static (Rect Play, Rect Next) Keys(Rect r) => (new(r.Right - 8 - 72, r.Y + (r.Height - 36) / 2, 36, 36), new(r.Right - 8 - 36, r.Y + (r.Height - 36) / 2, 36, 36));
+    /// <summary>Back, play and next, below the name of the music.</summary>
+    private static Rect[] Keys(Rect r) => [.. new[] { 29.0, 70, 111 }.Select(x => new Rect(r.X + x - 18, r.Y + 111 - 18, 36, 36))];
+
+    /// <summary>Which of them is below the pointer and can be used.</summary>
+    private int? Way(Rect r, Point p) => song is null ? null : Array.FindIndex(Keys(r), k => k.Contains(p)) switch
+    {
+        0 when song.Back => -1,
+        1 => 0,
+        2 when song.Skips => 1,
+        _ => null,
+    };
 
     /// <summary>The line between the two icons of a slider.</summary>
     private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 24, r.Right - Inside - 28, r.Y + 42);
@@ -438,9 +463,9 @@ internal sealed class ControlPanel : Tile
         {
             var (card, r) = cards[i];
             if (!panes.TryGetValue(card, out var pane)) panes[card] = pane = new();
-            var round = Circular(card) ? r.Height / 2 : Math.Min(Round, r.Height / 2);
+            var round = Corner(card, r);
             pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, look, Rect.Inflate(r, Shade, Shade));
-            if (Lit(card)) g.Pill(r, round, Paint.Brush(Paint.White, i == hover ? 1 : 0.92));
+            if (Lit(card) && r.Width == High) g.Pill(r, round, Paint.Brush(Paint.White, i == hover ? 1 : 0.92));
             else if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(Paint.White, 0.1));
         }
         OnGlass(Write);
@@ -453,26 +478,28 @@ internal sealed class ControlPanel : Tile
         {
             switch (card)
             {
-                case Card.Network or Card.Bluetooth or Card.Battery:
-                    var middle = new Point(r.X + Inside + 18, r.Y + r.Height / 2);
-                    var live = card == Card.Network ? status.Network != Link.None : card == Card.Bluetooth && bluetooth == true;
-                    g.DrawEllipse(Paint.Brush(live ? Blue : ink, live ? 1 : 0.16), null, middle, 18, 18);
-                    if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 20, live ? Paint.White : ink);
-                    else if (card == Card.Bluetooth) g.Bluetooth(middle.X, middle.Y, 21, ink);
-                    else g.Battery(middle.X, middle.Y, 22, status.Battery ?? 0, status.Charging, ink);
-                    var tx = middle.X + 18 + 8;
-                    g.Label(Title(card), tx, middle.Y - 8, 13, FontWeights.SemiBold, ink);
-                    // In half the width there is only room for the number. The flash in the battery tells the rest.
-                    g.Label(r.Width < Wide && card == Card.Battery ? $"{status.Battery * 100:0}%" : Detail(card), tx, middle.Y + 9, 12, FontWeights.Normal, ink, max: r.Right - 8 - tx);
-                    break;
-                case Card.Month:
+                case Card.Music:
                     Draw(g, r);
                     break;
-                case Card.Music:
-                    if (song is not null) Draw(g, r, song);
+                case var _ when r.Width == High:
+                    Sign(g, card, new(r.X + High / 2, r.Y + High / 2), 30, Lit(card) ? Bubble.Ink : ink);
                     break;
-                case >= Card.Capture and <= Card.Calculator:
-                    Sign(g, card, new(r.X + r.Width / 2, r.Y + r.Height / 2), Lit(card) ? Bubble.Ink : ink);
+                case Card.Network or Card.Bluetooth or Card.Battery or Card.Timer:
+                    var middle = new Point(r.X + Inside + 18, r.Y + r.Height / 2);
+                    var live = card == Card.Network ? status.Network != Link.None : card == Card.Bluetooth ? bluetooth == true : Lit(card);
+                    var sign = live ? Blue : ink;
+                    g.DrawEllipse(Paint.Brush(ink, live ? 1 : 0.16), null, middle, 18, 18);
+                    if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 21, sign);
+                    else if (card == Card.Bluetooth) g.Bluetooth(middle.X, middle.Y, 22, sign);
+                    else if (card == Card.Timer) Sign(g, card, middle, 24, sign);
+                    else g.Battery(middle.X, middle.Y, 22, status.Battery ?? 0, status.Charging, ink);
+                    var tx = middle.X + 18 + 6;
+                    g.Label(Title(card), tx, middle.Y - 8, 13, FontWeights.SemiBold, ink);
+                    // In half the width there is only room for the number. The flash in the battery tells the rest.
+                    g.Label(r.Width < Wide && card == Card.Battery ? $"{status.Battery * 100:0}%" : Detail(card), tx, middle.Y + 9, 12, FontWeights.Normal, ink, max: r.Right - 12 - tx);
+                    break;
+                case Card.Month:
+                    Weekdays(g, r);
                     break;
                 case >= Card.Quick:
                     g.Label(Title(card), r.X + r.Width / 2, r.Y + r.Height / 2, 12, FontWeights.SemiBold, ink, align: TextAlignment.Center);
@@ -490,8 +517,8 @@ internal sealed class ControlPanel : Tile
                     }
                     else
                     {
-                        g.Draw(Icon.Sun, low, line, 14, false, ink, stroke: 2.2);
-                        g.Draw(Icon.Sun, high, line, 19, false, ink, stroke: 2.2);
+                        g.Sun(low, line, 15, false, ink);
+                        g.Sun(high, line, 19, true, ink);
                     }
                     g.Pill(new(from, line - 2, to - from, 4), 2, Paint.Brush(ink, 0.28));
                     g.Pill(new(from, line - 2, (to - from) * value, 4), 2, Paint.Brush(ink));
@@ -506,40 +533,45 @@ internal sealed class ControlPanel : Tile
         }
     }
 
-    private void Sign(DrawingContext g, Card card, Point at, int ink)
+    private void Sign(DrawingContext g, Card card, Point at, double size, int ink)
     {
-        const double size = 25;
         switch (card)
         {
-            case Card.Capture: g.Draw(Icon.Capture, at.X, at.Y, size, false, ink, stroke: 2); break;
+            case Card.Capture: g.Camera(at.X, at.Y, size, ink); break;
             case Card.Dark: g.Halves(at.X, at.Y, size, ink); break;
-            case Card.Calculator: g.Draw(Icon.Calculator, at.X, at.Y, size, false, ink, stroke: 2); break;
-            case Card.Timer when Counts: g.Label(Timer!.Session.Clock, at.X, at.Y, 15, FontWeights.SemiBold, ink, align: TextAlignment.Center); break;
-            case Card.Timer: g.Draw(Icon.Timer, at.X, at.Y, size, false, ink, stroke: 2); break;
+            case Card.Calculator: g.Draw(Icon.Calculator, at.X, at.Y, size * 0.94, false, ink, stroke: 1.8); break;
+            case Card.Mirror: g.Draw(Icon.Mirror, at.X, at.Y, size, false, ink, stroke: 1.8); break;
+            case Card.Timer when Counts && size > 24: g.Label(Timer!.Session.Clock, at.X, at.Y, 15, FontWeights.SemiBold, ink, align: TextAlignment.Center); break;
+            case Card.Timer: g.Draw(Icon.Timer, at.X, at.Y, size, false, ink, stroke: 1.9); break;
         }
     }
 
-    private void Draw(DrawingContext g, Rect r, Song song)
+    /// <summary>The music in a square, with the measures of a Mac. It keeps its place when nothing plays.</summary>
+    private void Draw(DrawingContext g, Rect r)
     {
-        var (art, (play, next)) = (Circle(r), Keys(r));
-        if (song.Art is { } picture) g.Pill(art, 8, new ImageBrush(picture) { Stretch = Stretch.UniformToFill });
+        var art = new Rect(r.X + Inside, r.Y + Inside, 40, 40);
+        if (song?.Art is { } picture) g.Pill(art, 10, new ImageBrush(picture) { Stretch = Stretch.UniformToFill });
         else
         {
-            g.Pill(art, 8, Paint.Brush(Paint.White, 0.16));
-            g.Draw(Icon.Note, art.X + 18, art.Y + 18, 21, false, Paint.White, stroke: 2.1);
+            g.Pill(art, 10, Paint.Brush(Paint.White, 0.14));
+            if (song is not null) g.Draw(Icon.Note, art.X + 20, art.Y + 20, 23, false, Paint.White, stroke: 2);
         }
-        double x = art.Right + 8, middle = r.Y + r.Height / 2, most = play.X - 4 - x;
-        g.Label(song.Title, x, middle - (song.Artist == "" ? 0 : 8), 13, FontWeights.SemiBold, Paint.White, max: most);
-        if (song.Artist != "") g.Label(song.Artist, x, middle + 9, 12, FontWeights.Normal, Paint.White, max: most);
-        foreach (var (area, icon) in new[] { (play, song.Playing ? Icon.Pause : Icon.Play), (next, Icon.Next) })
+        var most = r.Width - 2 * Inside;
+        var one = song is null || song.Artist == "";
+        g.Label(song?.Title ?? Detail(Card.Music), art.X, r.Y + (one ? 79 : 71), 13, FontWeights.SemiBold, Paint.White, max: most);
+        if (!one) g.Label(song!.Artist, art.X, r.Y + 87, 12, FontWeights.Normal, Paint.White, max: most);
+        var keys = Keys(r);
+        for (var i = 0; i < 3; i++)
         {
-            var center = new Point(area.X + 18, area.Y + 18);
-            if (arrow == area) g.DrawEllipse(Paint.Brush(Paint.White, 0.18), null, center, 17, 17);
-            g.Draw(icon, center.X, center.Y, area == play ? 20 : 18, true, Paint.White, area == next && !song.Skips ? 0.4 : 1);
+            double x = keys[i].X + 18, y = keys[i].Y + 18;
+            var can = song is not null && (i == 1 || (i == 0 ? song.Back : song.Skips));
+            if (can && arrow == keys[i]) g.DrawEllipse(Paint.Brush(Paint.White, 0.18), null, new(x, y), 17, 17);
+            if (i == 1) g.Start(song?.Playing == true, x, y, 24, Paint.White, can ? 1 : 0.5);
+            else g.Skip(i == 0, x, y, 23, Paint.White, can ? 1 : 0.4);
         }
     }
 
-    private void Draw(DrawingContext g, Rect r)
+    private void Weekdays(DrawingContext g, Rect r)
     {
         const string names = "일월화수목금토";
         g.Label(Title(Card.Month), r.X + Inside + 6, r.Y + 24, 14, FontWeights.SemiBold, Paint.White);
@@ -610,11 +642,7 @@ internal sealed class ControlPanel : Tile
             var (back, next) = Arrows(cards[i].Area);
             over = back.Contains(p) ? back : next.Contains(p) ? next : null;
         }
-        else if (i >= 0 && cards[i].Card == Card.Music)
-        {
-            var (play, next) = Keys(cards[i].Area);
-            over = play.Contains(p) ? play : next.Contains(p) && song?.Skips == true ? next : null;
-        }
+        else if (i >= 0 && cards[i].Card == Card.Music && Way(cards[i].Area, p) is { } way) over = Keys(cards[i].Area)[way + 1];
         if (i == hover && over == arrow) return;
         if (i != hover) (pointed, tip.IsOpen) = (DateTime.UtcNow, false);
         (hover, arrow) = (i, over);
@@ -660,9 +688,7 @@ internal sealed class ControlPanel : Tile
         }
         if (card == Card.Music)
         {
-            var (play, next) = Keys(area);
-            if (play.Contains(p)) Play(false);
-            else if (next.Contains(p) && song?.Skips == true) Play(true);
+            if (Way(area, p) is { } way) Play(way);
             return;
         }
         if (!Usable(card)) return;
@@ -684,6 +710,7 @@ internal sealed class ControlPanel : Tile
         if (card == Card.Bluetooth && p.X < Circle(area).Right + 4) { Switch(); return; }
         Close();
         if (card == Card.Quick) Native.Press(0x5B, 0x41);
+        else if (card == Card.Mirror) Native.Press(0x5B, 0x50);
         else if (card == Card.Calculator) Shell.Open("calc.exe");
         else Shell.Open(card switch
         {
@@ -732,7 +759,7 @@ internal sealed class ControlPanel : Tile
     public DateTime Month => month;
     public Song? Song => song;
     public ToolTip Told => tip;
-    public (Point Play, Point Next) MusicKeys => Keys(cards.Find(c => c.Card == Card.Music).Area) is var (a, b) ? (Middle(a), Middle(b)) : default;
+    public Point Key(int way) => Middle(Keys(cards.Find(c => c.Card == Card.Music).Area)[way + 1]);
     public Point Center(Card card) => Middle(cards.Find(c => c.Card == card).Area);
     public string About(Card card) => Detail(card);
     public Point Toggle => Middle(Circle(cards.Find(c => c.Card == Card.Bluetooth).Area));
