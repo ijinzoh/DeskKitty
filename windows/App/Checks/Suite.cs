@@ -1924,7 +1924,10 @@ internal static class Suite
             return;
         }
         SetCursorPos(900, 300);
-        Check(Part(TopBar.Kind.Name) is { Text.Length: > 0 }, "the application in front is named");
+        Check(Part(TopBar.Kind.Start) is { Area.X: 8 }, "the Windows button is at the left end");
+        var row = bar.Parts.Where(p => p.Kind != TopBar.Kind.Start).OrderBy(p => p.Area.X).ToList();
+        Check(row.Select(p => p.Kind).SequenceEqual(row.Select(p => p.Kind).OrderBy(k => k)), "the order of the Mac");
+        Check(row.Zip(row.Skip(1), (a, b) => Math.Abs(b.Area.X - a.Area.Right)).All(d => d < 0.1), "the same room between all items");
         Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Controls) is not null && Part(TopBar.Kind.Network) is not null && Part(TopBar.Kind.Sound) is not null, "the clock is at the right end");
         for (var i = 0; i < bar.Parts.Count; i++)
             for (var j = 0; j < i; j++) Check(!Rect.Inflate(bar.Parts[i].Area, -0.1, 0).IntersectsWith(Rect.Inflate(bar.Parts[j].Area, -0.1, 0)), $"{bar.Parts[i].Kind} and {bar.Parts[j].Kind} apart");
@@ -1982,7 +1985,7 @@ internal static class Suite
         Icons24();
         SystemStatus.Laptop = true;
         Wait(8, () => Part(TopBar.Kind.Battery) is not null);
-        Check(Part(TopBar.Kind.Battery)?.Text == "82%", "the battery is in the bar");
+        Check(Part(TopBar.Kind.Battery)?.Name.Contains("82%") == true, "the battery is in the bar");
         List();
         Zoom(bar, "74-bar-laptop-close");
         Press(TopBar.Kind.Network);
@@ -2022,6 +2025,7 @@ internal static class Suite
             Wait(0.6);
         }
         Opens("the date", () => Press(TopBar.Kind.Date));
+        Opens("the Windows button", () => Press(TopBar.Kind.Start));
         Opens("quick settings", () =>
         {
             Press(TopBar.Kind.Controls);
@@ -2070,7 +2074,7 @@ internal static class Suite
                 Say($"  another window in front {Native.SetForegroundWindow(window)}, {ClassOf(Native.GetForegroundWindow())}");
                 Check(Becomes(3, false), $"another window in front closes them, {ClassOf(Native.GetForegroundWindow())}");
                 Wait(0.5);
-                Check(!TaskbarShown && Part(TopBar.Kind.Name) is not null, "the bar still names the application");
+                Check(!TaskbarShown && bar.Window.IsVisible, "the bar is still there");
             }
             Native.ShowWindow(window, 9);
             Wait(0.5);

@@ -100,7 +100,7 @@ internal sealed class MainDock
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
         corner = new(status) { Options = (over, at) => menu = Menus.OpenAbove(over, at, Scene(over.Window.Frame.X + at.X, over.Window.Frame.Y + at.Y, over.Clean), [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)]) };
-        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)] };
+        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)], StartOptions = StartMenu };
         list = new()
         {
             Choose = h => { Dismiss(); Apps.Show(h); },
@@ -563,7 +563,7 @@ internal sealed class MainDock
         var at = new Point(x * scale, (High - Below - Tall) * scale - 1);
         menu = Menus.OpenAbove(face, at, Scene(window.Frame.X + at.X, window.Frame.Y + at.Y, listed, filed, clean), item?.Kind switch
         {
-            Kind.Start => [.. Power(), Menus.Line(), Menus.Group("DeskKitty", Icon.Cat, KittyItems())],
+            Kind.Start => [.. StartMenu()],
             Kind.App => AppMenu(item),
             Kind.Bin => [Menus.Item("열기", () => Shell.Open(BinFolder)), Menus.Item("휴지통 비우기…", () => Native.SHEmptyRecycleBinW(0, null, 0), enabled: binFull)],
             _ => [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)],
@@ -588,6 +588,8 @@ internal sealed class MainDock
 
     /// <summary>The list is made again all the time, so the items themselves are different.</summary>
     private static bool Alike(Item? a, Item b) => a is not null && a.Kind != Kind.Rule && a.Kind == b.Kind && a.Start == b.Start;
+
+    private IEnumerable<object?> StartMenu() => [.. Power(), Menus.Line(), Menus.Group("DeskKitty", Icon.Cat, KittyItems())];
 
     public static IEnumerable<object?> Power()
     {
