@@ -321,12 +321,7 @@ final class TodoCard: NSView {
     }
 
     override func draw(_ rect: NSRect) {
-        let shape = NSBezierPath(roundedRect: tile.insetBy(dx: 0.5, dy: 0.5), xRadius: 17, yRadius: 17)
-        NSGradient(starting: color(0xffffff, 0.12), ending: color(0x131424, 0.12))!.draw(
-            in: shape, angle: 290)
-        color(0xffffff, 0.25).setStroke()
-        shape.lineWidth = 0.7
-        shape.stroke()
+        paintCard(tile, light: color(0xffffff, 0.12), dark: color(0x131424, 0.12), angle: 290)
 
         func text(_ value: String, _ font: NSFont, _ alpha: CGFloat = 1) -> NSAttributedString {
             NSAttributedString(

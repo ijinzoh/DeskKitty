@@ -60,12 +60,9 @@ func shelfRow(_ item: ShelfEntry, _ y: CGFloat, _ active: Bool = false) {
 }
 var shelfHeight: CGFloat { CGFloat(57 + 53 * entries.count) }
 func shelfPanel(_ hot: Int? = nil) {
-    let rect = R(x: 0.5, y: 0.5, width: 239, height: shelfHeight - 1)
-    let path = NSBezierPath(roundedRect: rect, xRadius: 23, yRadius: 23)
-    NSGradient(starting: color(0xffffff, 0.125), ending: color(0xffffff, 0.015))!.draw(in: path, angle: 305)
-    color(0xffffff, 0.32).setStroke()
-    path.lineWidth = 0.8
-    path.stroke()
+    paintCard(
+        R(x: 0, y: 0, width: 240, height: shelfHeight), light: color(0xffffff, 0.125),
+        dark: color(0xffffff, 0.015), angle: 305)
     caption(entries.isEmpty ? "폴더 추가…" : "내 폴더", x: 22, y: shelfHeight - 27, size: 15, weight: .bold)
     for j in 0..<3 {
         pill(
@@ -86,12 +83,9 @@ func folderCell(_ index: Int, _ width: CGFloat) -> R {
 }
 
 func stripPanel(_ width: CGFloat, _ hot: Int? = nil) {
-    let outline = NSBezierPath(
-        roundedRect: R(x: 0.5, y: 0.5, width: width - 1, height: stripHeight - 1), xRadius: 22, yRadius: 22)
-    NSGradient(starting: color(0xffffff, 0.13), ending: color(0xffffff, 0.015))!.draw(in: outline, angle: 295)
-    color(0xffffff, 0.30).setStroke()
-    outline.lineWidth = 0.85
-    outline.stroke()
+    paintCard(
+        R(x: 0, y: 0, width: width, height: stripHeight), light: color(0xffffff, 0.13),
+        dark: color(0xffffff, 0.015), angle: 295)
     if entries.isEmpty {
         caption("＋  폴더 추가", x: width / 2, y: stripHeight / 2, size: 14, center: true)
     }

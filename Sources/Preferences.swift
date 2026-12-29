@@ -174,6 +174,12 @@ extension DeskApp {
                 prefs.removeObject(forKey: "dockApps")
                 self?.dock.reload()
             })
+        let everywhere = prefs.bool(forKey: "dockFullScreen")
+        menu.addItem(
+            Choice("전체 화면에서도 보조 Dock 열기", everywhere) { [weak self] in
+                prefs.set(!everywhere, forKey: "dockFullScreen")
+                self?.rebuild()
+            })
         return root
     }
 

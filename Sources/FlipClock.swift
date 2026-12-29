@@ -142,18 +142,12 @@ final class FlipPair {
 final class ClockView: NSView {
     var hour: FlipPair!, minute: FlipPair!
     let stage = CALayer()
-    var glass = [NSVisualEffectView]()
+    var glass = [CardGlass]()
     init() {
         super.init(frame: R(x: 0, y: 0, width: 418, height: 216))
         wantsLayer = true
         for _ in 0..<2 {
-            let v = NSVisualEffectView(frame: .zero)
-            v.material = .hudWindow
-            v.appearance = NSAppearance(named: .darkAqua)
-            v.state = .active
-            v.blendingMode = .behindWindow
-            v.wantsLayer = true
-            v.layer!.masksToBounds = true
+            let v = CardGlass()
             addSubview(v)
             glass.append(v)
         }
@@ -174,10 +168,10 @@ final class ClockView: NSView {
         CATransaction.setDisableActions(true)
         stage.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
         for (i, v) in glass.enumerated() {
-            v.frame = R(x: Double(i) * 218 * scale, y: 0, width: 200 * scale, height: 216 * scale)
-            v.layer!.cornerRadius = 25 * scale
-            v.alphaValue = opacity
-            v.maskImage = glassMask(25 * scale)
+            v.shape(
+                R(x: Double(i) * 218 * scale, y: 0, width: 200 * scale, height: 216 * scale),
+                radius: 25 * scale)
+            v.strength = opacity
         }
         CATransaction.commit()
     }

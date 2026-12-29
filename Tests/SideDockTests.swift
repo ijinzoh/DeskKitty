@@ -31,6 +31,37 @@ private final class SampleDrag: NSObject, NSDraggingInfo {
 }
 
 extension SideDock {
+    /// The numbers are from macOS 26 on a screen with a camera.
+    func checkFullScreen(_ s: NSScreen) {
+        let screen = R(x: 0, y: 0, width: 1470, height: 956)
+        let icons = Int(CGWindowLevelForKey(.desktopIconWindow))
+        func fills(_ desktop: Bool, _ layer: Int, _ frame: R, _ owner: pid_t = 7, notch: CGFloat = 33) -> Bool
+        {
+            var windows = [FullScreen.Window(owner: owner, layer: layer, frame: frame)]
+            windows.append(.init(owner: 2, layer: 20, frame: screen))  // The Dock of macOS
+            if desktop { windows.append(.init(owner: 1, layer: icons, frame: screen)) }
+            return FullScreen.fills(screen, notch: notch, windows, front: 7, finder: 1)
+        }
+        let below = R(x: 0, y: 33, width: 1470, height: 923)
+        precondition(fills(false, 0, below) && fills(false, 0, below, 8), "full screen")
+        precondition(!fills(true, 0, below), "zoomed without the Dock of macOS")
+        precondition(!fills(true, 0, R(x: 0, y: 33, width: 1470, height: 838)), "zoomed")
+        precondition(fills(true, 3, screen) && !fills(true, 3, screen, 8), "a game over the desktop")
+        precondition(!fills(false, 0, R(x: 0, y: 33, width: 735, height: 923)), "half of a split screen")
+
+        let was = blocked
+        defer { blocked = was }
+        let edge = P(x: s.frame.minX, y: s.frame.midY)
+        blocked = { _ in true }
+        track(edge, 0, s)
+        track(edge, 0.2, s)
+        precondition(!panel.isVisible)
+        blocked = { _ in false }
+        track(edge, 0.3, s)
+        precondition(panel.isVisible)
+        hide()
+    }
+
     func checkDragging(_ s: NSScreen) {
         precondition(prefs.object(forKey: "dockApps") == nil)
         defer {

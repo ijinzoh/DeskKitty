@@ -209,11 +209,7 @@ final class FolderShelf {
         panel.setContentSize(size)
         face.frame = panel.contentView!.bounds
         face.bounds = R(origin: .zero, size: design)
-        if let base = panel.contentView?.subviews.first as? NSVisualEffectView {
-            base.frame = face.frame
-            let radius: CGFloat = (horizontal ? 22 : 23) * size.height / design.height
-            base.maskImage = glassMask(radius)
-        }
+        (panel.contentView?.subviews.first as? CardGlass)?.shape(face.frame)
         face.hovered = nil
         face.needsDisplay = true
         addTips()
@@ -248,13 +244,8 @@ final class FolderShelf {
         panel.title = "내 폴더"
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        let base = NSVisualEffectView(frame: face.bounds)
-        base.material = .hudWindow
-        base.appearance = NSAppearance(named: .darkAqua)
-        base.state = .active
-        base.blendingMode = .behindWindow
-        base.maskImage = glassMask(23)
-        base.alphaValue = 0.75
+        let base = CardGlass()
+        base.shape(face.bounds)
         panel.contentView!.addSubview(base)
         panel.contentView!.addSubview(face)
         face.owner = self

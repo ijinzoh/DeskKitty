@@ -151,12 +151,7 @@ final class FocusView: NSView {
     }
 
     override func draw(_ rect: NSRect) {
-        let shape = NSBezierPath(roundedRect: tile.insetBy(dx: 0.5, dy: 0.5), xRadius: 17, yRadius: 17)
-        NSGradient(starting: color(0xffffff, 0.11), ending: color(0x111627, 0.18))!
-            .draw(in: shape, angle: 290)
-        color(0xffffff, 0.27).setStroke()
-        shape.lineWidth = 0.8
-        shape.stroke()
+        paintCard(tile, light: color(0xffffff, 0.11), dark: color(0x111627, 0.18), angle: 290)
 
         let k = scale
         func text(

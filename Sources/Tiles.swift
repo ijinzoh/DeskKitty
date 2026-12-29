@@ -85,6 +85,8 @@ final class TileContent: NSView {
     var lines = [String]()
     var stats = LoadStats()
     var garden: Garden?
+    /// The account in the title of the graph. Example pictures have none.
+    var owner = ""
     var stale = false
     init(_ index: Int) {
         kind = index
@@ -134,13 +136,8 @@ final class TileContent: NSView {
         let bounds = tileRect.insetBy(dx: -8, dy: -4)
         context.translateBy(x: 8 - 8 * scale, y: 4 - 4 * scale)
         context.scaleBy(x: scale, y: scale)
-        let radius = 17 / scale
-        let path = NSBezierPath(
-            roundedRect: tileRect.insetBy(dx: 0.5 / scale, dy: 0.5 / scale), xRadius: radius, yRadius: radius)
-        NSGradient(starting: color(0xffffff, 0.12), ending: color(0x131424, 0.12))!.draw(in: path, angle: 290)
-        color(0xffffff, 0.25).setStroke()
-        path.lineWidth = 0.7
-        path.stroke()
+        paintCard(
+            tileRect, scale: scale, light: color(0xffffff, 0.12), dark: color(0x131424, 0.12), angle: 290)
         func text(
             _ label: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ weight: NSFont.Weight = .semibold,
             _ alpha: CGFloat = 1
@@ -320,16 +317,8 @@ final class CompactRow {
             panel.hasShadow = true
             panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
             panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-            let base = NSVisualEffectView(frame: card.bounds)
-            base.material = .hudWindow
-            base.appearance = NSAppearance(named: .darkAqua)
-            base.state = .active
-            base.blendingMode = .behindWindow
-            base.maskImage = glassMask(17, dx: 8, dy: 4)
-            base.wantsLayer = true
-            base.layer!.cornerRadius = 21
-            base.layer!.masksToBounds = true
-            base.alphaValue = 0.57
+            let base = CardGlass()
+            base.shape(card.bounds, margin: NSSize(width: 8, height: 4))
             panel.contentView!.addSubview(base)
             panel.contentView!.addSubview(card)
             panel.title = tileNames[card.kind]
@@ -397,10 +386,8 @@ final class CompactRow {
         guard card.bounds.size != size else { return }
         w.setContentSize(size)
         card.frame = R(origin: .zero, size: size)
-        if let base = w.contentView?.subviews.first as? NSVisualEffectView {
-            base.frame = card.frame
-            base.maskImage = glassMask(17, dx: 8, dy: 4)
-        }
+        let base = w.contentView?.subviews.first as? CardGlass
+        base?.shape(card.frame, margin: NSSize(width: 8, height: 4))
         card.needsDisplay = true
         card.installMonitorTips()
         w.invalidateCursorRects(for: card)

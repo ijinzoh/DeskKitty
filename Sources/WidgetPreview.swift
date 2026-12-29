@@ -22,7 +22,7 @@ enum WidgetPreview {
     static func tile(_ view: TileContent, in rect: R) {
         view.frame.size = rect.insetBy(dx: -8, dy: -4).size
         moved(rect.minX - 8, rect.minY - 4) {
-            glass(view.tileRect, radius: 17)
+            glass(view.tileRect, radius: cardRadius)
             view.draw(view.bounds)
         }
     }
@@ -46,7 +46,7 @@ enum WidgetPreview {
         view.frame.size = rect.insetBy(dx: -8, dy: -4).size
         view.layoutSubtreeIfNeeded()
         moved(rect.minX - 8, rect.minY - 4) {
-            glass(view.tile, radius: 17)
+            glass(view.tile, radius: cardRadius)
             view.draw(view.bounds)
             for button in view.subviews {
                 moved(button.frame.minX, button.frame.minY) { button.draw(button.bounds) }
@@ -61,7 +61,7 @@ enum WidgetPreview {
         view.list = sampleTodo()
         view.list.removeGroup(view.list.groups[2].id)
         moved(rect.minX - 8, rect.minY - 4) {
-            glass(view.tile, radius: 17)
+            glass(view.tile, radius: cardRadius)
             view.draw(view.bounds)
         }
     }
@@ -74,14 +74,14 @@ enum WidgetPreview {
             ShelfEntry(url: URL(fileURLWithPath: "/example").appendingPathComponent($0))
         }
         moved(rect.minX, rect.minY) {
-            glass(R(origin: .zero, size: rect.size), radius: 22)
+            glass(R(origin: .zero, size: rect.size), radius: cardRadius)
             stripPanel(rect.width)
         }
     }
 
     static func terminal(in rect: R) {
         let contents = DeskConsole.exampleImage(size: rect.size)
-        glass(rect, radius: 17)
+        glass(rect, radius: cardRadius)
         NSGraphicsContext.current!.cgContext.draw(contents, in: rect)
     }
 

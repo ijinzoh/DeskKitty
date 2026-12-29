@@ -61,6 +61,38 @@ extension TileContent: NSViewToolTipOwner {
     }
 }
 
+/// The account and today's count share the first line of the graph. A long name gives way first by
+/// getting smaller, then by losing its end, and never runs into the count.
+struct GardenHead {
+    private(set) var name: String
+    private(set) var nameSize: CGFloat = 14
+    private(set) var caption: String
+    private(set) var captionSize: CGFloat = 12
+    static let left: CGFloat = 35, right: CGFloat = 16, gap: CGFloat = 12
+
+    static func width(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
+        let plain = NSFont.systemFont(ofSize: size, weight: weight)
+        let font = plain.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) }
+        return (text as NSString).size(withAttributes: [.font: font ?? plain]).width
+    }
+
+    init(_ owner: String, caption: String, short: String, width: CGFloat) {
+        name = owner.isEmpty ? "GitHub" : owner
+        self.caption = caption
+        let room = max(40, width - Self.left - Self.right - (caption.isEmpty ? 0 : Self.gap))
+        if Self.width(name, 14, .bold) + Self.width(caption, 10.5, .semibold) > room { self.caption = short }
+        let share = max(room * 0.55, room - Self.width(self.caption, 12, .semibold))
+        nameSize = max(11.5, min(14, 14 * share / Self.width(name, 14, .bold)))
+        if Self.width(name, nameSize, .bold) > share {
+            var kept = name
+            while kept.count > 1, Self.width(kept + "…", nameSize, .bold) > share { kept.removeLast() }
+            name = kept + "…"
+        }
+        let left = room - Self.width(name, nameSize, .bold)
+        captionSize = min(12, 12 * left / max(1, Self.width(self.caption, 12, .semibold)))
+    }
+}
+
 final class Insights {
     let row = CompactRow([3, 4])
     var grass: TileContent { row.cards[0] }
@@ -68,6 +100,7 @@ final class Insights {
     var busy = false, next = Date.distantPast, lastDay = ""
     init() {
         grass.toolTip = "GitHub · @" + account
+        grass.owner = account
         monitor.installMonitorTips()
         monitor.setAccessibilityLabel("시스템 모니터 · 활성 상태 보기 열기")
         if !testing, !account.isEmpty, let data = prefs.data(forKey: cacheKey) {
@@ -84,6 +117,7 @@ final class Insights {
         grass.garden = nil
         grass.stale = false
         grass.toolTip = "GitHub · @" + name
+        grass.owner = name
         grass.needsDisplay = true
         busy = false
         next = .distantPast
@@ -170,13 +204,8 @@ extension TileContent {
         let ctx = NSGraphicsContext.current!.cgContext
         ctx.saveGState()
         defer { ctx.restoreGState() }
-        let shape = NSBezierPath(roundedRect: t.insetBy(dx: 0.5, dy: 0.5), xRadius: 17, yRadius: 17)
-        NSGradient(starting: color(0xffffff, 0.11), ending: color(0x111627, 0.18))!.draw(
-            in: shape, angle: 290)
-        color(0xffffff, 0.27).setStroke()
-        shape.lineWidth = 0.8
-        shape.stroke()
-        shape.addClip()
+        paintCard(t, light: color(0xffffff, 0.11), dark: color(0x111627, 0.18), angle: 290)
+        NSBezierPath(roundedRect: t, xRadius: cardRadius, yRadius: cardRadius).addClip()
         ctx.translateBy(x: t.minX, y: t.minY)
         let scale = insightScale
         ctx.scaleBy(x: scale, y: scale)
@@ -214,8 +243,9 @@ extension TileContent {
             for (x, dy) in [(18, 5), (18, -5), (26, 4)] {
                 pill(R(x: CGFloat(x) - 2.2, y: head + CGFloat(dy) - 2.2, width: 4.4, height: 4.4), 2.2, mint)
             }
-            label("GitHub", 35, head, 14, .bold)
             guard let garden else {
+                let title = GardenHead(owner, caption: "", short: "", width: w)
+                label(title.name, 35, head, title.nameSize, .bold)
                 label(stale ? "Reconnecting…" : "Loading contributions…", 16, h * 0.41, 12, .medium)
                 return
             }
@@ -225,18 +255,12 @@ extension TileContent {
             let caption =
                 stale
                 ? "Cached activity"
-                : (todays.map { n in
-                    "\(n) \(n == 1 ? "contribution" : "contributions")"
-                } ?? "@" + account)
-            let captionSize = min(
-                12,
-                12 * (w - 112)
-                    / max(
-                        1,
-                        (caption as NSString).size(withAttributes: [
-                            .font: NSFont.systemFont(ofSize: 12, weight: .semibold)
-                        ]).width))
-            label(caption, w - 16, head, captionSize, .semibold, color(0xdbffef), right: true)
+                : todays.map { "\($0) \($0 == 1 ? "contribution" : "contributions")" } ?? ""
+            let title = GardenHead(
+                owner, caption: caption, short: stale ? "Cached" : todays.map { "\($0) today" } ?? "",
+                width: w)
+            label(title.name, 35, head, title.nameSize, .bold)
+            label(title.caption, w - 16, head, title.captionSize, .semibold, color(0xdbffef), right: true)
             let step = min(18, (h - 47) / 7)
             let cols = min(53, Int((w - 30) / step))
             let pitch = (w - 30) / CGFloat(cols)

@@ -158,6 +158,7 @@ extension DeskApp {
         }
         dock.track(P(x: p.x + 200, y: p.y), 2, s)
         precondition(!dock.panel.isVisible)
+        dock.checkFullScreen(s)
         dock.checkDragging(s)
         let first = status.button!.image
         precondition(first != nil)

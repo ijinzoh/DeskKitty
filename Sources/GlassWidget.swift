@@ -5,7 +5,7 @@ import Cocoa
 class GlassWidget<Card: NSView> {
     let view: Card
     let panel: NSPanel
-    private let glass = NSVisualEffectView()
+    private let glass = CardGlass()
 
     init(_ view: Card, title: String, on custom: NSPanel? = nil) {
         self.view = view
@@ -22,11 +22,6 @@ class GlassWidget<Card: NSView> {
         panel.hasShadow = true
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        glass.material = .hudWindow
-        glass.appearance = NSAppearance(named: .darkAqua)
-        glass.state = .active
-        glass.blendingMode = .behindWindow
-        glass.alphaValue = 0.57
         panel.contentView!.addSubview(glass)
         panel.contentView!.addSubview(view)
         resize(view.frame.size, force: true)
@@ -36,8 +31,7 @@ class GlassWidget<Card: NSView> {
         guard force || view.frame.size != size else { return }
         panel.setContentSize(size)
         view.frame = NSRect(origin: .zero, size: size)
-        glass.frame = view.frame
-        glass.maskImage = glassMask(17, dx: 8, dy: 4)
+        glass.shape(view.frame, margin: NSSize(width: 8, height: 4))
         view.needsLayout = true
         view.needsDisplay = true
         panel.invalidateShadow()

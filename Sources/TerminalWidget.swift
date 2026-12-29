@@ -102,12 +102,7 @@ private final class ConsoleFace: NSView {
 
     override func draw(_ rect: R) {
         let b = bounds
-        let shape = NSBezierPath(roundedRect: b.insetBy(dx: 0.5, dy: 0.5), xRadius: 17, yRadius: 17)
-        NSGradient(starting: color(0xffffff, 0.11), ending: color(0x111627, 0.18))!.draw(
-            in: shape, angle: 290)
-        color(0xffffff, 0.27).setStroke()
-        shape.lineWidth = 0.8
-        shape.stroke()
+        paintCard(b, light: color(0xffffff, 0.11), dark: color(0x111627, 0.18), angle: 290)
         pill(R(x: 15, y: b.height - 39, width: b.width - 30, height: 0.7), 0.35, color(0xffffff, 0.22))
         pill(
             R(x: 16, y: 15, width: 6, height: 6), 3,
@@ -120,7 +115,7 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
         contentRect: R(x: 0, y: 0, width: 380, height: 178), styleMask: [.borderless, .nonactivatingPanel],
         backing: .buffered, defer: false)
     private let base = NSView()
-    private let glass = NSVisualEffectView()
+    private let glass = CardGlass()
     private let face = ConsoleFace()
     private let input = Prompt(), log = NSTextView()
     private let entry = NSScrollView(), scroll = NSScrollView()
@@ -162,15 +157,11 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
         panel.appearance = NSAppearance(named: .darkAqua)
         base.frame = R(origin: .zero, size: compactFrame.size)
         panel.contentView = base
-        glass.material = .hudWindow
-        glass.blendingMode = .behindWindow
-        glass.state = .active
-        glass.alphaValue = 0.57
-        for v in [glass, face] as [NSView] {
-            v.frame = base.bounds
-            v.autoresizingMask = [.width, .height]
-            base.addSubview(v)
-        }
+        glass.shape(base.bounds)
+        face.frame = base.bounds
+        face.autoresizingMask = [.width, .height]
+        base.addSubview(glass)
+        base.addSubview(face)
         face.desk = self
         for (box, field) in [(scroll, log), (entry, input)] {
             box.drawsBackground = false
@@ -371,9 +362,7 @@ final class DeskConsole: NSObject, NSTextViewDelegate {
         defer { arranging = false }
         let w = base.bounds.width
         let h = base.bounds.height
-        if glass.maskImage == nil {
-            glass.maskImage = glassMask(17)
-        }
+        glass.shape(base.bounds)
         launch.frame = R(x: 10, y: h - 33, width: 27, height: 26)
         cross.isHidden = !several
         var x = w - 37

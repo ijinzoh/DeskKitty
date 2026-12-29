@@ -81,8 +81,18 @@ private final class DockRoot: NSView {
     override func performDragOperation(_ info: NSDraggingInfo) -> Bool { dock?.drop(info) ?? false }
 }
 
-private final class DockGlass: NSVisualEffectView {
+private final class DockGlass: NSView {
+    private let card = CardGlass(0.7)
     override var isFlipped: Bool { true }
+    init() {
+        super.init(frame: .zero)
+        addSubview(card)
+    }
+    required init?(coder: NSCoder) { nil }
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        card.shape(bounds)
+    }
 }
 
 final class QuickButton: NSButton {
@@ -192,6 +202,10 @@ final class SideDock: NSObject, NSDraggingSource, NSMenuDelegate {
     /// Lets the checks look at every step.
     var slow = false
 
+    /// In a game the pointer is often at the edge. Whoever wants the Dock there can allow it.
+    var blocked: (NSScreen) -> Bool = {
+        !testing && !prefs.bool(forKey: "dockFullScreen") && FullScreen.on($0)
+    }
     var start: TimeInterval?
     var until = 0.0
     var screenFrame = R.zero
@@ -225,15 +239,7 @@ final class SideDock: NSObject, NSDraggingSource, NSMenuDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         root.dock = self
         root.registerForDraggedTypes([.fileURL, Self.own])
-        glass.material = .hudWindow
-        glass.state = .active
-        glass.blendingMode = .behindWindow
         glass.appearance = NSAppearance(named: .darkAqua)
-        glass.wantsLayer = true
-        glass.layer!.cornerRadius = 23
-        glass.layer!.masksToBounds = true
-        glass.layer!.borderColor = color(0xffffff, 0.25).cgColor
-        glass.layer!.borderWidth = 0.85
         line.boxType = .separator
         glass.addSubview(line)
         root.addSubview(glass)
@@ -416,7 +422,7 @@ final class SideDock: NSObject, NSDraggingSource, NSMenuDelegate {
                 return
             }
             if start == nil { start = now }
-            guard now - start! >= 0.14 else { return }
+            guard now - start! >= 0.14, !blocked(screen) else { return }
             screenFrame = s
             safe = screen.visibleFrame
             middle = pt.y
