@@ -2092,11 +2092,13 @@ internal static class Suite
         var dock = kitty.Dock;
         var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
         var edge = new Native.POINT { X = x + 1, Y = y + h / 2 };
+        var there = "";
         bool Opens()
         {
             SetCursorPos(edge.X, edge.Y);
             Wait(1.5, () => dock.Visible);
             var opened = dock.Visible;
+            there = Native.Pointer;
             SetCursorPos(x + w / 2, y + h / 2);
             Wait(3, () => !dock.Visible);
             Check(!dock.Visible, "it closes when the pointer leaves");
@@ -2123,6 +2125,7 @@ internal static class Suite
         {
             Check(!Opens(), "it stays away over a full screen");
             Switch();
+            Wait(2, () => Settings.Now.SideDockFullScreen); // A menu does its work after it is closed.
             Check(Settings.Now.SideDockFullScreen && Opens(), "it opens there when the user allows it");
             ClipCursor(new Native.RECT { Left = x, Top = y, Right = x + w / 2 + 9, Bottom = y + h });
             Check(!Opens(), "not while the pointer is kept in a part of the screen");
@@ -2130,7 +2133,13 @@ internal static class Suite
             Check(Opens(), "again when the pointer is free");
         });
         Settings.Now.SideDockFullScreen = true;
-        Over("[Windows.Forms.Cursor]::Hide(); ", () => Check(!Opens(), "not while a game hides the pointer"));
+        Over("$f.Add_Shown({ [Windows.Forms.Cursor]::Hide() }); ", () =>
+        {
+            var opened = Opens();
+            // A machine without a mouse has no pointer that could be hidden.
+            if (there.StartsWith("state 2")) Say($"  not checked: Windows itself hides the pointer, {there}");
+            else Check(!opened, $"not while a game hides the pointer, {there}");
+        });
         Settings.Now.SideDockFullScreen = false;
         Settings.Save();
         Check(Opens(), "it opens again after the game");

@@ -79,13 +79,27 @@ internal static partial class Native
     [StructLayout(LayoutKind.Sequential)]
     private struct CURSORINFO { public int Size, Flags; public nint Cursor; public POINT At; }
 
+#if DESKKITTY_TESTS
+    public static string Pointer
+    {
+        get
+        {
+            var info = new CURSORINFO { Size = Marshal.SizeOf<CURSORINFO>() };
+            GetCursorInfo(ref info);
+            GetClipCursor(out var r);
+            return $"state {info.Flags}, picture {info.Cursor}, kept in {r.Left},{r.Top}-{r.Right},{r.Bottom}";
+        }
+    }
+#endif
+
     /// <summary>An application hides the pointer or keeps it in a part of the desktop, as games do. A pointer that Windows hides for touch does not count.</summary>
     public static bool PointerTaken
     {
         get
         {
             var info = new CURSORINFO { Size = Marshal.SizeOf<CURSORINFO>() };
-            if (GetCursorInfo(ref info) && info.Flags == 0) return true;
+            // 0 is hidden, 1 shown and 2 hidden for touch. Many games keep it shown, but without a picture.
+            if (GetCursorInfo(ref info) && (info.Flags == 0 || info.Flags == 1 && info.Cursor == 0)) return true;
             // 76 to 79 are the edges of all monitors together.
             return GetClipCursor(out var r) && (r.Left > GetSystemMetrics(76) || r.Top > GetSystemMetrics(77)
                 || r.Right < GetSystemMetrics(76) + GetSystemMetrics(78) || r.Bottom < GetSystemMetrics(77) + GetSystemMetrics(79));
