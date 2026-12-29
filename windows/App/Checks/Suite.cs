@@ -2334,8 +2334,11 @@ internal static class Suite
 
             at = dock.Middle(App());
             SetCursorPos(at.X, at.Y);
+            var passing = Stopwatch.StartNew();
             Wait(0.1);
-            Check(!list.Open, "not while the pointer only passes");
+            // The list opens after 0.2 s, and a busy machine can take longer than that for this wait.
+            if (passing.Elapsed.TotalSeconds < 0.18) Check(!list.Open, "not while the pointer only passes");
+            else Say($"  not checked: {passing.Elapsed.TotalSeconds:0.00} s are no passing pointer");
             Wait(0.9);
             Check(list.Open && list.Titles.Select(r => r.Title).Order().SequenceEqual(titles.Order()), $"the windows are above the icon: {string.Join(", ", list.Titles.Select(r => r.Title))}");
             if (!list.Open) return;
