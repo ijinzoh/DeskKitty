@@ -2,7 +2,7 @@
 
 <h1 align="center">DeskKitty</h1>
 
-바탕화면에 시계, 달력, 날씨, 할 일을 띄워 두는 무료 위젯 앱입니다. 마음에 드는 위젯만 골라 켜고, 원하는 자리에 원하는 크기로 놓을 수 있습니다. 회원 가입은 필요 없습니다.
+바탕화면에 시계, 달력, 날씨, 할 일을 띄워 두는 무료 위젯 앱입니다. 마음에 드는 위젯만 골라 켜고, 원하는 자리에 원하는 크기로 놓을 수 있습니다. Windows에서는 맥처럼 생긴 Dock과 상단 바, 파일 미리보기도 쓸 수 있습니다. 회원 가입은 필요 없습니다.
 
 | 내 컴퓨터 | 받기 | 필요한 환경 |
 | --- | --- | --- |
@@ -11,13 +11,13 @@
 
 **GitHub가 처음이라면 [쉬운 설치 가이드](docs/EASY-INSTALL.md)를 보세요.** 어디를 눌러야 하는지 하나씩 알려 드립니다. 터미널은 몰라도 괜찮습니다.
 
-바로 가기: [위젯 구경하기](#위젯-한눈에-보기) · [설치](#설치) · [처음 설정하기](#처음-설정하기) · [배치 예시](#배치-예시) · [친구에게 알려 주기](#친구에게-알려-주기) · [자주 묻는 질문](#자주-묻는-질문) · [개발자 안내](#개발자를-위한-안내)
+바로 가기: [위젯 구경하기](#위젯-한눈에-보기) · [기능 비교](#mac과-windows에서-할-수-있는-일) · [설치](#설치) · [처음 설정하기](#처음-설정하기) · [배치 예시](#배치-예시) · [친구에게 알려 주기](#친구에게-알려-주기) · [자주 묻는 질문](#자주-묻는-질문) · [개발자 안내](#개발자를-위한-안내)
 
 ▶ 표시가 있는 줄을 누르면 자세한 설명이 펼쳐집니다.
 
 ## 위젯 한눈에 보기
 
-위젯 10개와 화면 왼쪽에서 열리는 보조 Dock이 들어 있습니다. Windows에서는 [작업 표시줄 대신 쓰는 Dock](#windows-미리보기)도 쓸 수 있습니다. 이미지를 누르면 크게 볼 수 있습니다.
+위젯 10개와 화면 왼쪽에서 열리는 보조 Dock이 들어 있습니다. 이미지를 누르면 크게 볼 수 있습니다.
 
 <table>
   <tr>
@@ -43,6 +43,31 @@
 </table>
 
 이미지는 Mac 버전이고 내용은 모두 예시입니다. Windows 화면은 [Windows 안내](windows/README.md)에서 볼 수 있습니다.
+
+## Mac과 Windows에서 할 수 있는 일
+
+| 기능 | Mac | Windows |
+| --- | :---: | :---: |
+| 위젯 10개를 골라 놓고 크기 바꾸기 | ✓ | ✓ |
+| 위젯을 키우면 옆 위젯이 비켜 주는 스마트 배치 | ✓ | ✓ |
+| 화면 왼쪽 끝에서 열리는 보조 Dock | ✓ | ✓ |
+| [작업 표시줄 대신 쓰는 Dock](windows/README.md#작업-표시줄-대신-쓰는-dock) | | ✓ |
+| [와이파이, 소리, 배터리와 시계가 있는 상단 바](windows/README.md#화면-맨-위의-상단-바) | | ✓ |
+| [Alt + Space로 앱과 파일 찾기](windows/README.md#앱과-파일-찾기) | | ✓ |
+| [스페이스바로 파일 미리 보기](windows/README.md#스페이스바로-파일-미리-보기) | | ✓ |
+
+Windows에만 있는 네 가지는 맥에 원래 있는 기능(Dock, 메뉴 막대, Spotlight, 훑어보기)을 Windows에서도 쓸 수 있게 만든 것입니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="windows/docs/dock.jpg"><img src="windows/docs/dock.jpg" width="400" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a><br><strong>Dock</strong><br>작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>아이콘을 누르면 각각 창이 열립니다.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="windows/docs/search.jpg"><img src="windows/docs/search.jpg" width="400" alt="이름 일부로 파일과 폴더를 찾은 검색창"></a><br><strong>검색</strong><br>이름 일부만 입력해도 찾습니다. 한/영을 바꾸지 않아도 됩니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/preview.jpg"><img src="windows/docs/preview.jpg" width="400" alt="파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a><br><strong>파일 미리보기</strong><br>사진, PDF와 글을 앱을 열지 않고 봅니다.</td>
+  </tr>
+</table>
 
 ## 설치
 
@@ -93,15 +118,9 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 ### Windows (미리보기)
 
 1. [DeskKitty-Windows-Setup.exe](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.23/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
-2. 바탕 화면에 위젯이, 화면 아래에 Dock이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
+2. 바탕 화면에 위젯이, 화면 아래에 Dock이, 맨 위에 상단 바가 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
-<a href="windows/README.md#작업-표시줄-대신-쓰는-dock"><img src="windows/docs/dock.jpg" width="640" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a>
-
-**Dock은 작업 표시줄 대신 쓰는 맥 모양의 앱 막대입니다.** 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다. 작업 표시줄이 더 편하면 처음에 나오는 창에서 **작업 표시줄로 되돌리기**를 누르세요. 나중에 바꾸려면 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>을 누릅니다. 자세한 내용은 [Dock 사용법](windows/README.md#작업-표시줄-대신-쓰는-dock)에 있습니다.
-
-**Alt + Space를 누르면 앱과 내 파일을 찾는 검색창이 열립니다.** 이름 일부만 입력하고 Enter로 엽니다. 한/영을 바꾸지 않고 입력해도 찾습니다. [검색 사용법](windows/README.md#앱과-파일-찾기)
-
-**파일 탐색기에서 스페이스바를 누르면 파일을 열지 않고 내용을 봅니다.** 사진, PDF와 글이 크게 나옵니다. [미리보기 사용법](windows/README.md#스페이스바로-파일-미리-보기)
+Dock과 상단 바는 작업 표시줄 대신 나옵니다. 작업 표시줄이 더 편하면 처음에 나오는 창에서 **작업 표시줄로 되돌리기**를 누르세요. 나중에는 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>에서 바꿉니다.
 
 아직 미리보기 버전이라 어색한 부분이 있을 수 있습니다.
 
