@@ -164,7 +164,13 @@ internal static class Walls
     {
         if (fit == 2) return new(0, 0, wide, tall);
         if (fit == 1) return new(0, 0, w, h);
-        if (fit is 4 or 5) return DockArt.Fill(w, h, wide, tall);
+        if (fit is 4 or 5)
+        {
+            var at = DockArt.Fill(w, h, wide, tall);
+            // Windows 10 cuts a picture across all monitors equally above and below.
+            if (fit == 5 && Environment.OSVersion.Version.Build < 22000) at.Y = (tall - at.Height) / 2;
+            return at;
+        }
         var k = fit == 0 ? 1 : Math.Min(wide / w, tall / h);
         return new((wide - w * k) / 2, (tall - h * k) / 2, w * k, h * k);
     }
