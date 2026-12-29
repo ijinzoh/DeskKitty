@@ -73,6 +73,23 @@ internal sealed class DockFiles() : DockList("최근에 받은 파일", "Dock �
         base.Close();
         pressed = -1;
         Closed();
+        Pointed?.Invoke();
+    }
+
+    // The preview
+
+    /// <summary>The pointer is on another row, or the list is closed.</summary>
+    public Action? Pointed { get; set; }
+    /// <summary>The file under the pointer.</summary>
+    public string? Aimed => Open && !Dragging && Hover >= 0 && Hover < files.Count ? files[Hover].Path : null;
+    protected override void Lit() => Pointed?.Invoke();
+
+    /// <summary>To the next or the previous file.</summary>
+    public void Go(int by)
+    {
+        if (files.Count == 0) return;
+        var now = files.FindIndex(f => f.Path == PreviewWindow.Shown);
+        Light(Math.Clamp(now + by, 0, files.Count - 1));
     }
 
     // The files, and the folder itself behind a line.
@@ -97,7 +114,7 @@ internal sealed class DockFiles() : DockList("최근에 받은 파일", "Dock �
         }
         var gone = Dragging && i == pressed;
         if (gone) g.PushOpacity(0.35);
-        Entry(g, files[i], pictures[i], now, r, ink, chosen ? DeskKitty.Paint.White : Quiet);
+        Entry(g, files[i], pictures[i], now, r, ink, chosen ? DeskKitty.Paint.White : Quiet, chosen);
         if (gone) g.Pop();
     }
 
@@ -108,7 +125,7 @@ internal sealed class DockFiles() : DockList("최근에 받은 파일", "Dock �
         g.DrawRectangle(DeskKitty.Paint.Brush(0, 0.15), null, new(inside.X + 11, y + 5, inside.Width - 22, 1));
     }
 
-    private static void Entry(DrawingContext g, RecentFile file, ImageSource? picture, DateTime now, Rect r, int ink, int quiet)
+    private static void Entry(DrawingContext g, RecentFile file, ImageSource? picture, DateTime now, Rect r, int ink, int quiet, bool chosen = false)
     {
         if (picture is not null)
         {
@@ -118,13 +135,13 @@ internal sealed class DockFiles() : DockList("최근에 받은 파일", "Dock �
         }
         var (left, most) = (r.X + 9 + Picture + 11, Math.Max(20, r.Width - Picture - 32));
         g.Label(Fit(file.Name, most), left, r.Y + 14, 13.5, FontWeights.SemiBold, ink, max: most);
-        g.Label(file.Details(now), left, r.Y + 31, 11.5, FontWeights.Normal, quiet, max: most);
+        g.Label(file.Details(now) + (chosen && Settings.Now.Preview ? " · 스페이스로 미리보기" : ""), left, r.Y + 31, 11.5, FontWeights.Normal, quiet, max: most);
     }
 
     /// <summary>A long name loses its middle, so that the kind of file can still be seen.</summary>
-    private static string Fit(string name, double most)
+    public static string Fit(string name, double most, double size = 13.5)
     {
-        bool Fits(string s) => DeskKitty.Paint.Text(s, 13.5, FontWeights.SemiBold, Brushes.Black).Width <= most;
+        bool Fits(string s) => DeskKitty.Paint.Text(s, size, FontWeights.SemiBold, Brushes.Black).Width <= most;
         if (Fits(name)) return name;
         var end = Math.Min(name.Length / 2, Path.GetExtension(name).Length + 4);
         for (var keep = name.Length - end - 1; keep > 0; keep--)

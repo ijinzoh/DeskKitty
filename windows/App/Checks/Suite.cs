@@ -68,10 +68,11 @@ internal static class Suite
         app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
         {
             Kitty? kitty = null;
-            // The Dock takes as long as everything else, so GitHub runs both halves at the same time.
+            // The Dock takes as long as everything else, so GitHub runs the parts at the same time.
             var part = args.Length > 1 ? args[1] : "";
-            void Dock(string name, Action action) { if (part != "widgets") Step(name, action); }
-            void Widgets(string name, Action action) { if (part != "dock") Step(name, action); }
+            void Dock(string name, Action action) { if (part is not ("widgets" or "preview")) Step(name, action); }
+            void Preview(string name, Action action) { if (part is not ("widgets" or "dock")) Step(name, action); }
+            void Widgets(string name, Action action) { if (part is not ("dock" or "preview")) Step(name, action); }
             void Step(string name, Action action)
             {
                 var before = failures;
@@ -96,6 +97,8 @@ internal static class Suite
                 Widgets("choosing a folder", () => WithApplication(w => ChoosingFolders(kitty, w)));
                 Widgets("layout editor", () => Editing(kitty));
                 Widgets("pomodoro buttons", () => Pomodoro(kitty));
+                Preview("reading files for the preview", PreviewReads);
+                Preview("preview in File Explorer", () => PreviewExplorer(kitty));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
                 Dock("search", () => WithApplication(w => Searching(kitty, w)));
@@ -1156,6 +1159,29 @@ internal static class Suite
                 Key(0x26);
                 Key(0x26);
                 Check(search.Chosen == search.Rows.Count - 1);
+
+                // After the arrow keys the space bar is not a letter.
+                Key(0x28);
+                Key(0x28);
+                Key(0x20);
+                Wait(5, () => PreviewWindow.Now is { Ready: true });
+                Check(PreviewWindow.Shown == search.Rows[1].Target && search.Text == "rhkwp", $"the space bar shows the chosen file, {PreviewWindow.Shown}, {search.Text}");
+                Check(Native.GetForegroundWindow() == search.Handle, "the search window keeps the keyboard");
+                Wait(0.3);
+                Screen("27-search-preview");
+                Key(0x28);
+                Check(PreviewWindow.Shown == search.Rows[2].Target, "the preview follows the arrow keys");
+                Key(0x1B);
+                Check(PreviewWindow.Shown is null && SearchWindow.Shown == search, "Esc closes only the preview");
+                Key(0x20);
+                Check(PreviewWindow.Shown is not null);
+                Key(0x20);
+                Check(PreviewWindow.Shown is null && SearchWindow.Shown == search, "the space bar closes it again");
+                Type("rhkwp");
+                Key(0x20);
+                Check(search.Text == "rhkwp " && PreviewWindow.Shown is null, $"a space after typing is a letter, {search.Text}");
+                Type("rhkwp");
+                Wait(5, () => search.Answered && search.Rows.Count > 3);
             }
             var spot = search.Middle(1);
             SetCursorPos(spot.X - 20, spot.Y);
@@ -1242,6 +1268,299 @@ internal static class Suite
             Directory.Delete(folder);
         }
     }
+
+    // Preview
+
+    private static BitmapSource Scene(int w, int h)
+    {
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+        {
+            g.PushTransform(new ScaleTransform(w / 1200.0, h / 800.0));
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x4b, 0x9f, 0xe6), Color.FromRgb(0xff, 0xdc, 0xae), 90), null, new(0, 0, 1200, 540));
+            g.DrawEllipse(Paint.Brush(0xfff3d2), null, new(840, 400), 54, 54);
+            g.DrawGeometry(Paint.Brush(0x6d86ad), null, Geometry.Parse("M0,470 L185,300 L335,430 L490,240 L710,470 L880,370 L1200,490 V560 H0 Z"));
+            g.DrawGeometry(Paint.Brush(0x48658f), null, Geometry.Parse("M0,520 L255,410 L470,515 L740,450 L1200,528 V560 H0 Z"));
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xf0, 0xb9, 0x8a), Color.FromRgb(0x2f, 0x6f, 0xa8), 90), null, new(0, 524, 1200, 276));
+            g.DrawGeometry(Paint.Brush(0x27563f), null, Geometry.Parse("M0,800 V665 Q300,595 610,708 T1200,680 V800 Z"));
+        }
+        var image = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        return image;
+    }
+
+    private static byte[] Jpeg(BitmapSource image, ushort turn = 1)
+    {
+        var about = new BitmapMetadata("jpg");
+        about.SetQuery("/app1/ifd/{ushort=274}", turn);
+        using var stream = new MemoryStream();
+        new JpegBitmapEncoder { QualityLevel = 92, Frames = { BitmapFrame.Create(image, null, about, null) } }.Save(stream);
+        return stream.ToArray();
+    }
+
+    /// <summary>A real PDF file whose pages are pictures.</summary>
+    private static byte[] Paper(int pages)
+    {
+        using var stream = new MemoryStream();
+        var places = new List<long>();
+        void Put(string s) { var b = System.Text.Encoding.ASCII.GetBytes(s); stream.Write(b, 0, b.Length); }
+        void Begin() { places.Add(stream.Position); Put($"{places.Count} 0 obj\n"); }
+        Put("%PDF-1.4\n");
+        Begin();
+        Put("<</Type/Catalog/Pages 2 0 R>>\nendobj\n");
+        Begin();
+        Put($"<</Type/Pages/Count {pages}/Kids[{string.Join(" ", Enumerable.Range(0, pages).Select(i => $"{3 + 3 * i} 0 R"))}]>>\nendobj\n");
+        string[] lines = ["1. 프로세스와 스레드의 차이를 설명하시오.", "", "프로세스는 독립된 주소 공간을 가지며, 스레드는 같은 프로세스의", "메모리를 함께 쓴다. 그래서 스레드 사이의 전환이 더 가볍다.", "",
+            "2. 다음 스케줄링 방법을 비교하시오.", "", "· 선입 선처리: 먼저 온 작업부터 끝까지 처리한다.", "· 라운드 로빈: 정해진 시간만큼 돌아가며 처리한다.", "· 우선순위: 중요한 작업부터 처리한다."];
+        for (var i = 0; i < pages; i++)
+        {
+            var visual = new DrawingVisual();
+            using (var g = visual.RenderOpen())
+            {
+                g.DrawRectangle(Brushes.White, null, new(0, 0, 1190, 1684));
+                g.Label(i == 0 ? "운영체제 과제 3" : $"{i + 1}쪽", 110, 160, 50, FontWeights.Bold, 0x111111);
+                for (var n = 0; n < lines.Length; n++) g.Label(lines[n], 110, 280 + n * 56, 30, FontWeights.Normal, 0x333333);
+            }
+            var image = new RenderTargetBitmap(1190, 1684, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
+            var picture = Jpeg(image);
+            const string draw = "q 595 0 0 842 0 0 cm /P Do Q";
+            Begin();
+            Put($"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</P {places.Count + 2} 0 R>>>>/Contents {places.Count + 1} 0 R>>\nendobj\n");
+            Begin();
+            Put($"<</Length {draw.Length}>>\nstream\n{draw}\nendstream\nendobj\n");
+            Begin();
+            Put($"<</Type/XObject/Subtype/Image/Width 1190/Height 1684/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length {picture.Length}>>\nstream\n");
+            stream.Write(picture, 0, picture.Length);
+            Put("\nendstream\nendobj\n");
+        }
+        var end = stream.Position;
+        Put($"xref\n0 {places.Count + 1}\n0000000000 65535 f \n" + string.Concat(places.Select(p => $"{p:0000000000} 00000 n \n")) + $"trailer\n<</Size {places.Count + 1}/Root 1 0 R>>\nstartxref\n{end}\n%%EOF");
+        return stream.ToArray();
+    }
+
+    private static string PreviewSamples()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "미리보기 견본")).FullName;
+        File.WriteAllBytes(Path.Combine(folder, "1 여행사진.jpg"), Jpeg(Scene(3000, 2000)));
+        File.WriteAllBytes(Path.Combine(folder, "2 운영체제_과제3.pdf"), Paper(6));
+        File.WriteAllText(Path.Combine(folder, "3 회의_메모.txt"), "12월 28일 회의\r\n\r\n- 발표 자료는 수요일까지 모으기\r\n- 표지 사진 고르기\r\n- 발표 순서 정하기\r\n\r\n다음 회의: 금요일 오후 3시\r\n");
+        File.WriteAllText(Path.Combine(folder, "4 정렬.py"), string.Concat(Enumerable.Range(1, 60).Select(i => $"def step_{i}(numbers):\n    # {i}번째 단계\n    return sorted(numbers)[{i}:]\n\n")));
+        File.WriteAllBytes(Path.Combine(folder, "5 프로젝트_자료.zip"), new byte[2_500_000]);
+        Directory.CreateDirectory(Path.Combine(folder, "6 사진 모음"));
+        return folder;
+    }
+
+    private static void PreviewReads()
+    {
+        var folder = PreviewSamples();
+        string At(string start) => Directory.EnumerateFileSystemEntries(folder).First(f => Path.GetFileName(f).StartsWith(start));
+        PreviewFile? Read(string path)
+        {
+            var clock = Stopwatch.StartNew();
+            var file = System.Threading.Tasks.Task.Run(() => PreviewFile.Read(path, 900, 600, 700)).Result;
+            Say($"  {Path.GetFileName(path)}: {file?.Kind}, {file?.Details}, {string.Join(" | ", file?.Facts ?? [])}, {clock.ElapsedMilliseconds} ms");
+            return file;
+        }
+        try
+        {
+            using (var photo = Read(At("1"))) Check(photo is { Kind: PreviewKind.Picture, Picture: { PixelWidth: 900, PixelHeight: 600 } } && photo.Details.StartsWith("3000 × 2000 · "), $"photo {photo?.Picture?.PixelWidth} × {photo?.Picture?.PixelHeight}");
+            using (var paper = Read(At("2")))
+            {
+                Check(paper is { Kind: PreviewKind.Pdf, Pdf.Pages: 6, Picture: { PixelWidth: 700, PixelHeight: > 980 and < 1000 } }, $"PDF {paper?.Pdf?.Pages}, {paper?.Picture?.PixelWidth} × {paper?.Picture?.PixelHeight}");
+                File.Move(At("2"), Path.Combine(folder, "2 이름.pdf")); // Others can use the file meanwhile.
+                Check(System.Threading.Tasks.Task.Run(() => paper!.Pdf!.Page(5, 300)).Result.PixelWidth == 300, "the last page after a new name");
+            }
+            using (var note = Read(At("3"))) Check(note is { Kind: PreviewKind.Text } && note.Text.StartsWith("12월 28일 회의\n"));
+            using (var code = Read(At("4"))) Check(code is { Kind: PreviewKind.Code });
+            using (var zip = Read(At("5"))) Check(zip is { Kind: PreviewKind.Other, Picture: not null, Facts: [_, "2.4MB", "방금 수정"] });
+            using (var inside = Read(At("6"))) Check(inside is { Kind: PreviewKind.Other, Picture: not null, Facts: [_, "항목 0개", "방금 수정"] });
+            // The camera was held on its side.
+            var turned = Path.Combine(folder, "세로.jpg");
+            File.WriteAllBytes(turned, Jpeg(Scene(1200, 800), 6));
+            using (var photo = Read(turned)) Check(photo is { Picture: { PixelWidth: 400, PixelHeight: 600 } } && photo.Details.StartsWith("800 × 1200"), $"turned photo {photo?.Picture?.PixelWidth} × {photo?.Picture?.PixelHeight}");
+            File.WriteAllBytes(turned, [1, 2, 3]);
+            using (var broken = Read(turned)) Check(broken is { Kind: PreviewKind.Other, Facts.Count: 3 }, "a damaged photo shows its facts");
+            var bad = Path.Combine(folder, "bad.pdf");
+            File.WriteAllText(bad, "%PDF-1.4 nothing");
+            using (var broken = Read(bad)) Check(broken is { Kind: PreviewKind.Other }, "a damaged PDF file too");
+            var large = Path.Combine(folder, "large.txt");
+            File.WriteAllText(large, new string('가', 50_000));
+            using (var part = Read(large)) Check(part is { Kind: PreviewKind.Text } && part.Details.EndsWith("앞부분만 표시") && part.Text.All(c => c == '가'));
+            Check(Read(Path.Combine(folder, "none.txt")) is null, "a file that is gone");
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    private static void PreviewExplorer(Kitty kitty)
+    {
+        var folder = PreviewSamples();
+        nint window = 0;
+        try
+        {
+            var first = Path.Combine(folder, "1 여행사진.jpg");
+            Check(kitty.PreviewKeys.Held == "", $"no key is held at first: {kitty.PreviewKeys.Held}");
+            using (Process.Start("explorer.exe", $"/select,\"{first}\"")) { }
+            Wait(30, () => (window = Desk.Order().FirstOrDefault(h => ClassOf(h) == "CabinetWClass" && Native.IsWindowVisible(h) && TitleOf(h).Contains("미리보기 견본"))) != 0);
+            Check(window != 0, "File Explorer opens");
+            if (window == 0) return;
+            Wait(1);
+            Native.SetWindowPos(window, 0, 120, 60, 1050, 640, 0x40);
+            Native.SetForegroundWindow(window);
+            Wait(10, () => ExplorerView.List(Native.GetForegroundWindow()) != 0);
+            var list = ExplorerView.List(Native.GetForegroundWindow());
+            if (Native.GetForegroundWindow() != window)
+            {
+                Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front of File Explorer");
+                Direct(first);
+                return;
+            }
+            var info = new Native.GUITHREADINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.GUITHREADINFO>() };
+            Native.GetGUIThreadInfo(Native.GetWindowThreadProcessId(window, out _), ref info);
+            var way = new List<string>();
+            for (var h = info.hwndFocus; h != 0; h = Native.GetParent(h)) way.Add(ClassOf(h));
+            Say($"  the keyboard is in {string.Join(" < ", way)}");
+            Check(list != 0, "the list of files has the keyboard");
+            Wait(3, () => ExplorerView.Selected(list) == first);
+            var asked = Stopwatch.StartNew();
+            var selected = ExplorerView.Selected(list);
+            Say($"  selected {selected}, asked for {asked.ElapsedMilliseconds} ms, keys {kitty.PreviewKeys.Held}");
+            Check(selected == first && kitty.PreviewKeys.Held == "32", "Explorer tells the selected file, and the space bar is held");
+
+            var clock = Stopwatch.StartNew();
+            keybd_event(0x20, 0, 0, 0);
+            keybd_event(0x20, 0, 2, 0);
+            Wait(8, () => PreviewWindow.Now is { Ready: true });
+            Say($"  the preview opened after {clock.ElapsedMilliseconds} ms, {PreviewWindow.Now?.Frame}");
+            Check(PreviewWindow.Shown == first && PreviewWindow.Now is { Ready: true, File.Kind: PreviewKind.Picture }, $"the space bar shows the selected file: {PreviewWindow.Shown}");
+            Check(Native.GetForegroundWindow() == window && ExplorerView.List(window) == list, "Explorer keeps the keyboard");
+            Check(PreviewWindow.Now is { } placed && Displays.Primary.Work.Contains(placed.Frame.Inset(Bubble.Shade)), "it is on the screen");
+            Wait(0.4);
+            Screen("60-preview-photo");
+            void Next(string name, PreviewKind kind, string picture)
+            {
+                Key(0x28);
+                Wait(6, () => PreviewWindow.Now is { Ready: true } p && Path.GetFileName(p.File!.Path).StartsWith(name));
+                Check(PreviewWindow.Now is { Ready: true } now && Path.GetFileName(now.File!.Path).StartsWith(name) && now.File.Kind == kind, $"the arrow key goes on to {name}: {PreviewWindow.Shown}, {PreviewWindow.Now?.File?.Kind}");
+                Wait(0.4);
+                Screen(picture);
+            }
+            Key(0x24); // Home. Explorer has folders first.
+            Wait(3, () => PreviewWindow.Now is { Ready: true } p && p.File!.Path.EndsWith("사진 모음"));
+            Check(PreviewWindow.Shown?.EndsWith("사진 모음") == true, $"a folder: {PreviewWindow.Shown}");
+            Screen("61-preview-folder");
+            Next("1", PreviewKind.Picture, "61-preview-photo-again");
+            Next("2", PreviewKind.Pdf, "62-preview-pdf");
+            if (PreviewWindow.Now is { } paper)
+            {
+                var at = Middle(paper);
+                SetCursorPos(at.X, at.Y);
+                Wait(0.2);
+                for (var i = 0; i < 8; i++)
+                {
+                    mouse_event(0x800, 0, 0, unchecked((uint)-120), 0);
+                    Wait(0.05);
+                }
+                Wait(1);
+                Check(paper.Scrolled > 500, $"the wheel scrolls the pages, {paper.Scrolled}");
+                Screen("63-preview-pdf-scrolled");
+            }
+            Next("3", PreviewKind.Text, "64-preview-text");
+            Next("4", PreviewKind.Code, "65-preview-code");
+            if (PreviewWindow.Now is { } code)
+            {
+                mouse_event(0x800, 0, 0, unchecked((uint)-240), 0);
+                Wait(0.4);
+                Check(code.Scrolled > 20, $"the wheel scrolls the text, {code.Scrolled}");
+            }
+            Next("5", PreviewKind.Other, "66-preview-zip");
+            // Quickly through all files. Only the last one counts.
+            for (var i = 0; i < 4; i++) { keybd_event(0x26, 0, 0, 0); keybd_event(0x26, 0, 2, 0); Wait(0.05); }
+            Wait(6, () => PreviewWindow.Now is { Ready: true } p && p.File!.Path == first);
+            Check(PreviewWindow.Now is { Ready: true } quick && quick.File!.Path == first, $"quickly back to the first file: {PreviewWindow.Shown}");
+            Key(0x20);
+            Check(PreviewWindow.Shown is null && kitty.PreviewKeys.Held == "32", $"the space bar closes it, {kitty.PreviewKeys.Held}");
+            Key(0x20);
+            Check(PreviewWindow.Shown == first);
+            Key(0x1B);
+            Check(PreviewWindow.Shown is null, "Esc closes it");
+
+            // Writing a name.
+            Key(0x71);
+            Wait(0.5);
+            Check(kitty.PreviewKeys.Held == "", $"no key is held while a name is written, {kitty.PreviewKeys.Held}");
+            Key(0x23);
+            Key(0x20);
+            Native.GetGUIThreadInfo(Native.GetWindowThreadProcessId(window, out _), ref info);
+            var written = new System.Text.StringBuilder(200);
+            ReadText(info.hwndFocus, 0xD, 200, written);
+            Say($"  writing in {ClassOf(info.hwndFocus)}: “{written}”");
+            Check(PreviewWindow.Shown is null && written.ToString().Contains("사진 "), "the space bar writes a space in a name");
+            Key(0x1B);
+            Wait(0.5);
+            Check(File.Exists(first) && kitty.PreviewKeys.Held == "32", $"back in the list, {kitty.PreviewKeys.Held}");
+
+            // Another window, and the switch in the menu.
+            Key(0x20);
+            Check(PreviewWindow.Shown == first);
+            WithApplication(_ => Check(PreviewWindow.Shown is null && kitty.PreviewKeys.Held == "", $"another application closes it, {kitty.PreviewKeys.Held}"));
+            Native.SetForegroundWindow(window);
+            Wait(5, () => kitty.PreviewKeys.Held == "32");
+            Settings.Now.Preview = false;
+            kitty.Apply();
+            Key(0x20);
+            Check(PreviewWindow.Shown is null && kitty.PreviewKeys.Held == "", "it can be switched off");
+            Settings.Now.Preview = true;
+            kitty.Apply();
+            Key(0x20);
+            Wait(4, () => PreviewWindow.Shown is not null);
+            Check(PreviewWindow.Shown == first, "and on again");
+            Key(0x20);
+
+            // The desktop.
+            WinD();
+            Wait(1);
+            Key(0x23);
+            var icon = ExplorerView.List(Native.GetForegroundWindow()) is not 0 and var icons ? ExplorerView.Selected(icons) : null;
+            Say($"  on the desktop: {icon}, keys {kitty.PreviewKeys.Held}, foreground {ClassOf(Native.GetForegroundWindow())}");
+            if (icon is not null)
+            {
+                Key(0x20);
+                Wait(4, () => PreviewWindow.Now is { Ready: true });
+                Check(PreviewWindow.Shown == icon, $"an icon of the desktop: {PreviewWindow.Shown}");
+                Screen("67-preview-desktop");
+                Key(0x20);
+            }
+            WinD();
+            Direct(first);
+        }
+        finally
+        {
+            PreviewWindow.Leave();
+            if (window != 0) Native.PostMessageW(window, 0x10, 0, 0);
+            Wait(1);
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>The window by itself, with its button.</summary>
+    private static void Direct(string path)
+    {
+        string? opened = null;
+        PreviewWindow.Show(path, Displays.Primary, double.MaxValue, p => opened = p);
+        Wait(6, () => PreviewWindow.Now is { Ready: true });
+        Check(PreviewWindow.Now is { Ready: true }, "the preview by itself");
+        Wait(0.4);
+        Screen("68-preview-alone");
+        if (PreviewWindow.Now is { } now && At(now.Button) == now.Handle)
+        {
+            Click(now.Button);
+            Check(opened == path && PreviewWindow.Shown is null, $"its button opens the file, {opened}");
+        }
+        PreviewWindow.Leave();
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] private static extern nint ReadText(nint h, uint message, nint most, System.Text.StringBuilder text);
 
     private static bool TaskbarShown => Native.IsWindowVisible(Taskbar.Bar);
 
@@ -1875,13 +2194,25 @@ internal static class Suite
             Wait(0.8);
             Check(list.Open && list.Hover == 0, "the list stays while the pointer is in it");
             Screen("40-dock-downloads");
+            // The space bar shows the file under the pointer, and the arrow keys go on.
+            Key(0x20);
+            Wait(5, () => PreviewWindow.Now is { Ready: true });
+            Check(PreviewWindow.Shown == list.Files[0].Path && list.Open, $"the space bar shows the file under the pointer, {PreviewWindow.Shown}");
+            Key(0x28);
+            Wait(5, () => PreviewWindow.Now is { Ready: true });
+            Check(PreviewWindow.Shown == list.Files[1].Path && PreviewWindow.Now?.File?.Kind == PreviewKind.Picture, $"the arrow key shows the next one, {PreviewWindow.Shown}");
+            Check(PreviewWindow.Now is { } above && above.Frame.Bottom - Bubble.Shade <= list.Top, "the preview is above the list");
+            Wait(0.3);
+            Screen("40-dock-downloads-preview");
+            Key(0x1B);
+            Check(PreviewWindow.Shown is null && list.Open && kitty.PreviewKeys.Held == "32", $"Esc closes only the preview, {kitty.PreviewKeys.Held}");
             Click(dock.Middle(Folder()));
             Check(!list.Open, "another click on the folder closes the list");
             Click(dock.Middle(Folder()));
             Wait(0.6);
             Check(list.Open, "and one more opens it");
             Click(new() { X = 700, Y = 300 });
-            Check(!list.Open, "a click elsewhere closes it");
+            Check(!list.Open && kitty.PreviewKeys.Held == "", $"a click elsewhere closes it, and no key is held: {kitty.PreviewKeys.Held}");
 
             // Another thread moves the mouse, because dragging waits until the button is released.
             target.Place(new(300, 420, 360, 220));

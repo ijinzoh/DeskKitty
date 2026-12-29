@@ -108,11 +108,19 @@ internal abstract class DockList : Tile
         return -1;
     }
 
-    private void Light(int i)
+    /// <summary>Another row is chosen.</summary>
+    protected virtual void Lit() { }
+
+    /// <summary>The top of the bubble, in units of the layout.</summary>
+    public double Top => seen.Y + Bubble.Shade;
+    public DisplayInfo Screen => screen;
+
+    protected void Light(int i)
     {
         if (hover == i) return;
         hover = i;
         InvalidateVisual();
+        Lit();
     }
 
     protected override void OnMouseMove(MouseEventArgs e) => Light(Hit(e.GetPosition(this)));

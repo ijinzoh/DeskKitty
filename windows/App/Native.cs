@@ -309,6 +309,34 @@ internal static partial class Native
     [DllImport("kernel32.dll")] public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
     [DllImport("powrprof.dll")] public static extern bool SetSuspendState([MarshalAs(UnmanagedType.U1)] bool hibernate, [MarshalAs(UnmanagedType.U1)] bool force, [MarshalAs(UnmanagedType.U1)] bool silent);
 
+    // The preview
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GUITHREADINFO { public int cbSize; public uint flags; public nint hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public RECT rcCaret; }
+
+    [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] public static extern nint GetParent(nint hwnd);
+    [DllImport("user32.dll")] public static extern bool IsChild(nint parent, nint hwnd);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct SHFILEINFO
+    {
+        public nint hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern nint SHGetFileInfoW(string path, uint attributes, ref SHFILEINFO info, int size, uint flags);
+
+    // PDF files
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHCreateStreamOnFileEx(string path, uint mode, uint attributes, bool create, nint template, out System.Runtime.InteropServices.ComTypes.IStream stream);
+    [DllImport("shcore.dll")]
+    public static extern int CreateRandomAccessStreamOverStream(System.Runtime.InteropServices.ComTypes.IStream stream, int options, ref Guid iid, [MarshalAs(UnmanagedType.IInspectable)] out object made);
+
     // Reading the screen
 
     [StructLayout(LayoutKind.Sequential)]

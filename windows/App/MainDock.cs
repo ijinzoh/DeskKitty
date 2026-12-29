@@ -416,6 +416,8 @@ internal sealed class MainDock
         return shot;
     }
 
+    public DockFiles Files => files;
+
     /// <summary>A menu or the list of downloads is open. The icons are small meanwhile.</summary>
     private bool Asking => menu?.IsOpen == true || files.Open;
 
@@ -426,6 +428,7 @@ internal sealed class MainDock
         if (Paused() || !items.Exists(i => i.Kind == Kind.Downloads)) return true;
         if (Native.GetForegroundWindow() is not 0 and var front && front != filesFront) return true;
         if (!pressed && (Native.GetAsyncKeyState(2) & 0x8000) == 0) return false;
+        if (at is { } over && PreviewWindow.Covers(over)) return false;
         // The Dock itself closes it when it gets the click, because another click on the folder must not open it again.
         return at is not { } p || !files.Covers(p, floor) && !(p.Y >= floor - (Below + Tall) * scale && p.X >= window.Frame.X && p.X <= window.Frame.Right);
     }
@@ -888,7 +891,6 @@ internal sealed class MainDock
     public ContextMenu? Menu => menu;
     public bool Leaving => Off;
     public DockWindows Windows => list;
-    public DockFiles Files => files;
     public DockCorner Corner => corner;
     public bool Bright => bright;
     public double Scale => scale;

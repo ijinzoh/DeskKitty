@@ -25,6 +25,8 @@
     <!-- The logic is compiled into the app, so that it stays a single small file. -->
     <Compile Include="../Core/**/*.cs" Exclude="../Core/obj/**;../Core/bin/**" LinkBase="Core" />
     <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <!-- Only the names of what Windows itself has, for reading PDF files. Nothing of it is shipped. -->
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.2" PrivateAssets="all" ExcludeAssets="runtime" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Net.Http" />
   </ItemGroup>

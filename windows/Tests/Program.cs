@@ -50,7 +50,31 @@ internal static class Program
         Dock();
         Keyboard();
         Finding();
+        Previews();
         return 0;
+    }
+
+    private static void Previews()
+    {
+        Require(PreviewText.KindOf(@"C:\a\사진.JPG") == PreviewKind.Picture && PreviewText.KindOf("a.pdf") == PreviewKind.Pdf && PreviewText.KindOf("메모.txt") == PreviewKind.Text);
+        Require(PreviewText.KindOf("a.cs") == PreviewKind.Code && PreviewText.KindOf(".gitignore") == PreviewKind.Code && PreviewText.KindOf("a.hwp") == PreviewKind.Other && PreviewText.KindOf("README") == PreviewKind.Other);
+        var utf = new System.Text.UTF8Encoding(false);
+        const string word = "회의 메모\r\n둘째 줄";
+        Require(PreviewText.Read(utf.GetBytes(word), true) == "회의 메모\n둘째 줄");
+        Require(PreviewText.Read([0xEF, 0xBB, 0xBF, .. utf.GetBytes("가")], true) == "가" && PreviewText.Read([], true) == "");
+        Require(PreviewText.Read([0xFF, 0xFE, .. System.Text.Encoding.Unicode.GetBytes("가a")], true) == "가a");
+        Require(PreviewText.Read([0xFE, 0xFF, .. System.Text.Encoding.BigEndianUnicode.GetBytes("가a")], true) == "가a");
+        // Only the start was read, in the middle of a letter.
+        var cut = utf.GetBytes("가나다");
+        Require(PreviewText.Read(cut[..8], false) == "가나" && PreviewText.Read(cut[..7], false) == "가나");
+        Require(PreviewText.Read([0x50, 0x4B, 3, 4, 0, 0], true) is null);
+#if NETFRAMEWORK
+        // Files from older Korean programs.
+        var old = System.Text.Encoding.GetEncoding(949).GetBytes("한글 파일");
+        Require(PreviewText.Read(old, true) == "한글 파일" && PreviewText.Read(old[..^1], false) == "한글 파");
+#endif
+        Require(PreviewText.Fit(4000, 3000, new(1000, 600)) == new Extent(800, 600) && PreviewText.Fit(40, 30, new(1000, 600)) == new Extent(40, 30));
+        Console.WriteLine("PASS preview of files");
     }
 
     private sealed class Everything

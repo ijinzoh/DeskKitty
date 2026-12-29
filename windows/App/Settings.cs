@@ -88,6 +88,8 @@ internal sealed class Settings
     public int DockSize { get; set; } = 100;
     /// <summary>The search window that opens with Alt + Space.</summary>
     public bool Search { get; set; } = true;
+    /// <summary>The space bar shows what is in a selected file.</summary>
+    public bool Preview { get; set; } = true;
     /// <summary>Null until the user changes the applications.</summary>
     public List<string>? DockItems { get; set; }
 

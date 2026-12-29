@@ -29,6 +29,7 @@ internal sealed partial class Kitty
     private readonly IconJournal journal = new(Store.At("icons.json"), FolderAccess.Shared);
     private readonly LayoutEditor editor;
     private readonly SearchKey searchKey;
+    private readonly PreviewKeys previewKeys;
     private TodoWindow? todoWindow, dailyWindow;
     private Tray? tray;
     private DateTime scanDue;
@@ -48,6 +49,9 @@ internal sealed partial class Kitty
     public SideDock Dock { get; }
     public MainDock MainDock { get; }
     public Online Online { get; } = new();
+#if DESKKITTY_TESTS
+    public PreviewKeys PreviewKeys => previewKeys;
+#endif
     public LayoutEditor Editor => editor;
     public TodoList Todos => todos;
     public TodoList Daily => daily;
@@ -68,6 +72,7 @@ internal sealed partial class Kitty
         Dock = new();
         searchKey = new(OpenSearch);
         MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = Commands };
+        previewKeys = new(MainDock.Files);
 
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
         Weather.Clicked = OpenWeather;
@@ -134,6 +139,7 @@ internal sealed partial class Kitty
         editor.Revert();
         MainDock.Stop(); // First, because nothing else may keep the taskbar away.
         searchKey.Stop();
+        previewKeys.Stop();
         foreach (var terminal in terminals.Values) terminal.Stop();
         journal.Sync([], Shell.Desktop);
         SystemEvents.DisplaySettingsChanged -= DisplaysMoved;
@@ -236,6 +242,7 @@ internal sealed partial class Kitty
         Dock.Enable(S.Dock);
         MainDock.Apply();
         searchKey.Apply(S.Search);
+        previewKeys.Apply(S.Preview);
         Desk.Sync();
     }
 
@@ -428,6 +435,7 @@ internal sealed partial class Kitty
         yield return Toggle("왼쪽 보조 Dock", S.Dock, v => S.Dock = v);
         searchKey.Apply(S.Search); // The application that had the keys may be gone.
         yield return Toggle($"검색 ({(S.Search ? searchKey.Name ?? "단축키를 다른 앱이 쓰는 중" : "Alt + Space")})", S.Search, v => S.Search = v);
+        yield return Toggle("파일 미리보기 (스페이스바)", S.Preview, v => S.Preview = v);
     }
 
     private void OpenSearch() => SearchWindow.Toggle(searchKey.Name);

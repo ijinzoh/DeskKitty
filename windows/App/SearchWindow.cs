@@ -47,6 +47,8 @@ internal sealed class SearchWindow : WidgetWindow
     private int chosen;
     private string? switched;
     private bool looking, again, answered, drawing, closing;
+    /// <summary>The arrow keys were used last, so the space bar is not a letter.</summary>
+    private bool moved;
 
     private SearchWindow(DisplayInfo screen, string keys) : base("검색", null, Level.Top, true)
     {
@@ -70,8 +72,13 @@ internal sealed class SearchWindow : WidgetWindow
             closing = true;
             stop.Cancel();
             if (shown == this) shown = null;
+            PreviewWindow.Changed -= Redraw;
+            PreviewWindow.Leave();
         };
+        PreviewWindow.Changed += Redraw;
     }
+
+    private void Redraw() => face.InvalidateVisual();
 
     /// <summary>Opens it on the screen with the pointer, or closes it.</summary>
     /// <param name="keys">What opens it, for the hint.</param>
@@ -138,7 +145,8 @@ internal sealed class SearchWindow : WidgetWindow
     private void Typed()
     {
         query = new(input.Text);
-        (chosen, answered) = (0, false);
+        (chosen, answered, moved) = (0, false, false);
+        PreviewWindow.Leave();
         if (query.Empty) files = [];
         Fill();
         if (!query.Empty) Look();
@@ -191,7 +199,19 @@ internal sealed class SearchWindow : WidgetWindow
     {
         AutomationProperties.SetHelpText(input, chosen < rows.Count ? $"{rows[chosen].Group}, {rows[chosen].Name}, {rows[chosen].Details}" : "");
         face.InvalidateVisual();
+        if (PreviewWindow.Shown is null) return;
+        if (Previewed is { } path) Preview(path);
+        else PreviewWindow.Leave();
     }
+
+    /// <summary>The chosen file or folder. Applications have no preview.</summary>
+    private string? Previewed => Settings.Now.Preview && chosen < rows.Count && rows[chosen].Group != "앱" ? rows[chosen].Target : null;
+
+    private void Preview(string path) => PreviewWindow.Show(path, screen, double.MaxValue, target =>
+    {
+        Leave(false);
+        Shell.Open(target);
+    });
 
     /// <summary>Reads the icons without holding up the names.</summary>
     private async void Draw()
@@ -210,8 +230,19 @@ internal sealed class SearchWindow : WidgetWindow
 
     private void Pressed(object sender, KeyEventArgs e)
     {
+        // A Korean keyboard gives the key with another name.
+        var space = e.Key == Key.Space || (e.Key == Key.ImeProcessed && e.ImeProcessedKey == Key.Space);
+        if (space && Keyboard.Modifiers == ModifierKeys.None && (moved || PreviewWindow.Shown is not null) && Previewed is { } path)
+        {
+            e.Handled = true;
+            if (PreviewWindow.Shown is null) Preview(path);
+            else PreviewWindow.Leave();
+            return;
+        }
+        if (e.Key is Key.Down or Key.Up or Key.Tab) moved = true;
         switch (e.Key)
         {
+            case Key.Escape when PreviewWindow.Shown is not null: PreviewWindow.Leave(); break;
             case Key.Escape: Leave(true); break;
             case Key.Enter: Open(chosen); break;
             case Key.Down or Key.Tab when rows.Count > 0: chosen = (chosen + 1) % rows.Count; break;
@@ -343,6 +374,13 @@ internal sealed class SearchWindow : WidgetWindow
                 var key = new Rect(r.Right - 10 - enter.Width - 18, r.Y + r.Height / 2 - 12, enter.Width + 18, 24);
                 g.Pill(key, 6, Paint.Brush(Paint.White, 0.24));
                 g.DrawText(enter, new(key.X + 9, key.Y + 12 - enter.Height / 2 - 0.5));
+                if (window.moved && window.Previewed is not null)
+                {
+                    var look = Paint.Text(PreviewWindow.Shown is null ? "스페이스로 미리보기" : "스페이스로 닫기", 12, FontWeights.SemiBold, Brushes.White);
+                    key = new(key.X - 8 - look.Width - 18, key.Y, look.Width + 18, key.Height);
+                    g.Pill(key, 6, Paint.Brush(Paint.White, 0.24));
+                    g.DrawText(look, new(key.X + 9, key.Y + 12 - look.Height / 2 - 0.5));
+                }
                 most = key.X - 10 - left;
             }
             var name = Paint.Text(row.Name, 14, FontWeights.SemiBold, Paint.Brush(on ? Paint.White : Bubble.Ink));
