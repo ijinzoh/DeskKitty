@@ -244,7 +244,7 @@ final class FolderShelf {
         panel.title = "내 폴더"
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        let base = CardGlass()
+        let base = CardGlass(0.75)
         base.shape(face.bounds)
         panel.contentView!.addSubview(base)
         panel.contentView!.addSubview(face)

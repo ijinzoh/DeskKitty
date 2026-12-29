@@ -28,14 +28,14 @@ final class CardGlass: NSView {
     private let blur: NSVisualEffectView?
 
     /// The shade keeps white text readable on a bright wallpaper.
-    var strength: CGFloat = 0.5 {
+    var strength: CGFloat = 0.57 {
         didSet {
             blur?.alphaValue = strength
             shade.layer?.backgroundColor = color(0x161b28, strength * 0.25).cgColor
         }
     }
 
-    init(_ strength: CGFloat = 0.5) {
+    init(_ strength: CGFloat = 0.57) {
         drop = Self.kind?.init(frame: .zero)
         blur = drop == nil ? NSVisualEffectView() : nil
         super.init(frame: .zero)

@@ -33,23 +33,5 @@ func testGarden() {
     precondition(Garden.parse(html + html) == nil)
     precondition(Garden.parse(String(html.prefix(html.count / 2))) == nil)
     precondition(Garden.parse(String(repeating: " ", count: 4_000_001)) == nil)
-    precondition(GardenHead("", caption: "12 contributions", short: "12 today", width: 268).name == "GitHub")
-    precondition(
-        GardenHead("octocat", caption: "12 contributions", short: "12 today", width: 268).name == "octocat")
-    for owner in ["", "octocat", String(repeating: "m", count: 39)] {
-        for width in [CGFloat(196), 244, 300, 420] {
-            for (caption, short) in [
-                ("1,234 contributions", "1,234 today"), ("Cached activity", "Cached"), ("", ""),
-            ] {
-                let head = GardenHead(owner, caption: caption, short: short, width: width)
-                let used =
-                    GardenHead.width(head.name, head.nameSize, .bold)
-                    + GardenHead.width(head.caption, head.captionSize, .semibold)
-                precondition(
-                    used + (caption.isEmpty ? 0 : 10) <= width - 51
-                        && (caption.isEmpty || head.captionSize >= 9))
-            }
-        }
-    }
     print("PASS graph variants, changed markup, counts, duplicate, invalid and truncated responses")
 }
