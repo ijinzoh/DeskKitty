@@ -2423,6 +2423,48 @@ internal static class Suite
         finally { player.KillAll(); }
         Wait(1);
         Check(dock.Window.IsVisible, "the Dock is back after the video");
+
+        // A game can keep its title bar in this state, and a maximized window has one too.
+        void Shown(string what, string more, bool away)
+        {
+            using var other = Film("$f.FormBorderStyle = 'Sizable'; " + more);
+            try
+            {
+                var window = FilmWindow();
+                Native.SetForegroundWindow(window);
+                Wait(1.5);
+                Native.GetWindowRect(window, out var r);
+                Native.SHQueryUserNotificationState(out var state);
+                Say($"  {what}: {r.Left},{r.Top}-{r.Right},{r.Bottom}, style {(long)Native.GetWindowLongPtr(window, -16):x}, Windows says {state}");
+                if (Native.GetForegroundWindow() != window) { Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front"); return; }
+                Wait(3, () => dock.Window.IsVisible != away && dock.TopBar.Window.IsVisible != away);
+                Check(dock.Window.IsVisible != away && dock.TopBar.Window.IsVisible != away, $"the Dock and the top bar {(away ? "are away" : "stay")} with {what}");
+            }
+            finally { other.KillAll(); }
+            Wait(1);
+        }
+        Shown("a maximized window", "$f.WindowState = 'Maximized'; ", false);
+        Shown("a game with the style of a title bar", "$f.Add_Shown({ $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds }); ", true);
+        Shown("a game that is a pixel smaller", "$f.FormBorderStyle = 'None'; $f.Height -= 1; ", true);
+
+        // An application from the Store in full screen, as Minecraft can be one.
+        Shell.Open("ms-settings:about");
+        Wait(6);
+        var store = Native.GetForegroundWindow();
+        void Tell(string when)
+        {
+            var h = Native.GetForegroundWindow();
+            Native.GetWindowRect(h, out var r);
+            Native.SHQueryUserNotificationState(out var state);
+            Say($"  Store application {when}: {ClassOf(h)} “{TitleOf(h)}” {r.Left},{r.Top}-{r.Right},{r.Bottom}, style {(long)Native.GetWindowLongPtr(h, -16):x}, zoomed {Native.IsZoomed(h)}, Windows says {state}, Dock {dock.Window.IsVisible}, bar {dock.TopBar.Window.IsVisible}");
+        }
+        Tell("before");
+        Native.Press(0x5B, 0x10, 0x0D); // Windows + Shift + Enter
+        Wait(3);
+        Tell("in full screen");
+        Screen("52-dock-store-full");
+        if (ClassOf(store) == "ApplicationFrameWindow") Native.PostMessageW(store, 0x10, 0, 0);
+        Wait(2);
     }
 
     /// <summary>The Dock at twice its size, also where a setup page covers the desktop.</summary>

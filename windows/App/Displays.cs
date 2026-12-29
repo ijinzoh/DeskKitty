@@ -32,6 +32,13 @@ internal static class Displays
     public static DisplayInfo? At(int x, int y) => All.FirstOrDefault(d =>
         x >= d.Frame.X && y >= d.Frame.Y && x < d.Frame.X + d.Frame.W * d.Scale && y < d.Frame.Y + d.Frame.H * d.Scale);
 
+    /// <summary>Whether the taskbar or a bar has a place of its own on the monitor of a window now.</summary>
+    public static bool Reserved(nint window)
+    {
+        var info = new Native.MONITORINFOEX { cbSize = Marshal.SizeOf<Native.MONITORINFOEX>() };
+        return Native.GetMonitorInfoW(Native.MonitorFromWindow(window, 2), ref info) && !info.rcWork.Equals(info.rcMonitor);
+    }
+
     public static DisplayInfo For(Box box) => All[Math.Max(0, DisplayLayout.Region(box, [.. All.Select(d => d.Frame)]))];
 
     private static List<DisplayInfo> Read()

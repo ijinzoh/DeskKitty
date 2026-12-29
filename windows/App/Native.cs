@@ -46,6 +46,7 @@ internal static partial class Native
     public delegate void WinEvent(nint hook, uint ev, nint hwnd, int obj, int child, uint thread, uint time);
 
     [DllImport("user32.dll")] public static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorEnum proc, nint data);
+    [DllImport("user32.dll")] public static extern nint MonitorFromWindow(nint hwnd, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfoW(nint monitor, ref MONITORINFOEX info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplayDevicesW(string device, uint index, ref DISPLAY_DEVICE info, uint flags);
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
@@ -108,6 +109,7 @@ internal static partial class Native
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(nint hwnd);
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
 
     // Dock

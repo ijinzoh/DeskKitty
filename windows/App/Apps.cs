@@ -47,6 +47,21 @@ internal static class Apps
     /// <summary>Suspended Store apps and windows on other virtual desktops exist without being seen.</summary>
     public static bool Cloaked(nint h) => Native.DwmGetWindowAttribute(h, 14, out var cloaked, 4) == 0 && cloaked != 0;
 
+    /// <summary>Whether a program is a part of Windows. When it does not tell, it is.</summary>
+    public static bool OfWindows(uint id)
+    {
+        var process = Native.OpenProcess(0x1000, false, id);
+        if (process == 0) return true;
+        try
+        {
+            var text = new StringBuilder(1024);
+            var length = (uint)text.Capacity;
+            return !Native.QueryFullProcessImageNameW(process, 0, text, ref length)
+                || text.ToString().StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+        finally { Native.CloseHandle(process); }
+    }
+
     private static DockTarget? Owner(nint h)
     {
         Native.GetWindowThreadProcessId(h, out var id);

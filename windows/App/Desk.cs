@@ -46,18 +46,27 @@ internal static class Desk
         settle?.Stop();
     }
 
-    /// <summary>A game, a video or a browser fills the whole monitor. A maximized window still has a title bar.</summary>
+    /// <summary>
+    /// A game, a video or a browser fills the whole monitor. Some games keep the style of a title bar meanwhile.
+    /// A maximized window has it too, but it leaves the place of the Dock, the top bar or the taskbar free.
+    /// </summary>
     public static bool Fills(nint h, DisplayInfo screen)
     {
         const long caption = 0xC00000;
+        const int slack = 2; // Some games stay a pixel smaller, so that Windows does not treat them in a special way.
         if (h == 0 || !Native.GetWindowRect(h, out var r)) return false;
         var (x, y, w, t) = screen.ToPixels(screen.Frame);
-        if (r.Left > x || r.Top > y || r.Right < x + w || r.Bottom < y + t) return false;
-        if (((long)Native.GetWindowLongPtr(h, -16) & caption) == caption) return false;
+        if (r.Left > x + slack || r.Top > y + slack || r.Right < x + w - slack || r.Bottom < y + t - slack) return false;
+        if (((long)Native.GetWindowLongPtr(h, -16) & caption) == caption && Native.IsZoomed(h) && !Displays.Reserved(h)) return false;
         Native.GetWindowThreadProcessId(h, out var process);
+        if (process == Environment.ProcessId) return false;
         // The desktop, the Start menu and the task switcher also fill the monitor.
-        return process != Environment.ProcessId && Apps.Class(h) is not ("Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow"
-            or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "ForegroundStaging" or "Shell_TrayWnd");
+        return Apps.Class(h) switch
+        {
+            "Progman" or "WorkerW" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "ForegroundStaging" or "Shell_TrayWnd" => false,
+            "Windows.UI.Core.CoreWindow" => !Apps.OfWindows(process), // An application from the Store can have such a window as well.
+            _ => true,
+        };
     }
 
     public static void Add(nint hwnd) => Members.Add(hwnd);
