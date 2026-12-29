@@ -23,7 +23,8 @@ GitHub를 써 본 적이 없다면 [쉬운 설치 가이드](../docs/EASY-INSTAL
 
 설치하지 않고 쓰려면 `DeskKitty-Windows.zip`의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
 
-### Edge에서 ‘일반적으로 다운로드되지 않습니다’가 나올 때
+<details>
+<summary><strong>Edge에서 ‘일반적으로 다운로드되지 않습니다’가 나올 때</strong></summary>
 
 받은 사람이 아직 적은 파일이라서 나오는 경고이고, 다운로드가 잠시 멈춘 상태입니다. 이 저장소에서 받은 파일이 맞다면 다음과 같이 이어서 받습니다.
 
@@ -31,17 +32,27 @@ GitHub를 써 본 적이 없다면 [쉬운 설치 가이드](../docs/EASY-INSTAL
 2. 확인 창이 나오면 **자세히 표시**를 누르고, 같은 창 아래쪽에 나오는 **그래도 계속** 또는 **그래도 유지**를 누릅니다. Edge 버전에 따라 문구가 조금 다를 수 있습니다.
 3. **파일 열기**를 누릅니다.
 
-### ‘Windows의 PC 보호’ 창이 나올 때
+</details>
+
+<details>
+<summary><strong>‘Windows의 PC 보호’나 ‘스마트 앱 컨트롤’ 창이 나올 때</strong></summary>
 
 이 앱에는 유료 코드 서명 인증서가 없어서 처음 실행할 때 경고가 나올 수 있습니다. 이 저장소에서 받은 파일이 맞는지 확인한 뒤 **추가 정보 → 실행**을 누르세요.
 
 **‘스마트 앱 컨트롤이 안전하지 않을 수 있는 앱을 차단했습니다’** 창이 나오면 그 PC에는 아직 설치할 수 없습니다. 앱 하나만 허용하는 방법이 없고, 압축 파일로 받아도 똑같이 막힐 수 있습니다. 이 앱 때문에 보안 기능을 끄는 것은 권하지 않습니다.
 
-받은 파일이 배포한 파일과 같은지 확인하려면 PowerShell에서 아래 명령을 실행하고 `SHA256SUMS`의 값과 비교합니다.
+</details>
+
+<details>
+<summary><strong>받은 파일이 배포한 파일과 같은지 확인하는 방법</strong></summary>
+
+PowerShell에서 아래 명령을 실행하고 `SHA256SUMS`의 값과 비교합니다.
 
 ```powershell
 Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 ```
+
+</details>
 
 ## 사용법
 

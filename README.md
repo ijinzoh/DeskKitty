@@ -56,18 +56,34 @@
 | [Alt + Space로 앱과 파일 찾기](windows/README.md#앱과-파일-찾기) | | ✓ |
 | [스페이스바로 파일 미리 보기](windows/README.md#스페이스바로-파일-미리-보기) | | ✓ |
 
-Windows에만 있는 네 가지는 맥에 원래 있는 기능(Dock, 메뉴 막대, Spotlight, 훑어보기)을 Windows에서도 쓸 수 있게 만든 것입니다.
+### Windows에만 있는 기능
+
+맥에 원래 있는 Dock, 메뉴 막대, Spotlight와 훑어보기를 Windows에서도 쓸 수 있게 만든 것입니다. 새로 설치하면 모두 켜져 있습니다.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="windows/docs/dock.jpg"><img src="windows/docs/dock.jpg" width="400" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a><br><strong>Dock</strong><br>작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.</td>
-    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>아이콘을 누르면 각각 창이 열립니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/dock.jpg"><img src="windows/docs/dock.jpg" width="400" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a><br><strong>Dock</strong><br>화면 아래에서 아이콘을 누릅니다. 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>화면 맨 위에서 와이파이, 소리, 배터리나 제어 센터를 누르면 창이 열립니다.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="windows/docs/search.jpg"><img src="windows/docs/search.jpg" width="400" alt="이름 일부로 파일과 폴더를 찾은 검색창"></a><br><strong>검색</strong><br>이름 일부만 입력해도 찾습니다. 한/영을 바꾸지 않아도 됩니다.</td>
-    <td width="50%" valign="top"><a href="windows/docs/preview.jpg"><img src="windows/docs/preview.jpg" width="400" alt="파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a><br><strong>파일 미리보기</strong><br>사진, PDF와 글을 앱을 열지 않고 봅니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/search.jpg"><img src="windows/docs/search.jpg" width="400" alt="이름 일부로 파일과 폴더를 찾은 검색창"></a><br><strong>검색</strong><br><strong>Alt + Space</strong>를 누르고 앱이나 파일 이름의 일부를 입력합니다. 한/영을 바꾸지 않아도 됩니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/preview.jpg"><img src="windows/docs/preview.jpg" width="400" alt="파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a><br><strong>파일 미리보기</strong><br>파일 탐색기에서 파일을 고르고 <strong>스페이스바</strong>를 누릅니다. 사진, PDF와 글이 크게 나옵니다.</td>
   </tr>
 </table>
+
+<details>
+<summary><strong>필요 없는 기능을 끄는 방법</strong></summary>
+
+| 기능 | 끄는 방법 |
+| --- | --- |
+| Dock과 상단 바 | 위젯을 우클릭 → **위젯 관리 → Dock (작업 표시줄 대신)**. 원래 작업 표시줄이 돌아옵니다. |
+| 상단 바만 | 상단 바를 우클릭 → **상단 바 끄기** |
+| 검색 | 위젯을 우클릭 → **위젯 관리 → 검색 (Alt + Space)** |
+| 파일 미리보기 | 위젯을 우클릭 → **위젯 관리 → 파일 미리보기 (스페이스바)** |
+
+같은 항목을 다시 누르면 켜집니다. 상단 바는 Dock의 세로 구분선을 우클릭하고 **상단 바 보이기**를 누르면 돌아옵니다.
+
+</details>
 
 ## 설치
 
@@ -268,6 +284,16 @@ https://github.com/ijinzoh/DeskKitty/blob/main/docs/EASY-INSTALL.md
 
 - **Mac**: **시스템 설정 → 일반 → 로그인 항목 및 확장 프로그램**에서 DeskKitty를 **로그인 시 열기**에 추가합니다. macOS 버전에 따라 메뉴 이름이 조금 다릅니다.
 - **Windows**: 메뉴 → **더 보기**에서 **Windows 시작 시 실행**을 켭니다.
+
+</details>
+
+<details>
+<summary><strong>새 버전은 어떻게 받나요?</strong></summary>
+
+자동 업데이트가 없습니다. 이 페이지 맨 위에서 새 파일을 다시 받습니다. 쓰던 설정은 그대로 남습니다.
+
+- **Mac**: DeskKitty를 종료하고 새 `DeskKitty.app`을 **응용 프로그램** 폴더에 넣어 바꿉니다.
+- **Windows**: 새 설치 파일을 실행합니다. 새 버전이 나왔는지는 메뉴 → **더 보기 → 새 버전 확인…**에서 볼 수 있습니다.
 
 </details>
 
