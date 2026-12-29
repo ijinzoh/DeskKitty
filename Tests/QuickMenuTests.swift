@@ -21,6 +21,20 @@ extension DeskApp {
         precondition(layout.item(withTitle: "배치 방식")?.submenu?.item(withTitle: "스마트 배치")?.state == .on)
         precondition(
             widgets.item(withTitle: "미리 알림 미리보기")?.submenu?.item(withTitle: "위젯 높이에 맞춤")?.state == .off)
+        let click = NSEvent.mouseEvent(
+            with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 0)!
+        let saved = prefs.string(forKey: "githubUser")
+        prefs.set("octocat", forKey: "githubUser")
+        precondition(
+            insights.grass.menu(for: click)?.items.map(\.title) == ["GitHub 아이디 바꾸기… (@octocat)", "잔디 새로고침"])
+        prefs.set("", forKey: "githubUser")
+        precondition(insights.grass.menu(for: click)?.items.map(\.title) == ["GitHub 아이디 입력…"])
+        prefs.set(saved, forKey: "githubUser")
+        precondition(insights.monitor.menu(for: click) == nil)
+        precondition(Profile.problem("") == nil && Profile.problem("octo-cat") == nil)
+        precondition(Profile.problem("ㅑㅓㅑㅜ캐ㅗ")!.contains("한/영"))
+        precondition(Profile.problem("-octocat")!.contains("하이픈"))
         for expected in [false, true] {
             let row = status.menu!.items[3].submenu!.item(withTitle: "포모도로 알림음") as! Choice
             precondition(row.state == (expected ? .off : .on))

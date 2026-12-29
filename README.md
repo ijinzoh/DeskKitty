@@ -6,8 +6,8 @@
 
 | 내 컴퓨터 | 받기 | 필요한 환경 |
 | --- | --- | --- |
-| Mac | [**Mac용 받기**](https://github.com/zohijin-k/DeskKitty/releases/latest/download/DeskKitty.zip) | Apple Silicon(M1 이후), macOS 14 이상 |
-| Windows | [**Windows용 받기**](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.22/DeskKitty-Windows-Setup.exe) (미리보기) | Windows 11, 64비트 권장. 프로그램 크기 1MB 미만 |
+| Mac | [**Mac용 받기**](https://github.com/ijinzoh/DeskKitty/releases/latest/download/DeskKitty.zip) | Apple Silicon(M1 이후), macOS 14 이상 |
+| Windows | [**Windows용 받기**](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.22/DeskKitty-Windows-Setup.exe) (미리보기) | Windows 11, 64비트 권장. 프로그램 크기 1MB 미만 |
 
 **GitHub가 처음이라면 [쉬운 설치 가이드](docs/EASY-INSTALL.md)를 보세요.** 어디를 눌러야 하는지 하나씩 알려 드립니다. 터미널은 몰라도 괜찮습니다.
 
@@ -48,7 +48,7 @@
 
 ### Mac
 
-1. [DeskKitty.zip](https://github.com/zohijin-k/DeskKitty/releases/latest/download/DeskKitty.zip)을 받아 압축을 풉니다.
+1. [DeskKitty.zip](https://github.com/ijinzoh/DeskKitty/releases/latest/download/DeskKitty.zip)을 받아 압축을 풉니다.
 2. 고양이 그림의 `DeskKitty.app`을 **응용 프로그램** 폴더로 옮기고 엽니다.
 3. **화면 맨 위 메뉴 막대에 고양이 얼굴**이 보이면 성공입니다. 화면 아래 Dock에는 아이콘이 나타나지 않습니다.
 
@@ -64,7 +64,7 @@ Apple의 유료 개발자 인증(Developer ID 서명과 공증)을 받지 않아
 | 이런 문구가 나오면 | 이렇게 하세요 |
 | --- | --- |
 | 개발자를 확인할 수 없음, Apple이 악성 소프트웨어 여부를 확인할 수 없음 | 이 페이지에서 받은 파일이 맞다면 아래 순서대로 열 수 있습니다. 어디서 받았는지 모르겠다면 열지 마세요. |
-| 앱이 손상됨, Mac을 손상시킬 수 있음, 악성 소프트웨어 감지 | **열지 마세요.** 나온 문구와 앱 버전을 [이슈](https://github.com/zohijin-k/DeskKitty/issues)에 알려 주세요. |
+| 앱이 손상됨, Mac을 손상시킬 수 있음, 악성 소프트웨어 감지 | **열지 마세요.** 나온 문구와 앱 버전을 [이슈](https://github.com/ijinzoh/DeskKitty/issues)에 알려 주세요. |
 | 이 Mac에서 지원되지 않음 | **사과 모양 → 이 Mac에 관하여** 메뉴에서 칩과 macOS 버전을 확인합니다. |
 
 첫 번째 문구가 나왔고 **이 페이지에서 받은 파일이 확실할 때만** 다음과 같이 엽니다.
@@ -86,13 +86,13 @@ Apple의 유료 개발자 인증(Developer ID 서명과 공증)을 받지 않아
 shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 ```
 
-나온 값의 첫 64자를 같은 [릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)의 `SHA256SUMS`에 있는 값과 비교합니다. 다르면 그 파일은 열지 마세요. 값이 같다는 것은 파일이 바뀌지 않았다는 뜻이고, 앱의 안전성이나 개발자 신원까지 보장하지는 않습니다.
+나온 값의 첫 64자를 같은 [릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)의 `SHA256SUMS`에 있는 값과 비교합니다. 다르면 그 파일은 열지 마세요. 값이 같다는 것은 파일이 바뀌지 않았다는 뜻이고, 앱의 안전성이나 개발자 신원까지 보장하지는 않습니다.
 
 </details>
 
 ### Windows (미리보기)
 
-1. [DeskKitty-Windows-Setup.exe](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.22/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
+1. [DeskKitty-Windows-Setup.exe](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.22/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
 2. 바탕 화면에 위젯이, 화면 아래에 Dock이 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
 <a href="windows/README.md#작업-표시줄-대신-쓰는-dock"><img src="windows/docs/dock.jpg" width="640" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a>
@@ -123,7 +123,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 <details>
 <summary><strong>설치하지 않고 쓰는 방법</strong></summary>
 
-[DeskKitty-Windows.zip](https://github.com/zohijin-k/DeskKitty/releases/download/v1.4.0-windows.22/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
+[DeskKitty-Windows.zip](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.22/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
 
 </details>
 
@@ -167,14 +167,14 @@ Mac에서는 Shift를 누른 채 모서리를 끌면 비율이 유지됩니다.
 | 날씨 | 국내 19개 도시 중 하나를 고르면 표시됩니다. 누르면 날씨 앱이 열립니다. |
 | 미리 알림 | 처음에는 바로가기만 보입니다. **위젯 관리 → 미리 알림 미리보기**에서 남은 개수, 제목 2~5개 또는 높이에 맞춤을 고를 수 있습니다. |
 | To do list | **위젯 편집… → 위젯 추가**에서 넣습니다. **＋**로 적고 고양이 얼굴을 눌러 체크합니다. 다른 곳을 누르면 할 일과 분류를 고치는 창이 열립니다. **할 일은 적은 날짜에 남고 다음 날로 넘어가지 않습니다.** 지난 일은 <strong>‹</strong>나 날짜를 눌러 찾고, 창에서 **⋯ → 오늘로 옮기기**를 누르면 오늘 할 일이 됩니다. 미리 알림 앱과는 따로 저장됩니다. |
-| GitHub 잔디 | **위젯 관리 → 위젯 설정 → GitHub 사용자 이름** 메뉴에 공개 계정명을 입력하면 기여 기록을 불러옵니다. 빈칸으로 저장하면 연결이 해제됩니다. |
+| GitHub 잔디 | 위젯을 우클릭하고 **GitHub 아이디 바꾸기…**를 눌러 공개 계정명을 입력하면 기여 기록을 불러옵니다. **위젯 관리 → 위젯 설정**에서도 바꿀 수 있습니다. 빈칸으로 저장하면 연결이 해제됩니다. |
 | 시스템 모니터 | CPU, 메모리, 저장 공간 사용률을 보여 줍니다. 누르면 활성 상태 보기가 열립니다. |
 | 폴더 보관함 | 폴더를 끌어 놓거나 ＋를 눌러 추가합니다. 우클릭하면 Finder에서 열기, 경로 복사 등을 할 수 있습니다. |
-| 보조 Dock | 화면 왼쪽 끝에 포인터를 잠깐 대면 열립니다. Finder와 다운로드 외에 앱을 6개까지 넣을 수 있습니다. |
+| 보조 Dock | 화면 왼쪽 끝에 포인터를 잠깐 대면 열립니다. 앱을 끌어다 놓으면 추가되고, 아이콘을 끌면 순서가 바뀌고, 밖으로 끌어내 **제거**가 보일 때 놓으면 빠집니다. 우클릭 메뉴로도 추가하고 뺄 수 있습니다. Finder와 다운로드 외에 앱을 10개까지 넣을 수 있습니다. |
 | 터미널 | **위젯 편집… → 위젯 추가**에서 넣습니다. 입력 창을 펼치거나 ↻ 버튼으로 시작 폴더로 돌아갈 수 있습니다. **＋**를 누르면 창을 4개까지 열 수 있고, 창마다 폴더와 출력이 따로입니다. |
 | 포모도로 | 25분 집중(Focus)과 5분 휴식(Break)을 네 번 반복하고, 네 번째는 15분(Long Break) 쉽니다. 휴식은 자동으로 시작하고, 다음 집중은 재생 버튼을 눌러 시작합니다. 소리는 **위젯 관리 → 포모도로 알림음**에서 끕니다. 앱을 종료하면 처음으로 돌아갑니다. |
 
-터미널 시작 폴더와 보조 Dock에 넣을 앱도 **위젯 관리 → 위젯 설정**에서 고릅니다.
+터미널 시작 폴더는 **위젯 관리 → 위젯 설정**에서 고릅니다. 보조 Dock에 앱을 추가하거나 기본값으로 되돌리는 메뉴도 그곳에 있습니다.
 
 **메모리 압력**은 macOS가 알려 주는 상태입니다. Memory 옆의 점이 초록색이면 정상, 노란색이면 주의, 빨간색이면 위험이고, 상태를 읽을 수 없으면 회색입니다. Memory 줄에 포인터를 올리면 압력 상태와 사용 중인 RAM, 전체 RAM, 스왑 사용량을 볼 수 있습니다.
 
@@ -232,7 +232,7 @@ GitHub를 모르는 친구에게는 아래 메시지를 복사해서 보내 보�
 회원 가입 없이 쓸 수 있고, 필요한 위젯만 골라서 켜면 돼.
 
 노트북이나 PC에서 이 링크를 열고 순서대로 따라 해 봐. (Windows, Mac)
-https://github.com/zohijin-k/DeskKitty/blob/main/docs/EASY-INSTALL.md
+https://github.com/ijinzoh/DeskKitty/blob/main/docs/EASY-INSTALL.md
 
 설치하다가 경고 창이 나오면 가이드에 있는 경고인지 먼저 확인해 줘.
 막히면 그 화면을 찍어서 나한테 보내 줘!
@@ -271,7 +271,7 @@ https://github.com/zohijin-k/DeskKitty/blob/main/docs/EASY-INSTALL.md
 <details>
 <summary><strong>문제가 생겼을 때 어떻게 알리나요?</strong></summary>
 
-[오류 제보 양식](https://github.com/zohijin-k/DeskKitty/issues/new?template=bug.yml)에 어떤 동작을 했고 무슨 일이 생겼는지 적어 주세요. 누구나 볼 수 있는 곳이니 이름, 경로, 할 일 같은 개인 정보는 지워 주세요.
+[오류 제보 양식](https://github.com/ijinzoh/DeskKitty/issues/new?template=bug.yml)에 어떤 동작을 했고 무슨 일이 생겼는지 적어 주세요. 누구나 볼 수 있는 곳이니 이름, 경로, 할 일 같은 개인 정보는 지워 주세요.
 
 Mac에서는 고양이 메뉴의 **더 보기 → 버그 기록…** 메뉴로 먼저 메모해 둘 수 있습니다. 날짜, 앱과 시스템 버전, 화면 크기가 함께 적히고, 이 기록은 내 Mac의 `~/Library/Application Support/DeskKitty/Bug Notes`에만 저장됩니다. 이전 기록은 **기록 폴더 열기**에서 볼 수 있습니다.
 
@@ -305,7 +305,7 @@ Windows 버전의 저장 위치는 [Windows 안내](windows/README.md#알려진-
 Xcode 또는 Apple Command Line Tools가 필요합니다. 없다면 `xcode-select --install`을 실행하고 설치가 끝난 뒤 진행하세요.
 
 ```sh
-git clone https://github.com/zohijin-k/DeskKitty.git
+git clone https://github.com/ijinzoh/DeskKitty.git
 cd DeskKitty
 make build
 open .build/DeskKitty.app
@@ -335,6 +335,6 @@ Windows 버전을 빌드하는 방법은 [Windows 안내](windows/README.md#소�
 
 ### 기여와 라이선스
 
-작은 문서 수정도 환영합니다. [기여 안내](CONTRIBUTING.md)와 [개발 가이드](docs/DEVELOPMENT.md)에 빌드와 테스트 방법이 있습니다. 지난 버전은 [릴리스 목록](https://github.com/zohijin-k/DeskKitty/releases)에서 볼 수 있습니다.
+작은 문서 수정도 환영합니다. [기여 안내](CONTRIBUTING.md)와 [개발 가이드](docs/DEVELOPMENT.md)에 빌드와 테스트 방법이 있습니다. 지난 버전은 [릴리스 목록](https://github.com/ijinzoh/DeskKitty/releases)에서 볼 수 있습니다.
 
 코드는 [MIT 라이선스](LICENSE)로 공개합니다. 두 고양이 앱 아이콘에는 [별도의 사용 조건](Resources/ARTWORK.md)이 있습니다.
