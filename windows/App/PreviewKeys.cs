@@ -16,9 +16,10 @@ internal sealed class PreviewKeys(DockFiles files)
 
     private readonly HashSet<byte> held = [];
     private readonly DispatcherTimer follow = new() { Interval = TimeSpan.FromMilliseconds(140) };
+    private readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private Native.WinEvent? called;
     private HwndSource? window;
-    private nint fronts, focuses, source;
+    private nint fronts, focuses, front, source;
     private uint watched;
     private From from;
     private bool asking;
@@ -40,12 +41,21 @@ internal sealed class PreviewKeys(DockFiles files)
             Pressed((byte)id);
             return IntPtr.Zero;
         });
-        called = (_, what, window, part, _, _, _) =>
+        called = (_, what, changed, _, _, _, _) =>
         {
-            Note($"event {what:x} of {window:x} part {part}");
+            Note($"event {what:x} of {changed:x}");
+            if (what == 3)
+            {
+                // Windows can still name the window before it when asked now, so it is only asked a moment later.
+                front = changed;
+                settle.Stop();
+                settle.Start();
+            }
             Look();
         };
         fronts = Native.SetWinEventHook(3, 3, 0, called, 0, 0, 0); // Another window is in front.
+        front = Native.GetForegroundWindow();
+        settle.Tick += Settled;
         follow.Tick += Follow;
         PreviewWindow.Changed += Look;
         files.Pointed = Look;
@@ -58,6 +68,8 @@ internal sealed class PreviewKeys(DockFiles files)
         if (from != From.Nothing) PreviewWindow.Leave();
         PreviewWindow.Changed -= Look;
         files.Pointed = null;
+        settle.Tick -= Settled;
+        settle.Stop();
         follow.Tick -= Follow;
         follow.Stop();
         Native.UnhookWinEvent(fronts);
@@ -67,11 +79,17 @@ internal sealed class PreviewKeys(DockFiles files)
         window = null;
     }
 
+    private void Settled(object? sender, EventArgs e)
+    {
+        settle.Stop();
+        front = Native.GetForegroundWindow();
+        Look();
+    }
+
     /// <summary>The keyboard, the window in front or the preview is another one than before.</summary>
     private void Look()
     {
         if (window is null) return;
-        var front = Native.GetForegroundWindow();
         var explorer = ExplorerView.Is(front);
         uint process = 0;
         if (explorer) Native.GetWindowThreadProcessId(front, out process);
@@ -203,7 +221,7 @@ internal sealed class PreviewKeys(DockFiles files)
 #endif
 
     [System.Diagnostics.Conditional("DESKKITTY_TESTS")]
-    internal static void Note(string text)
+    private static void Note(string text)
     {
 #if DESKKITTY_TESTS
         Notes.Add($"{DateTime.Now:ss.fff} {text}");
