@@ -20,6 +20,17 @@ enum Profile {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45
         }
     }
+    /// What to say about a name that cannot be one on GitHub, or nil when it can be saved.
+    static func problem(_ name: String) -> String? {
+        if name.isEmpty || validLogin(name) { return nil }
+        let korean = name.unicodeScalars.contains {
+            (0x1100...0x11ff).contains($0.value) || (0x3130...0x318f).contains($0.value)
+                || (0xac00...0xd7a3).contains($0.value)
+        }
+        return korean
+            ? "한글로 입력되어 저장하지 않았습니다. 한/영 키로 영문으로 바꾼 뒤 다시 입력해 주세요."
+            : "저장하지 않았습니다. 영문, 숫자, 하이픈만 39자까지 쓸 수 있습니다."
+    }
     static var login: String {
         let raw = prefs.string(forKey: "githubUser") ?? ""
         return validLogin(raw) ? raw : ""
@@ -82,14 +93,20 @@ extension DeskApp {
             let field = NSTextField(frame: R(x: 0, y: 0, width: 265, height: 26))
             field.placeholderString = "octocat"
             field.stringValue = Profile.login
+            // GitHub names have no Korean letters, so the field takes the keyboard to English by itself.
+            (field.cell as? NSTextFieldCell)?.allowedInputSourceLocales = [
+                NSAllRomanInputSourcesLocaleIdentifier
+            ]
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
             alert.addButton(withTitle: "저장")
             alert.addButton(withTitle: "취소")
             while alert.runModal() == .alertFirstButtonReturn {
                 let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard name.isEmpty || Profile.validLogin(name) else {
-                    alert.informativeText = "영문, 숫자, 하이픈만 사용해 주세요. 사용자 이름은 최대 39자입니다."
+                if let problem = Profile.problem(name) {
+                    alert.messageText = "저장하지 못했습니다"
+                    alert.informativeText = problem
+                    NSSound.beep()
                     continue
                 }
                 self.insights.selectLogin(name)
@@ -102,6 +119,20 @@ extension DeskApp {
                 break
             }
         }
+    }
+
+    /// Right-clicking the contribution graph leads straight to its account.
+    func gardenMenu() -> NSMenu {
+        let menu = NSMenu()
+        let name = Profile.login
+        menu.addItem(
+            Choice(name.isEmpty ? "GitHub 아이디 입력…" : "GitHub 아이디 바꾸기… (@" + name + ")", false) {
+                [weak self] in self?.chooseGitHub()
+            })
+        if !name.isEmpty {
+            menu.addItem(Choice("잔디 새로고침", false) { [weak self] in self?.insights.fetch(true) })
+        }
+        return menu
     }
 
     func optionsMenu() -> NSMenuItem {
@@ -128,7 +159,7 @@ extension DeskApp {
         }
         menu.addItem(.separator())
         menu.addItem(
-            Choice("터미널 시작 폴더 선택…", false) { [weak self] in self?.chooseLocation(applications: false) })
+            Choice("터미널 시작 폴더 선택…", false) { [weak self] in self?.chooseTerminalHome() })
         menu.addItem(
             Choice("터미널 시작 폴더를 홈으로", false) { [weak self] in
                 prefs.removeObject(forKey: "terminalHome")
@@ -137,47 +168,56 @@ extension DeskApp {
             })
         menu.addItem(.separator())
         menu.addItem(
-            Choice("보조 Dock 앱 선택…", false) { [weak self] in self?.chooseLocation(applications: true) })
+            Choice("보조 Dock 앱 추가…", false) { [weak self] in self?.addDockApps() })
         menu.addItem(
             Choice("보조 Dock 기본값 복원", false) { [weak self] in
                 prefs.removeObject(forKey: "dockApps")
-                self?.reloadDock()
+                self?.dock.reload()
             })
         return root
     }
 
-    private func reloadDock() {
-        dock.hide()
-        dock = SideDock()
+    /// The same as dragging apps onto the Dock. What is already there stays.
+    func addDockApps() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            func refuse() {
+                let notice = NSAlert()
+                notice.messageText = "보조 Dock에는 앱을 \(DockApps.limit)개까지 넣을 수 있습니다."
+                notice.informativeText =
+                    "지금 \(DockApps.shown.count)개가 있습니다. 뺄 앱은 보조 Dock 밖으로 끌어내거나 우클릭해서 제거하세요."
+                notice.runModal()
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            guard DockApps.shown.count < DockApps.limit else { return refuse() }
+            let picker = NSOpenPanel()
+            picker.allowsMultipleSelection = true
+            picker.allowedContentTypes = [.applicationBundle]
+            picker.title = "보조 Dock에 앱 추가"
+            picker.message = "추가할 앱을 선택하세요. 앱을 보조 Dock으로 끌어다 놓아도 됩니다."
+            picker.prompt = "추가"
+            picker.directoryURL = URL(fileURLWithPath: "/Applications")
+            guard picker.runModal() == .OK else { return }
+            let apps = DockApps.fresh(picker.urls.map(\.path))
+            guard DockApps.shown.count + apps.count <= DockApps.limit else { return refuse() }
+            DockApps.insert(apps, at: DockApps.limit)
+            self.dock.reload()
+        }
     }
 
-    private func chooseLocation(applications: Bool) {
+    private func chooseTerminalHome() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let picker = NSOpenPanel()
-            picker.canChooseFiles = applications
-            picker.canChooseDirectories = !applications
-            picker.allowsMultipleSelection = applications
-            picker.title = applications ? "보조 Dock 앱 교체" : "터미널 시작 폴더"
-            picker.message =
-                applications ? "앱을 최대 6개 선택하세요. Finder와 다운로드는 유지됩니다." : "실행 중인 명령이 있으면 종료 후 ↻ 버튼으로 이동하세요."
-            picker.directoryURL = applications ? URL(fileURLWithPath: "/Applications") : Profile.terminalHome
-            if applications { picker.allowedContentTypes = [.applicationBundle] }
+            picker.canChooseFiles = false
+            picker.canChooseDirectories = true
+            picker.title = "터미널 시작 폴더"
+            picker.message = "실행 중인 명령이 있으면 종료 후 ↻ 버튼으로 이동하세요."
+            picker.directoryURL = Profile.terminalHome
             NSApp.activate(ignoringOtherApps: true)
             guard picker.runModal() == .OK, let url = picker.url else { return }
-            if applications {
-                guard picker.urls.count <= 6 else {
-                    let notice = NSAlert()
-                    notice.messageText = "앱을 6개 이하로 선택해 주세요."
-                    notice.runModal()
-                    return
-                }
-                prefs.set(picker.urls.map { $0.path }, forKey: "dockApps")
-                self.reloadDock()
-            } else {
-                prefs.set(url.path, forKey: "terminalHome")
-                for console in self.consoles.values { console.useStartDirectory() }
-            }
+            prefs.set(url.path, forKey: "terminalHome")
+            for console in self.consoles.values { console.useStartDirectory() }
         }
     }
 }

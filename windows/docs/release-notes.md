@@ -1,6 +1,18 @@
-DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/zohijin-k/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 스물세 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**파일을 열지 않고 스페이스바로 봅니다.** 파일 탐색기나 바탕 화면에서 파일을 고르고 스페이스바를 누르면 내용이 크게 나옵니다. 다시 누르면 닫힙니다.
+
+![파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.23/windows/docs/preview.jpg)
+
+- 사진, PDF, 텍스트와 코드는 내용이 나옵니다. 다른 파일은 종류, 크기와 날짜가 나옵니다.
+- 열어 둔 채로 방향키를 누르면 옆 파일로 넘어갑니다. PDF와 긴 글은 마우스 휠로 넘깁니다.
+- **검색창**에서는 ↑나 ↓로 파일을 고른 다음, **Dock의 다운로드 목록**에서는 파일 위에 포인터를 대고 누릅니다.
+- 파일 이름을 바꾸거나 글자를 입력하는 중에는 평소처럼 띄어쓰기가 됩니다.
+- 끄려면 메뉴 → **위젯 관리 → 파일 미리보기 (스페이스바)**를 누르세요.
+
+## 미리보기 22에서 바뀐 점
 
 **최근에 받은 파일을 Dock에서 바로 엽니다.** 휴지통 옆에 다운로드 폴더가 생깁니다. 누르면 최근에 받은 파일 5개가 나옵니다. 파일을 누르면 열리고, 메신저나 메일 창으로 끌어다 놓을 수도 있습니다.
 
@@ -18,7 +30,7 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 - **넣기:** 아래 막대의 **＋ 위젯 추가**를 누르면 아직 없는 위젯이 미리보기로 나옵니다. 누르면 빈자리에 놓입니다.
 - **완료**를 누르면 저장되고, Esc를 누르면 모두 원래대로 돌아옵니다.
 
-![위젯 추가를 눌러 연 미리보기 창](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.20/windows/docs/widget-add.jpg)
+![위젯 추가를 눌러 연 미리보기 창](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.20/windows/docs/widget-add.jpg)
 
 메뉴의 **위젯 자유 편집**은 **위젯 편집**으로 이름이 바뀌었습니다. 맥 버전에도 같은 기능이 들어갔습니다.
 
@@ -35,7 +47,7 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 
 **어디서든 Alt + Space로 앱과 파일을 찾습니다.** 화면 가운데에 검색창이 열립니다. 이름 일부만 입력하고 Enter를 누르면 맨 위의 결과가 열리고, Esc를 누르면 닫힙니다.
 
-![과제라는 이름의 파일과 폴더를 찾은 검색창](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.18/windows/docs/search.jpg)
+![과제라는 이름의 파일과 폴더를 찾은 검색창](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.18/windows/docs/search.jpg)
 
 - 설치한 앱과 내 파일, 폴더만 나옵니다. 인터넷 결과와 광고는 없습니다.
 - 한/영을 바꾸지 않고 입력해도 찾습니다. `zkzkdh`라고 입력하면 카카오톡이 나옵니다.
@@ -58,7 +70,7 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 
 **훨씬 작고 가벼워졌습니다.** 프로그램이 90MB에서 1MB 아래로 줄었습니다. Dock과 위젯을 켜 두었을 때 쓰는 메모리는 약 310MB에서 약 45MB로 줄었습니다. 쓰던 위젯, 일정과 설정은 그대로 남습니다.
 
-![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.16/windows/docs/dock.jpg)
+![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.16/windows/docs/dock.jpg)
 
 **앱을 넣고 빼기 쉬워졌습니다.**
 
@@ -89,7 +101,7 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 
 **작업 표시줄 대신 쓰는 Dock이 맥의 Liquid Glass처럼 유리로 바뀌었습니다.**
 
-![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.14/windows/docs/dock.jpg)
+![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.14/windows/docs/dock.jpg)
 
 - **Dock 뒤의 배경이 비칩니다.** 가장자리에서 그림이 휘고 테두리에 빛이 돕니다.
 - **이름과 메뉴가 꼬리 달린 말풍선으로 나옵니다.** 꼬리가 아이콘을 가리키고, 메뉴가 열려 있는 동안 그 아이콘이 어두워집니다.
@@ -102,7 +114,7 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 
 **작업 표시줄 대신 쓰는 Dock을 맥처럼 깔끔하게 정리했습니다.**
 
-![앱과 휴지통만 있는 Dock](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.13/windows/docs/dock.jpg)
+![앱과 휴지통만 있는 Dock](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.13/windows/docs/dock.jpg)
 
 - **Dock에는 앱과 휴지통만 있습니다.** 간격을 넓혔고, 휴지통은 구분선 뒤에 따로 있습니다. Dock에 유지하지 않고 열어 둔 앱도 구분선으로 나뉩니다.
 - **인터넷, 소리와 시계는 처음에 보이지 않습니다.** 와이파이와 소리는 창문 모양 버튼을 우클릭하고 **빠른 설정**에서 바꾸세요. 시계가 필요하면 Dock을 우클릭하고 **구석에 시계와 인터넷 보이기**를 켜세요.
@@ -120,7 +132,7 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 
 **작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수 있습니다.** 처음에는 꺼져 있습니다. 메뉴 → <strong>위젯 켜고 끄기 → Dock (작업 표시줄 대신)</strong>에서 켜세요.
 
-![둥근 아이콘이 놓인 Dock](https://raw.githubusercontent.com/zohijin-k/DeskKitty/v1.4.0-windows.11/windows/docs/dock.jpg)
+![둥근 아이콘이 놓인 Dock](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.11/windows/docs/dock.jpg)
 
 - 포인터를 대면 아이콘이 커지고, 열려 있는 앱 아래에 점이 붙습니다.
 - **PC를 끄려면** 왼쪽 끝의 창문 모양 버튼을 우클릭하세요. 그냥 누르면 원래 시작 메뉴가 열립니다.
@@ -179,4 +191,4 @@ DeskKitty를 Windows에서 쓰는 스물두 번째 미리보기 버전입니다.
 
 설치 없이 쓰려면 `DeskKitty-Windows.zip`의 압축을 풀고 `DeskKitty.exe`를 실행하세요.
 
-[사용법, 맥 버전과 다른 점, 알려진 한계](https://github.com/zohijin-k/DeskKitty/blob/main/windows/README.md) · 문제가 있으면 [이슈](https://github.com/zohijin-k/DeskKitty/issues)에 남겨 주세요.
+[사용법, 맥 버전과 다른 점, 알려진 한계](https://github.com/ijinzoh/DeskKitty/blob/main/windows/README.md) · 문제가 있으면 [이슈](https://github.com/ijinzoh/DeskKitty/issues)에 남겨 주세요.
