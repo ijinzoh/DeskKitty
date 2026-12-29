@@ -12,7 +12,7 @@ GitHub를 써 본 적이 없다면 [쉬운 설치 가이드](../docs/EASY-INSTAL
 
 **Windows 11, 64비트**를 권장합니다. Windows 10은 2004 버전부터 설치할 수 있지만 테스트하지 않았습니다.
 
-1. [릴리스 목록](https://github.com/zohijin-k/DeskKitty/releases)에서 이름에 **Windows**가 들어간 항목을 엽니다.
+1. [릴리스 목록](https://github.com/ijinzoh/DeskKitty/releases)에서 이름에 **Windows**가 들어간 항목을 엽니다.
 2. **Assets**에서 `DeskKitty-Windows-Setup.exe`를 받아 실행합니다. 관리자 권한은 필요하지 않습니다.
 3. 바탕 화면에 위젯이, 작업 표시줄 자리에 Dock이 나타납니다. 작업 표시줄이 더 편하면 처음에 나오는 창에서 **작업 표시줄로 되돌리기**를 누르세요. 이전 버전에서 업데이트하면 쓰던 설정이 그대로 남습니다.
 4. **위젯을 우클릭**하면 메뉴가 열립니다.
