@@ -31,12 +31,7 @@ final class CardGlass: NSView {
     /// How much of the edge of the sharp glass is cut off. It bends the wallpaper far more than the Control Center.
     private static let trimmed: CGFloat = 8
 
-    /// Behind small text the wallpaper is blurred this much.
-    private static let haze: CGFloat = 16
-
     private let drop: NSView?
-    /// Whether the card has small text, which needs a calmer and darker background than the digits of the clock.
-    private let small: Bool
     private let shade = NSView()
     /// Large glass also draws a soft shadow in its corners, which would give the window a square outline.
     private let clip = NSView()
@@ -54,8 +49,8 @@ final class CardGlass: NSView {
     var grounded = true
 
     /// Dark enough for white text, and no darker than that.
-    static func cover(_ light: CGFloat?, _ strength: CGFloat, small: Bool = false) -> CGFloat {
-        let need = light.map { min(0.42, max(small ? 0.25 : 0.15, 1 - 0.58 / max(0.01, $0))) } ?? 0.27
+    static func cover(_ light: CGFloat?, _ strength: CGFloat) -> CGFloat {
+        let need = light.map { min(0.42, max(0.15, 1 - 0.58 / max(0.01, $0))) } ?? 0.27
         return min(0.75, need * strength / 0.57)
     }
 
@@ -63,7 +58,7 @@ final class CardGlass: NSView {
         var alpha = strength * 0.5
         if Self.sharp {
             let area = window.map { $0.convertToScreen(convert(clip.frame, to: nil)) }
-            alpha = grounded ? Self.cover(area.flatMap(Wallpaper.light), strength, small: small) : 0.17
+            alpha = grounded ? Self.cover(area.flatMap(Wallpaper.light), strength) : 0.17
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -84,8 +79,7 @@ final class CardGlass: NSView {
     @objc private func moved() { tint() }
 
     /// - Parameter strength: How dense the background of older systems is. Liquid Glass is the same everywhere.
-    init(_ strength: CGFloat = 0.57, small: Bool = true) {
-        self.small = small
+    init(_ strength: CGFloat = 0.57) {
         drop = Self.kind?.init(frame: .zero)
         blur = drop == nil ? NSVisualEffectView() : nil
         super.init(frame: .zero)
@@ -105,11 +99,6 @@ final class CardGlass: NSView {
             clip.layer!.masksToBounds = true
             addSubview(clip)
             clip.addSubview(drop)
-            if Self.sharp, small, let mist = Self.mist() {
-                mist.frame = clip.bounds
-                mist.autoresizingMask = [.width, .height]
-                clip.addSubview(mist)
-            }
             clip.addSubview(shade)
             // Light from above, which also leaves at the bottom.
             let light = Self.sharp ? [0.7, 0.42, 0.36, 0.6] : [0.8, 0.36, 0.28, 0.64]
@@ -134,25 +123,6 @@ final class CardGlass: NSView {
     }
     required init?(coder: NSCoder) { nil }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    /// A plain blur. The blurred materials of the system also change the colors, which looks murky.
-    private static func mist() -> NSView? {
-        let make = NSSelectorFromString("filterWithType:")
-        guard let kind = NSClassFromString("CABackdropLayer") as? CALayer.Type,
-            kind.instancesRespond(to: NSSelectorFromString("setWindowServerAware:")),
-            let filter = NSClassFromString("CAFilter") as? NSObject.Type, filter.responds(to: make),
-            let blur = filter.perform(make, with: "gaussianBlur")?.takeUnretainedValue() as? NSObject
-        else { return nil }
-        blur.setValue(haze, forKey: "inputRadius")
-        blur.setValue(true, forKey: "inputNormalizeEdges")
-        let layer = kind.init()
-        layer.setValue(true, forKey: "windowServerAware")
-        layer.filters = [blur]
-        let view = NSView()
-        view.layer = layer
-        view.wantsLayer = true
-        return view
-    }
 
     private static var edges = [CGFloat: CGImage]()
 

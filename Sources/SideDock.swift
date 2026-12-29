@@ -82,7 +82,7 @@ private final class DockRoot: NSView {
 }
 
 private final class DockGlass: NSView {
-    private let card = CardGlass(1, small: false)
+    private let card = CardGlass(1)
     override var isFlipped: Bool { true }
     init() {
         super.init(frame: .zero)

@@ -259,6 +259,5 @@ func testWallpaperLight() {
     precondition(Wallpaper.light(copy, R(x: 5000, y: -5000, width: 0, height: 0), on: screen) == 1)
     precondition(CardGlass.cover(0.3, 0.57) == 0.15 && CardGlass.cover(1, 0.57) > 0.41)
     precondition(CardGlass.cover(nil, 0.57) == 0.27 && CardGlass.cover(1, 1) <= 0.75)
-    precondition(CardGlass.cover(0.3, 0.57, small: true) == 0.25)
     print("PASS brightness of the wallpaper")
 }

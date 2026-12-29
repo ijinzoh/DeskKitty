@@ -246,7 +246,7 @@ internal sealed class SideDock
 
         protected override void OnRender(DrawingContext g)
         {
-            ground.Draw(g, Bounds, small: false);
+            ground.Draw(g, Bounds, opacity: 0.62);
             for (var i = 0; i < dock.items.Count; i++)
             {
                 var r = Slot(i);

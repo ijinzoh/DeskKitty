@@ -147,7 +147,7 @@ final class ClockView: NSView {
         super.init(frame: R(x: 0, y: 0, width: 418, height: 216))
         wantsLayer = true
         for _ in 0..<2 {
-            let v = CardGlass(small: false)
+            let v = CardGlass()
             addSubview(v)
             glass.append(v)
         }
