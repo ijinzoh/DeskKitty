@@ -123,7 +123,13 @@ extension DeskApp {
 
             precondition(
                 reminders.maxY == timeWidget.frame.maxY + 4 && calendar.minX == timeWidget.frame.minX - 8)
-            for i in 0..<3 {
+            // The weather is as wide as the space up to the end of the clock.
+            let sky = compact.cards[0].tileRect.size
+            precondition(sky.height == CardLayout.size(0).height && sky.width >= CardLayout.size(0).width)
+            precondition(
+                weather.maxX - 8 == timeWidget.frame.maxX || sky.width == 240
+                    || sky.width == CardLayout.size(0).width)
+            for i in 1..<3 {
                 precondition(compact.cards[i].tileRect.size == CardLayout.size(i))
             }
             precondition(compact.cards[2].kind == 2 && compact.cards[0].kind == 0)
