@@ -2,7 +2,7 @@
 
 <h1 align="center">DeskKitty</h1>
 
-바탕화면에 시계, 달력, 날씨, 할 일을 띄워 두는 무료 위젯 앱입니다. 마음에 드는 위젯만 골라 켜고, 원하는 자리에 원하는 크기로 놓을 수 있습니다. Windows에서는 맥처럼 생긴 Dock과 상단 바, 파일 미리보기도 쓸 수 있습니다. 회원 가입은 필요 없습니다.
+바탕화면에 시계, 달력, 날씨, 할 일을 띄워 두는 무료 위젯 앱입니다. 마음에 드는 위젯만 골라 켜고, 원하는 자리에 원하는 크기로 놓을 수 있습니다. 위젯은 배경화면이 비치는 맑은 유리 모양입니다. Windows에서는 맥처럼 생긴 Dock과 상단 바, 파일 미리보기도 쓸 수 있습니다. 회원 가입은 필요 없습니다.
 
 | 내 컴퓨터 | 받기 | 필요한 환경 |
 | --- | --- | --- |
@@ -42,7 +42,7 @@
   </tr>
 </table>
 
-이미지는 Mac 버전이고 내용은 모두 예시입니다. Windows 화면은 [Windows 안내](windows/README.md)에서 볼 수 있습니다.
+이미지는 Mac 버전이고 내용은 모두 예시입니다. Mac의 유리 모양은 macOS 26부터 나오고, 그 전 버전에서는 어두운 카드로 보입니다.
 
 ## Mac과 Windows에서 할 수 있는 일
 
@@ -60,10 +60,12 @@
 
 맥에 원래 있는 Dock, 메뉴 막대, Spotlight와 훑어보기를 Windows에서도 쓸 수 있게 만든 것입니다. 새로 설치하면 모두 켜져 있습니다.
 
+![유리로 된 위젯과 흰색 상단 바가 있는 Windows 바탕 화면](windows/docs/desktop.jpg)
+
 <table>
   <tr>
     <td width="50%" valign="top"><a href="windows/docs/dock.jpg"><img src="windows/docs/dock.jpg" width="400" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a><br><strong>Dock</strong><br>화면 아래에서 아이콘을 누릅니다. 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.</td>
-    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>화면 맨 위에서 와이파이, 소리, 배터리나 제어 센터를 누르면 창이 열립니다.</td>
+    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="400" alt="상단 바에서 연 제어 센터. 와이파이, 배터리, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>화면 맨 위에 맥처럼 흰색 아이콘과 시각이 나옵니다. 와이파이, 소리, 배터리나 제어 센터를 누르면 창이 열립니다.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="windows/docs/search.jpg"><img src="windows/docs/search.jpg" width="400" alt="이름 일부로 파일과 폴더를 찾은 검색창"></a><br><strong>검색</strong><br><strong>Alt + Space</strong>를 누르고 앱이나 파일 이름의 일부를 입력합니다. 한/영을 바꾸지 않아도 됩니다.</td>
