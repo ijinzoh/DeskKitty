@@ -11,6 +11,9 @@ internal static class Brightness
     /// <summary>From 0 to 1, or null when the screen cannot be controlled.</summary>
     public static double? Read(DisplayInfo screen)
     {
+#if DESKKITTY_TESTS
+        if (SystemStatus.Laptop) return 0.7;
+#endif
         if (screen.BuiltIn)
         {
             double? found = null;

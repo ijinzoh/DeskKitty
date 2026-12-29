@@ -37,6 +37,8 @@ internal sealed class TopBar : Tile
     private DateTime asked;
     /// <summary>Whether the text on the left and on the right is dark, and whether it needs glass.</summary>
     private (bool Dark, bool Plate) first, last;
+    private Ground start = new(default, null, false, true, 0), end = new(default, null, false, true, 0);
+    private readonly Dictionary<string, double> widths = [];
     private int hover = -1;
     private bool on;
 
@@ -55,6 +57,8 @@ internal sealed class TopBar : Tile
     public ControlPanel Panel => panel;
     public IReadOnlyList<Part> Parts => parts;
     public string? Letters => letters;
+    /// <summary>The color of the text at the right end.</summary>
+    public int Ink => last.Dark ? Bubble.Ink : Paint.White;
 
     public void Apply(DisplayInfo at, bool show)
     {
@@ -149,25 +153,35 @@ internal sealed class TopBar : Tile
     {
         if (parts.Count == 0) return;
         var before = (first, last);
-        (first, last) = (Of(Group(false)), Of(Group(true)));
+        first = Of(ref start, Group(false));
+        last = Of(ref end, Group(true));
         if (before != (first, last)) InvalidateVisual();
 
-        (bool, bool) Of(Rect area)
+        (bool, bool) Of(ref Ground known, Rect area)
         {
             if (area.IsEmpty) return (false, false);
             area.Offset(window.Frame.X, window.Frame.Y);
-            double black = 99, white = 99, sum = 0;
-            const int slices = 8;
-            for (var i = 0; i < slices; i++)
-            {
-                var gray = DockArt.Light(new(area.X + area.Width * i / slices, area.Y, area.Width / slices, area.Height), All);
-                var light = Math.Pow(gray, 2.2);
-                (black, white, sum) = (Math.Min(black, (light + 0.05) / 0.062), Math.Min(white, 1.05 / (light + 0.05)), sum + gray);
-            }
-            var dark = black > white;
-            if (Math.Max(black, white) >= 4.5 && !Over(area)) return (dark, false);
-            return (sum / slices > 0.35, true);
+            if (known.Area != area || known.Picture != DockArt.Above) known = Read(area);
+            return known.Clear && !Over(area) ? (known.Dark, false) : (known.Light > 0.35, true);
         }
+    }
+
+    /// <summary>The wallpaper under some text. It is only read again when one of the two changes.</summary>
+    /// <param name="Dark">Dark text is easier to read than white text.</param>
+    /// <param name="Clear">It is easy enough without glass.</param>
+    private sealed record Ground(Rect Area, Scenery? Picture, bool Dark, bool Clear, double Light);
+
+    private Ground Read(Rect area)
+    {
+        double black = 99, white = 99, sum = 0;
+        const int slices = 8;
+        for (var i = 0; i < slices; i++)
+        {
+            var gray = DockArt.Light(new(area.X + area.Width * i / slices, area.Y, area.Width / slices, area.Height), All);
+            var light = Math.Pow(gray, 2.2);
+            (black, white, sum) = (Math.Min(black, (light + 0.05) / 0.062), Math.Min(white, 1.05 / (light + 0.05)), sum + gray);
+        }
+        return new(area, DockArt.Above, black > white, Math.Max(black, white) >= 4.5, sum / slices);
     }
 
     /// <summary>A window was moved under the text.</summary>
@@ -196,16 +210,22 @@ internal sealed class TopBar : Tile
             status.Network switch { Link.Wireless => "와이파이 연결됨", Link.Wired => "유선 인터넷 연결됨", _ => "인터넷 연결 안 됨" }
             + (status.Muted ? ", 소리 꺼짐" : ", 소리 켜짐") + (level.Length == 0 ? "" : ", 배터리 " + level + (status.Charging ? ", 충전 중" : "")));
         if (HiddenIcons.Known) Add(Kind.Hidden, Size, "", "숨은 아이콘");
-        if (letters is { } l) Add(Kind.Letters, Math.Max(20, Paint.Text(l, 11.5, FontWeights.Bold, Paint.Brush(0)).Width + 10), l, l == "한" ? "한글 입력" : l == "A" ? "영문 입력" : "키보드 " + l);
+        if (letters is { } l) Add(Kind.Letters, l.Length > 1 ? 26 : 20, l, l == "한" ? "한글 입력" : l == "A" ? "영문 입력" : "키보드 " + l);
         if (application.Length > 0) next.Add(new(Kind.Name, new(Edge, 0, Math.Min(Wide(application), 320) + 2 * Pad, High), application, application));
         var look = string.Join("|", next.ConvertAll(p => p.Text + p.Name));
         if (look == drawn) return;
         (parts, drawn) = (next, look);
+        if (panel.Open) panel.InvalidateVisual();
         AutomationProperties.SetHelpText(this, string.Join(", ", parts.ConvertAll(p => p.Name)));
         Judge();
         InvalidateVisual();
 
-        static double Wide(string text) => Math.Ceiling(Paint.Text(text, 14, FontWeights.SemiBold, Paint.Brush(0)).Width);
+        double Wide(string text)
+        {
+            if (widths.TryGetValue(text, out var known)) return known;
+            if (widths.Count > 50) widths.Clear(); // Every minute has another text.
+            return widths[text] = Math.Ceiling(Paint.Text(text, 14, FontWeights.SemiBold, Paint.Brush(0)).Width);
+        }
     }
 
     // Use

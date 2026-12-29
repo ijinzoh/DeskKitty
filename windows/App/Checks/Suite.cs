@@ -70,9 +70,10 @@ internal static class Suite
             Kitty? kitty = null;
             // The Dock takes as long as everything else, so GitHub runs the parts at the same time.
             var part = args.Length > 1 ? args[1] : "";
-            void Dock(string name, Action action) { if (part is not ("widgets" or "preview")) Step(name, action); }
-            void Preview(string name, Action action) { if (part is not ("widgets" or "dock")) Step(name, action); }
-            void Widgets(string name, Action action) { if (part is not ("dock" or "preview")) Step(name, action); }
+            void Dock(string name, Action action) { if (part is "" or "dock") Step(name, action); }
+            void Bar(string name, Action action) { if (part is "" or "bar") Step(name, action); }
+            void Preview(string name, Action action) { if (part is "" or "preview") Step(name, action); }
+            void Widgets(string name, Action action) { if (part is "" or "widgets") Step(name, action); }
             void Step(string name, Action action)
             {
                 var before = failures;
@@ -99,6 +100,7 @@ internal static class Suite
                 Widgets("pomodoro buttons", () => Pomodoro(kitty));
                 Preview("reading files for the preview", PreviewReads);
                 Preview("preview in File Explorer", () => PreviewExplorer(kitty));
+                Bar("top bar", () => WithApplication(w => TopBarWorks(kitty, w)));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
                 Dock("search", () => WithApplication(w => Searching(kitty, w)));
@@ -120,7 +122,7 @@ internal static class Suite
     private static void Start()
     {
         Settings.Load();
-        Check(Settings.Now is { BottomDock: true, Dock: false, DockDownloads: true }, "a new installation starts with the Dock and the downloads in it");
+        Check(Settings.Now is { BottomDock: true, Dock: false, DockDownloads: true, TopBar: true }, "a new installation starts with the Dock, the downloads in it and the top bar");
         Settings.Now.BottomDock = false;
         Settings.Now.Dock = true;
         Check(Displays.Refresh() && !Displays.Refresh());
@@ -1610,6 +1612,7 @@ internal static class Suite
         Say($"  {icons} icons on the desktop, Recycle Bin shown {binShown}: {string.Join(", ", names)}");
         Check(!dock.Window.IsVisible && TaskbarShown, "the Dock starts switched off");
         SetCursorPos(900, 300);
+        Settings.Now.TopBar = false; // It has its own checks.
         Settings.Now.BottomDock = true;
         kitty.Apply();
         Wait(4, () => { kitty.CheckDisplays(); return dock.Visible && Displays.Primary.Work.Bottom < Displays.Primary.Frame.Bottom - 80; });
@@ -1757,6 +1760,219 @@ internal static class Suite
         Wait(1);
     }
 
+    /// <summary>The top bar with a real pointer, beside a real application.</summary>
+    private static void TopBarWorks(Kitty kitty, nint window)
+    {
+        var (dock, bar) = (kitty.MainDock, kitty.MainDock.TopBar);
+        var before = Displays.Primary.Work;
+        Check(!bar.Window.IsVisible, "no top bar without the Dock");
+        SetCursorPos(900, 300);
+        Settings.Now.BottomDock = true;
+        kitty.Apply();
+        Wait(6, () => { kitty.CheckDisplays(); return bar.Window.IsVisible && Displays.Primary.Work.Y > Displays.Primary.Frame.Y + 20; });
+        Wait(1);
+        var d = Displays.Primary;
+        var f = bar.Window.Frame;
+        Say($"  work {before} -> {d.Work}, bar {f}");
+        Check(bar.Window.IsVisible && f.X == d.Frame.X && f.Y == d.Frame.Y && f.W == d.Frame.W && f.H == TopBar.High, $"the bar is at the top, {f}");
+        Check(Math.Abs(d.Work.Y - d.Frame.Y - TopBar.High) <= 1 && d.Work.Bottom < d.Frame.Bottom - 80, $"windows start below it, {d.Work}");
+        Placed(kitty);
+        foreach (var key in Pieces.All.Where(Settings.Now.Shows)) Check(kitty.Window(key).Frame.Y >= f.Bottom - 0.5, $"{key} is not under the bar");
+        Native.SetForegroundWindow(window);
+        Wait(1);
+        void List() => Say("  bar: " + string.Join(", ", bar.Parts.Select(p => $"{p.Kind} {p.Area.X:0}-{p.Area.Right:0} “{p.Text}” {p.Name}")));
+        List();
+        TopBar.Part? Part(TopBar.Kind kind) => bar.Parts.FirstOrDefault(p => p.Kind == kind);
+        void Press(TopBar.Kind kind)
+        {
+            var area = Part(kind)!.Area;
+            Click(Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2));
+        }
+        Check(Part(TopBar.Kind.Name) is { Text.Length: > 0 }, "the application in front is named");
+        Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Status) is not null, "the clock is at the right end");
+        for (var i = 0; i < bar.Parts.Count; i++)
+            for (var j = 0; j < i; j++) Check(!Rect.Inflate(bar.Parts[i].Area, -0.1, 0).IntersectsWith(Rect.Inflate(bar.Parts[j].Area, -0.1, 0)), $"{bar.Parts[i].Kind} and {bar.Parts[j].Kind} apart");
+        Screen("70-bar");
+        Zoom(bar, "70-bar-close");
+
+        // A maximized window ends at the bar, and glass keeps the text readable when one is moved below it.
+        const int maximized = 3, restored = 9;
+        Native.ShowWindow(window, maximized);
+        Wait(1);
+        Native.GetWindowRect(window, out var r);
+        var line = (int)(TopBar.High * d.Scale);
+        Check(r.Top <= line + 1 && r.Top >= line - 12, $"a maximized window starts below the bar, {r.Top}");
+        Screen("71-bar-maximized");
+        Native.ShowWindow(window, restored);
+        Native.SetWindowPos(window, 0, 60, 4, 1000, 500, 0x40);
+        Wait(1);
+        Screen("72-bar-over-window");
+        Zoom(bar, "72-bar-over-window-close");
+        Native.SetWindowPos(window, 0, 500, 160, 900, 500, 0x40);
+        Wait(0.6);
+
+        // The control window.
+        var panel = bar.Panel;
+        Press(TopBar.Kind.Status);
+        Wait(2, () => panel.Window.IsVisible);
+        Wait(0.6);
+        var body = panel.Window.Frame.Inset(Bubble.Shade);
+        Say($"  control window {body}, dark {panel.Dark}: {string.Join(", ", panel.Cards.Select(c => c.Card))}");
+        Check(panel.Open && panel.Window.IsVisible && d.Work.Contains(body) && Math.Abs(body.Right - (d.Frame.Right - 16)) <= 1, "the control window opens below the bar");
+        Check(Native.GetForegroundWindow() == window, "the application keeps the keyboard");
+        Check(panel.Cards.Any(c => c.Card == ControlPanel.Card.Network) && panel.Cards[^1].Card == ControlPanel.Card.Quick);
+        Screen("73-bar-control");
+        Key(0x1B);
+        Check(!panel.Open, "Esc closes it");
+        Wait(0.4);
+        Check(!panel.Window.IsVisible, "it is gone after its motion");
+        Press(TopBar.Kind.Status);
+        Check(panel.Open);
+        Press(TopBar.Kind.Status);
+        Check(!panel.Open, "a second click closes it");
+        Press(TopBar.Kind.Status);
+        Check(panel.Open);
+        var (px, py, _, _) = d.ToPixels(new(d.Frame.MidX - 100, d.Frame.MidY, 1, 1));
+        Click(new() { X = px, Y = py });
+        Check(!panel.Open, "a click beside it closes it");
+        Native.SetForegroundWindow(window);
+        Wait(0.5);
+
+        // With everything a laptop has.
+        SystemStatus.Laptop = true;
+        Wait(8, () => Part(TopBar.Kind.Status)!.Text == "82%");
+        Check(Part(TopBar.Kind.Status)!.Text == "82%", "the battery is in the bar");
+        List();
+        Press(TopBar.Kind.Status);
+        Wait(1);
+        Check(panel.Cards.Select(c => c.Card).SequenceEqual([ControlPanel.Card.Network, ControlPanel.Card.Battery, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]), "all cards");
+        Screen("74-bar-laptop");
+        Click(panel.At(ControlPanel.Card.Sound, 0.8));
+        Check(panel.Open && Math.Abs((panel.Sound ?? 0) - 0.8) < 0.03, $"the slider follows the pointer, {panel.Sound}");
+        mouse_event(0x800, 0, 0, 120, 0);
+        Wait(0.4);
+        Check(Math.Abs((panel.Sound ?? 0) - 0.84) < 0.03, $"the wheel changes it too, {panel.Sound}");
+        Screen("75-bar-slider");
+        Key(0x1B);
+        SystemStatus.Laptop = false;
+
+        // Windows itself opens these. They look different on every version, so it is only told what came.
+        void Opens(string what, Action act)
+        {
+            act();
+            Wait(2.5);
+            var now = Native.GetForegroundWindow();
+            Say($"  {what}: {ClassOf(now)} “{TitleOf(now)}”");
+            Key(0x1B);
+            Wait(0.8);
+            Native.SetForegroundWindow(window);
+            Wait(0.6);
+        }
+        Opens("the date", () => Press(TopBar.Kind.Date));
+        Opens("quick settings", () =>
+        {
+            Press(TopBar.Kind.Status);
+            var quick = panel.Cards[^1].Area;
+            Click(Pixel(panel, quick.X + quick.Width / 2, quick.Y + quick.Height / 2));
+            Wait(1.5);
+            Screen("76-bar-quick-settings");
+        });
+        Say($"  hidden icons known {HiddenIcons.Known}, {ClassOf(HiddenIcons.Window)}");
+        if (Part(TopBar.Kind.Hidden) is not null)
+        {
+            Press(TopBar.Kind.Hidden);
+            Wait(1);
+            var icons = HiddenIcons.Window;
+            Native.GetWindowRect(icons, out var at);
+            Say($"  hidden icons visible {Native.IsWindowVisible(icons)}, {at.Left},{at.Top}-{at.Right},{at.Bottom}, in front {ClassOf(Native.GetForegroundWindow())}");
+            Screen("77-bar-hidden-icons");
+            if (Native.IsWindowVisible(icons)) Check(at.Top >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
+            Press(TopBar.Kind.Hidden);
+            Wait(0.6);
+            Say($"  hidden icons after another click visible {Native.IsWindowVisible(icons)}");
+        }
+        Native.SetForegroundWindow(window);
+        Wait(0.5);
+        if (Part(TopBar.Kind.Letters) is { } letters)
+        {
+            // A Korean keyboard for the test application.
+            Native.PostMessageW(window, 0x50, 0, LoadKeyboardLayoutW("00000412", 1));
+            Wait(3);
+            var first = bar.Letters;
+            if (first is "한" or "A")
+            {
+                Press(TopBar.Kind.Letters);
+                Wait(3, () => bar.Letters != first);
+            }
+            Say($"  letters “{letters.Text}”, with a Korean keyboard “{first}”, after a click “{bar.Letters}”");
+            Zoom(bar, "78-bar-letters");
+        }
+        else Say("  this window does not tell its language");
+
+        OverFullScreen(dock);
+        Wait(2, () => bar.Window.IsVisible);
+        Check(bar.Window.IsVisible, "the bar comes back after the video");
+        BrightWallpaper(bar);
+
+        // Its switch.
+        Settings.Now.TopBar = false;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work.Y == before.Y; });
+        Check(!bar.Window.IsVisible && Displays.Primary.Work.Y == before.Y, $"without the bar the space is free again, {Displays.Primary.Work}");
+        Settings.Now.TopBar = true;
+        Settings.Now.BottomDock = false;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
+        Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint LoadKeyboardLayoutW(string name, uint flags);
+
+    /// <summary>Both ends of the bar as they are on the screen, three times as large.</summary>
+    private static void Zoom(TopBar bar, string name)
+    {
+        var d = Displays.Primary;
+        var (x, y, w, h) = d.ToPixels(bar.Window.Frame);
+        h += h / 2;
+        if (Shot.Read(x, y, w, h) is not { } bits) return;
+        var all = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, bits, w * 4);
+        var part = Math.Min(560, w / 2);
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+        using (var g = visual.RenderOpen())
+        {
+            g.DrawImage(new CroppedBitmap(all, new(0, 0, part, h)), new(0, 0, part * 3, h * 3));
+            g.DrawImage(new CroppedBitmap(all, new(w - part, 0, part, h)), new(0, h * 3 + 12, part * 3, h * 3));
+        }
+        var image = new RenderTargetBitmap(part * 3, h * 6 + 12, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        Save(image, name);
+    }
+
+    /// <summary>On a light wallpaper the text is dark.</summary>
+    private static void BrightWallpaper(TopBar bar)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+        var before = key?.GetValue("WallPaper") as string ?? "";
+        var visual = new DrawingVisual();
+        using (var g = visual.RenderOpen())
+            g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xff, 0xf4, 0xe2), Color.FromRgb(0xdc, 0xec, 0xf8), 20), null, new(0, 0, 1600, 900));
+        var image = new RenderTargetBitmap(1600, 900, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        Save(image, "light-wallpaper-bar");
+        var was = bar.Ink;
+        SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper-bar.png")), 3);
+        Wait(8, () => bar.Ink == Bubble.Ink);
+        Check(bar.Ink == Bubble.Ink, "dark text on a light wallpaper");
+        Click(Pixel(bar, bar.Parts.First(p => p.Kind == TopBar.Kind.Status).Area.X + 12, 16));
+        Wait(1);
+        Screen("79-bar-light");
+        bar.Panel.Close();
+        SystemParametersInfoW(20, 0, before, 3);
+        Wait(8, () => bar.Ink == was);
+        Check(bar.Ink == was, "as before with the first wallpaper");
+    }
+
     /// <summary>A video that fills the screen puts the Dock away. It comes when the pointer is at the bottom, as on the Mac.</summary>
     private static void OverFullScreen(MainDock dock)
     {
@@ -1774,7 +1990,7 @@ internal static class Suite
             Wait(1);
             if (Native.GetForegroundWindow() != window) { Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front of the video"); return; }
             Wait(3, () => !dock.Window.IsVisible);
-            Check(!dock.Window.IsVisible, "the Dock is away while something fills the screen");
+            Check(!dock.Window.IsVisible && !dock.TopBar.Window.IsVisible, "the Dock and the top bar are away while something fills the screen");
             Screen("50-dock-video-away");
             SetCursorPos(x + w / 2, y + h - 1);
             Wait(1.2);

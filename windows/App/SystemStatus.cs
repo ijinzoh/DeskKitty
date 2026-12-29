@@ -31,6 +31,9 @@ internal sealed class SystemStatus
             Battery = known ? power.BatteryLifePercent / 100.0 : null;
             Charging = power.ACLineStatus == 1;
             (Network, Muted) = await Task.Run(() => (Connection(), Silent())); // Both can take a moment.
+#if DESKKITTY_TESTS
+            if (Laptop) (Network, Muted, Battery, Charging) = (Link.Wireless, false, 0.82, false);
+#endif
             if (before != (Network, Muted, Battery, Charging)) changed();
         }
         finally { busy = false; }
@@ -51,8 +54,17 @@ internal sealed class SystemStatus
 
     private static bool Silent() => Sound(v => v.GetMute(out var muted) == 0 && muted != 0, true);
 
+#if DESKKITTY_TESTS
+    /// <summary>The machines of the checks have no Wi-Fi, battery, brightness or speakers, so a picture of a laptop needs an example.</summary>
+    public static bool Laptop { get; set; }
+#endif
+
     /// <summary>From 0 to 1, or null without speakers. Can take a moment.</summary>
-    public static double? Volume() => Sound<double?>(v => v.GetMasterVolumeLevelScalar(out var level) == 0 ? level : null, null);
+    public static double? Volume() =>
+#if DESKKITTY_TESTS
+        Laptop ? 0.45 :
+#endif
+        Sound<double?>(v => v.GetMasterVolumeLevelScalar(out var level) == 0 ? level : null, null);
 
     /// <summary>Like the keys of a keyboard, a new volume also ends the silence.</summary>
     public static void Volume(double level) => Sound(v =>
