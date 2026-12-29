@@ -23,6 +23,7 @@ class GlassWidget<Card: NSView> {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         panel.contentView!.addSubview(glass)
+        CardGlass.lift(view)
         panel.contentView!.addSubview(view)
         resize(view.frame.size, force: true)
     }

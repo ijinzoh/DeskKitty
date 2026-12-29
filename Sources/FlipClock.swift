@@ -158,6 +158,7 @@ final class ClockView: NSView {
         stage.position = .zero
         stage.bounds = R(x: 0, y: 0, width: 418, height: 216)
         front.layer!.addSublayer(stage)
+        CardGlass.lift(front)
         addSubview(front)
         hour = FlipPair(stage, 0)
         minute = FlipPair(stage, 218)

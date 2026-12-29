@@ -247,6 +247,7 @@ final class FolderShelf {
         let base = CardGlass(0.75)
         base.shape(face.bounds)
         panel.contentView!.addSubview(base)
+        CardGlass.lift(face)
         panel.contentView!.addSubview(face)
         face.owner = self
         face.registerForDraggedTypes([.fileURL])

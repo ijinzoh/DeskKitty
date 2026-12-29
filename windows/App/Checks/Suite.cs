@@ -271,7 +271,7 @@ internal static class Suite
         var before = registry?.GetValue("WallPaper") as string ?? "";
         Ground.Times.Clear();
         Wallpaper("white-wallpaper", g => g.DrawRectangle(Brushes.White, null, new(0, 0, 1600, 900)));
-        foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.53, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
+        foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.59, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
         Screen("02-glass-white");
         Wallpaper("colorful-wallpaper", g =>
         {

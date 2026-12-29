@@ -347,15 +347,15 @@ internal sealed class Ground
         }
     }
 
-    /// <summary>Measured on the glass of the Mac widgets: most of the wallpaper is seen as it is, and only darker.</summary>
+    /// <summary>Measured on the glass of the Mac widgets: a white rim, a bent edge, and a middle through which most of the wallpaper is seen as it is.</summary>
     public static BitmapSource Make(Scenery behind, double scale, Point origin, Rect card, double round, double opacity)
     {
         double x = Math.Round(origin.X + card.X * scale), y = Math.Round(origin.Y + card.Y * scale);
         int w = Math.Max(1, (int)Math.Round(card.Width * scale)), h = Math.Max(1, (int)Math.Round(card.Height * scale));
         var light = Brightest(behind, x, y, w, h);
-        const double dark = 26 / 255.0, most = 0.5; // White text needs glass that is no brighter than this.
-        var tint = Math.Max(0.24 + 0.48 * opacity, light > most ? (light - most) / (light - dark) : 0);
-        var look = GlassLook.Night with { White = Math.Min(tint, 0.92), Edge = 14, Bend = 26, Color = 1.25, Shadow = 0, Rim = 0.4, Through = 0.64 };
+        const double dark = 26 / 255.0, most = 0.56; // White text needs glass that is no brighter than this.
+        var tint = Math.Max(0.15 + 0.4 * opacity, light > most ? (light - most) / (light - dark) : 0);
+        var look = GlassLook.Night with { White = Math.Min(tint, 0.92), Edge = 18, Bend = 30, Color = 1.1, Shadow = 0, Rim = 0.9, Through = 0.75, Even = 0.5 };
         var bits = Core.Liquid.Draw(behind, w, h, x, y, scale, new(0, 0, w / scale, h / scale), round, null, 0, look);
         var image = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, bits, w * 4);
         image.Freeze();

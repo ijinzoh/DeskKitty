@@ -7,6 +7,9 @@ let flipRadius: CGFloat = 23
 
 /// What is behind the text of a widget. macOS 26 has Liquid Glass, which bends the wallpaper at its
 /// edges. Older systems get the blurred background they had before.
+///
+/// The model is the Control Center: whole glass with a white rim at the edge. In the middle most of the
+/// glass is left out, because it would smear a photo behind such large cards to a murky brown.
 final class CardGlass: NSView {
     /// Found by name, so that the app can still be built for and with older systems.
     private static let kind: NSView.Type? = {
@@ -26,14 +29,13 @@ final class CardGlass: NSView {
     /// Large glass also draws a soft shadow in its corners, which would give the window a square outline.
     private let clip = NSView()
     private let blur: NSVisualEffectView?
+    private let rim = CAGradientLayer(), ring = CAShapeLayer()
 
     /// The shade keeps white text readable on a bright wallpaper.
     var strength: CGFloat = 0.57 {
         didSet {
             blur?.alphaValue = strength
-            // Whole, the glass smears a photo to a murky brown. Partly clear, the photo stays recognizable.
-            drop?.alphaValue = 0.5 + 0.26 * strength
-            shade.layer?.backgroundColor = color(0x000000, strength * 0.24).cgColor
+            shade.layer?.backgroundColor = color(0x000000, strength * 0.5).cgColor
         }
     }
 
@@ -43,7 +45,8 @@ final class CardGlass: NSView {
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
         if let drop {
-            drop.setValue(0, forKey: "style")  // Regular looks the same at every size, clear does not.
+            drop.setValue(1, forKey: "style")  // Clear, and not the darker regular glass.
+            drop.wantsLayer = true
             shade.wantsLayer = true
             shade.layer!.cornerCurve = .continuous
             clip.wantsLayer = true
@@ -52,6 +55,17 @@ final class CardGlass: NSView {
             addSubview(clip)
             clip.addSubview(drop)
             clip.addSubview(shade)
+            // Light from above, which also leaves at the bottom.
+            rim.colors = [0.8, 0.36, 0.28, 0.64].map { color(0xffffff, $0).cgColor }
+            rim.locations = [0, 0.35, 0.65, 1]
+            rim.startPoint = P(x: 0.3, y: 1)
+            rim.endPoint = P(x: 0.7, y: 0)
+            rim.zPosition = 1
+            rim.mask = ring
+            ring.fillColor = nil
+            ring.strokeColor = .black
+            ring.lineWidth = 1.1
+            clip.layer!.addSublayer(rim)
         }
         if let blur {
             blur.material = .hudWindow
@@ -63,6 +77,47 @@ final class CardGlass: NSView {
     }
     required init?(coder: NSCoder) { nil }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    private static var edges = [CGFloat: CGImage]()
+
+    /// A mask that stretches: whole at the edge, where the glass bends the wallpaper, and mostly open inside.
+    private static func edge(_ round: CGFloat) -> CGImage? {
+        if let known = edges[round] { return known }
+        let band: CGFloat = 18
+        let middle: CGFloat = 0.35
+        let half = ceil(max(round, band)) + 2
+        let side = Int(half) * 4
+        guard
+            let context = CGContext(
+                data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let bytes = context.data!.bindMemory(to: UInt8.self, capacity: side * side * 4)
+        for y in 0..<side {
+            for x in 0..<side {
+                let dx = abs((CGFloat(x) + 0.5) / 2 - half) - half + round
+                let dy = abs((CGFloat(y) + 0.5) / 2 - half) - half + round
+                let deep = round - min(max(dx, dy), 0) - hypot(max(dx, 0), max(dy, 0))
+                let t = min(1, max(0, deep / band))
+                let alpha = UInt8(255 * (1 - (1 - middle) * t * t * (3 - 2 * t)))
+                for i in 0..<4 { bytes[(y * side + x) * 4 + i] = alpha }
+            }
+        }
+        edges[round] = context.makeImage()
+        return edges[round]
+    }
+
+    /// A soft shadow keeps what is written on clear glass readable on a bright wallpaper.
+    static func lift(_ view: NSView) {
+        guard liquid else { return }
+        view.wantsLayer = true
+        view.layer!.masksToBounds = false
+        let shadow = NSShadow()
+        shadow.shadowColor = color(0x000000, 0.45)
+        shadow.shadowBlurRadius = 3
+        shadow.shadowOffset = NSSize(width: 0, height: -0.5)
+        view.shadow = shadow
+    }
 
     // MARK: Light and pressing
 
@@ -128,11 +183,26 @@ final class CardGlass: NSView {
         let spare = NSSize(
             width: max(0, Self.smallest - card.width) / 2, height: max(0, Self.smallest - card.height) / 2)
         drop?.frame = clip.bounds.insetBy(dx: -spare.width, dy: -spare.height)
-        clip.layer?.borderWidth = spare == .zero ? 0 : 0.8
-        clip.layer?.borderColor = color(0xffffff, 0.22).cgColor
         blur?.frame = card
         drop?.setValue(round, forKey: "cornerRadius")
         for view in [clip, shade] { view.layer?.cornerRadius = round }
+        if let drop {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            rim.frame = clip.bounds
+            ring.frame = clip.bounds
+            let line = clip.bounds.insetBy(dx: 0.55, dy: 0.55)
+            let bend = max(0, min(round, line.width / 2, line.height / 2) - 0.55)
+            ring.path = CGPath(roundedRect: line, cornerWidth: bend, cornerHeight: bend, transform: nil)
+            let hole = drop.layer?.mask ?? CALayer()
+            let picture = Self.edge(round)
+            hole.contents = picture
+            hole.contentsScale = 2
+            hole.contentsCenter = R(x: 0.5, y: 0.5, width: 0.0001, height: 0.0001)
+            hole.frame = clip.bounds.offsetBy(dx: -drop.frame.minX, dy: -drop.frame.minY)
+            drop.layer?.mask = hole
+            CATransaction.commit()
+        }
         blur?.maskImage = glassMask(round)
         // The window takes its shadow from what it shows, which has square corners until the glass is there.
         DispatchQueue.main.async { [weak self] in self?.window?.invalidateShadow() }

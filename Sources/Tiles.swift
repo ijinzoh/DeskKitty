@@ -324,6 +324,7 @@ final class CompactRow {
             let base = CardGlass()
             base.shape(card.bounds, margin: NSSize(width: 8, height: 4))
             panel.contentView!.addSubview(base)
+            CardGlass.lift(card)
             panel.contentView!.addSubview(card)
             panel.title = tileNames[card.kind]
             windows.append(panel)
