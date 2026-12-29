@@ -1432,6 +1432,9 @@ internal static class Suite
                 Say($"  asked from its {name}: {(ask.IsCompleted ? ask.Exception?.Message ?? ask.Result ?? "nothing" : "no answer")}");
             }
             Wait(3, () => kitty.PreviewKeys.Held == "32");
+            foreach (var note in PreviewKeys.Notes) Say("    " + note);
+            Say($"    now {DateTime.Now:ss.fff}, front {Native.GetForegroundWindow():x}, list {ExplorerView.List(Native.GetForegroundWindow()):x}");
+            PreviewKeys.Notes.Clear();
             Check(selected == first && kitty.PreviewKeys.Held == "32", "Explorer tells the selected file, and the space bar is held");
 
             var clock = Stopwatch.StartNew();
@@ -1493,6 +1496,7 @@ internal static class Suite
             Check(PreviewWindow.Shown is null, "Esc closes it");
 
             // Writing a name.
+            PreviewKeys.Note("F2");
             Key(0x71);
             Wait(0.5);
             Check(kitty.PreviewKeys.Held == "", $"no key is held while a name is written, {kitty.PreviewKeys.Held}");

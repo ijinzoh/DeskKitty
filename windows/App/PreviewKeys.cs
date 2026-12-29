@@ -40,7 +40,11 @@ internal sealed class PreviewKeys(DockFiles files)
             Pressed((byte)id);
             return IntPtr.Zero;
         });
-        called = (_, _, _, _, _, _, _) => Look();
+        called = (_, what, window, part, _, _, _) =>
+        {
+            Note($"event {what:x} of {window:x} part {part}");
+            Look();
+        };
         fronts = Native.SetWinEventHook(3, 3, 0, called, 0, 0, 0); // Another window is in front.
         follow.Tick += Follow;
         PreviewWindow.Changed += Look;
@@ -199,10 +203,10 @@ internal sealed class PreviewKeys(DockFiles files)
 #endif
 
     [System.Diagnostics.Conditional("DESKKITTY_TESTS")]
-    private static void Note(string text)
+    internal static void Note(string text)
     {
 #if DESKKITTY_TESTS
-        if (Notes.Count == 0 || Notes[Notes.Count - 1] != text) Notes.Add(text);
+        Notes.Add($"{DateTime.Now:ss.fff} {text}");
 #endif
     }
 }
