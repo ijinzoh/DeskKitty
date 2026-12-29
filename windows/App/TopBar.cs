@@ -111,7 +111,10 @@ internal sealed class TopBar : Tile
         if (other)
         {
             front = now;
-            application = name(now) ?? application;
+            var known = name(now);
+            application = known ?? application;
+            // Not for the menu of one of the icons, which is no application.
+            if (known is not null || Apps.Class(now) is "Progman" or "WorkerW") HiddenIcons.Close();
         }
         // The key itself is not taken from the application. Its state is only asked for after it was pressed.
         var pressed = (Native.GetAsyncKeyState(0x15) & 0x8001) != 0;

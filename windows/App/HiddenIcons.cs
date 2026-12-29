@@ -47,10 +47,8 @@ internal static class HiddenIcons
         {
             if (Open)
             {
-                // It closes by itself when another window comes to the front.
                 Native.SetForegroundWindow(before != 0 && Native.IsWindowVisible(before) ? before : Native.FindWindowExW(0, 0, "Progman", null));
-                await Task.Delay(250);
-                if (Open) await Task.Run(() => Taskbar.Lend(Arrow == 0, Push));
+                await Leave();
                 return;
             }
             before = Native.GetForegroundWindow();
@@ -59,6 +57,25 @@ internal static class HiddenIcons
             none = !await Task.Run(() => Show(x, y, least));
         }
         finally { busy = false; }
+    }
+
+    /// <summary>Another application came to the front.</summary>
+    public static async void Close()
+    {
+        if (busy || !Open) return;
+        busy = true;
+        try { await Leave(); }
+        finally { busy = false; }
+    }
+
+    /// <summary>It mostly closes by itself when another window comes to the front, but not always in Windows 11.</summary>
+    private static async Task Leave()
+    {
+        await Task.Delay(200);
+        if (!Open) return;
+        var front = Native.GetForegroundWindow();
+        await Task.Run(() => Taskbar.Lend(Arrow == 0, Push));
+        if (front != 0 && front != Window && Native.GetForegroundWindow() != front) Native.SetForegroundWindow(front);
     }
 
     private static bool Show(int right, int top, int least)
