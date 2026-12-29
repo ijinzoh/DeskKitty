@@ -13,8 +13,16 @@ internal static class Program
     public static string Version => typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "?";
 
     [STAThread]
-    private static int Main(string[] args) =>
-        args is [Taskbar.Watch, var process, var note] ? Taskbar.Stand(process, note) : Run(args);
+    private static int Main(string[] args)
+    {
+        if (args is [Taskbar.Watch, var process, var note]) return Taskbar.Stand(process, note);
+        var code = Run(args);
+        End(code);
+        return code;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void End(int code) => PdfFile.End(code);
 
     [MethodImpl(MethodImplOptions.NoInlining)] // The process that only waits does not load WPF.
     private static int Run(string[] args)

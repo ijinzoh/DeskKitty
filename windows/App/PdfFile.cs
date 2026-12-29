@@ -15,11 +15,14 @@ internal sealed class PdfFile : IDisposable
     private readonly IRandomAccessStream file;
     private readonly PdfDocument document;
 
+    private static bool used;
+
     public int Pages { get; }
 
     /// <summary>Fails when the file is damaged or needs a password.</summary>
     public PdfFile(string path)
     {
+        used = true;
         // Others can still rename or delete the file.
         const uint read = 0, shareAll = 0x40;
         Marshal.ThrowExceptionForHR(Native.SHCreateStreamOnFileEx(path, read | shareAll, 0, false, 0, out var stream));
@@ -53,6 +56,15 @@ internal sealed class PdfFile : IDisposable
         var picture = BitmapFrame.Create(new MemoryStream(bytes), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         picture.Freeze();
         return picture;
+    }
+
+    /// <summary>
+    /// The last thing a program does. After a PDF file the part of Windows for it fails while the process ends, because
+    /// it puts its graphics device away when all threads are gone. Without this Windows would report a crash.
+    /// </summary>
+    public static void End(int code)
+    {
+        if (used) Native.TerminateProcess(Native.GetCurrentProcess(), (uint)code);
     }
 
     public void Dispose()

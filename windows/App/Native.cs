@@ -89,6 +89,8 @@ internal static partial class Native
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
     [DllImport("user32.dll")] public static extern bool LockWorkStation();
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint thread, uint to, bool attach);
+    [DllImport("kernel32.dll")] public static extern nint GetCurrentProcess();
+    [DllImport("kernel32.dll")] public static extern bool TerminateProcess(nint process, uint code);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(nint hwnd, int id, uint with, uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(nint hwnd, int id);
