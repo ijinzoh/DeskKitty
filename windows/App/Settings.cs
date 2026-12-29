@@ -73,6 +73,8 @@ internal sealed class Settings
     public bool Focus { get; set; } = true;
     public bool Shelf { get; set; } = true;
     public bool Dock { get; set; } = true;
+    /// <summary>The side Dock also opens over a window that fills the screen. In games it would come whenever the pointer is at the left edge.</summary>
+    public bool SideDockFullScreen { get; set; }
     /// <summary>The Dock at the bottom that takes the place of the taskbar. Off until the user turns it on.</summary>
     public bool BottomDock { get; set; }
     public bool DockAutoHide { get; set; }

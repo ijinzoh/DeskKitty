@@ -103,6 +103,7 @@ internal static class Suite
                 Bar("top bar", () => WithApplication(w => TopBarWorks(kitty, w)));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
+                Dock("side Dock and full screen", () => SideDockOverGames(kitty));
                 Dock("search", () => WithApplication(w => Searching(kitty, w)));
                 Dock("Dock in place of the taskbar", () => WithApplication(w => MainDockWorks(kitty, w)));
                 Widgets("menus and dialogs", () => MenusAndDialogs(kitty));
@@ -2066,17 +2067,82 @@ internal static class Suite
         Check(bar.Ink == was, "as before with the first wallpaper");
     }
 
+    /// <summary>A window without a frame that fills the screen, as a video or a game.</summary>
+    private static Process Film(string more = "")
+    {
+        var film = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'DeskKitty-Film'; $f.FormBorderStyle = 'None'; "
+            + "$f.StartPosition = 'Manual'; $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 'MidnightBlue'; " + more + "[void]$f.ShowDialog()";
+        return Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"{film}\"") { UseShellExecute = false, CreateNoWindow = true })!;
+    }
+
+    private static nint FilmWindow()
+    {
+        nint window = 0;
+        Wait(15, () => (window = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h) == "DeskKitty-Film")) != 0);
+        Check(window != 0, "a window fills the screen");
+        return window;
+    }
+
+    [DllImport("user32.dll")] private static extern bool ClipCursor(in Native.RECT area);
+    [DllImport("user32.dll")] private static extern bool ClipCursor(nint none);
+
+    /// <summary>The side Dock with a real pointer: not over a full screen unless the user allows it, and never while a game has the pointer.</summary>
+    private static void SideDockOverGames(Kitty kitty)
+    {
+        var dock = kitty.Dock;
+        var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
+        var edge = new Native.POINT { X = x + 1, Y = y + h / 2 };
+        bool Opens()
+        {
+            SetCursorPos(edge.X, edge.Y);
+            Wait(1.5, () => dock.Visible);
+            var opened = dock.Visible;
+            SetCursorPos(x + w / 2, y + h / 2);
+            Wait(3, () => !dock.Visible);
+            Check(!dock.Visible, "it closes when the pointer leaves");
+            return opened;
+        }
+        void Switch() => Group(Group(Group(kitty.MenuItems(), "위젯 관리").Items, "위젯 설정").Items, "전체 화면에서도 보조 Dock 열기").RaiseEvent(new(MenuItem.ClickEvent));
+        void Over(string more, Action look)
+        {
+            using var game = Film(more);
+            try
+            {
+                var window = FilmWindow();
+                Native.SetForegroundWindow(window);
+                Wait(1);
+                Say($"  in front {ClassOf(Native.GetForegroundWindow())}, at the edge {TitleOf(At(edge))}, pointer taken {Native.PointerTaken}");
+                if (At(edge) != window) Say($"  not checked: {ClassOf(At(edge))} covers the full screen");
+                else look();
+            }
+            finally { game.KillAll(); }
+            Wait(1);
+        }
+        Check(!Settings.Now.SideDockFullScreen && Opens(), "the side Dock opens at the desktop");
+        Over("", () =>
+        {
+            Check(!Opens(), "it stays away over a full screen");
+            Switch();
+            Check(Settings.Now.SideDockFullScreen && Opens(), "it opens there when the user allows it");
+            ClipCursor(new Native.RECT { Left = x, Top = y, Right = x + w / 2 + 9, Bottom = y + h });
+            Check(!Opens(), "not while the pointer is kept in a part of the screen");
+            ClipCursor(0);
+            Check(Opens(), "again when the pointer is free");
+        });
+        Settings.Now.SideDockFullScreen = true;
+        Over("[Windows.Forms.Cursor]::Hide(); ", () => Check(!Opens(), "not while a game hides the pointer"));
+        Settings.Now.SideDockFullScreen = false;
+        Settings.Save();
+        Check(Opens(), "it opens again after the game");
+    }
+
     /// <summary>A video that fills the screen puts the Dock away. It comes when the pointer is at the bottom, as on the Mac.</summary>
     private static void OverFullScreen(MainDock dock)
     {
-        const string film = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'DeskKitty-Film'; $f.FormBorderStyle = 'None'; "
-            + "$f.StartPosition = 'Manual'; $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 'MidnightBlue'; [void]$f.ShowDialog()";
-        using var player = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"{film}\"") { UseShellExecute = false, CreateNoWindow = true })!;
+        using var player = Film();
         try
         {
-            nint window = 0;
-            Wait(15, () => (window = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h) == "DeskKitty-Film")) != 0);
-            Check(window != 0, "a window fills the screen");
+            var window = FilmWindow();
             var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
             SetCursorPos(x + w / 2, y + h / 2);
             Native.SetForegroundWindow(window);

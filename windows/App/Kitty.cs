@@ -494,6 +494,7 @@ internal sealed partial class Kitty
         if (S.BottomDock) yield return Menus.Group("Dock", MainDock.Options());
         yield return Menus.Item("보조 Dock에 앱 추가…", Dock.Choose);
         yield return Menus.Item("보조 Dock 기본값 복원", () => Dock.Keep(null));
+        yield return Menus.Item("전체 화면에서도 보조 Dock 열기", () => Change(() => S.SideDockFullScreen = !S.SideDockFullScreen), S.SideDockFullScreen);
     }
 
     private IEnumerable<object> LayoutItems()

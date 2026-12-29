@@ -511,23 +511,7 @@ internal sealed class MainDock
         return true;
     }
 
-    /// <summary>A video or a browser fills the whole monitor. A maximized window still has a title bar.</summary>
-    private bool Covered
-    {
-        get
-        {
-            const long caption = 0xC00000;
-            var h = Native.GetForegroundWindow();
-            if (h == 0 || !Native.GetWindowRect(h, out var r)) return false;
-            var (x, y, w, t) = screen.ToPixels(screen.Frame);
-            if (r.Left > x || r.Top > y || r.Right < x + w || r.Bottom < y + t) return false;
-            if (((long)Native.GetWindowLongPtr(h, -16) & caption) == caption) return false;
-            Native.GetWindowThreadProcessId(h, out var process);
-            // The desktop, the Start menu and the task switcher also fill the monitor.
-            return process != Environment.ProcessId && Apps.Class(h) is not ("Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow"
-                or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "ForegroundStaging" or "Shell_TrayWnd");
-        }
-    }
+    private bool Covered => Desk.Fills(Native.GetForegroundWindow(), screen);
 
     /// <summary>The item at a horizontal position, with half of the gap on both sides.</summary>
     public int Hit(double x) => Array.FindIndex(Slots, s => x >= s.X - DockLayout.Gap / 2 && x < s.X + s.W + DockLayout.Gap / 2);

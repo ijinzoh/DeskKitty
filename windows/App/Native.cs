@@ -71,6 +71,26 @@ internal static partial class Native
     [DllImport("user32.dll")] public static extern nint SetWinEventHook(uint min, uint max, nint module, WinEvent proc, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] public static extern bool UnhookWinEvent(nint hook);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] public static extern nint WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] private static extern bool GetClipCursor(out RECT area);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] private static extern bool GetCursorInfo(ref CURSORINFO info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CURSORINFO { public int Size, Flags; public nint Cursor; public POINT At; }
+
+    /// <summary>An application hides the pointer or keeps it in a part of the desktop, as games do. A pointer that Windows hides for touch does not count.</summary>
+    public static bool PointerTaken
+    {
+        get
+        {
+            var info = new CURSORINFO { Size = Marshal.SizeOf<CURSORINFO>() };
+            if (GetCursorInfo(ref info) && info.Flags == 0) return true;
+            // 76 to 79 are the edges of all monitors together.
+            return GetClipCursor(out var r) && (r.Left > GetSystemMetrics(76) || r.Top > GetSystemMetrics(77)
+                || r.Right < GetSystemMetrics(76) + GetSystemMetrics(78) || r.Bottom < GetSystemMetrics(77) + GetSystemMetrics(79));
+        }
+    }
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);

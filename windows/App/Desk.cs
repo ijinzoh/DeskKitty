@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Windows.Threading;
+using DeskKitty.Core;
 
 namespace DeskKitty;
 
@@ -43,6 +44,20 @@ internal static class Desk
         if (hook != 0) Native.UnhookWinEvent(hook);
         hook = 0;
         settle?.Stop();
+    }
+
+    /// <summary>A game, a video or a browser fills the whole monitor. A maximized window still has a title bar.</summary>
+    public static bool Fills(nint h, DisplayInfo screen)
+    {
+        const long caption = 0xC00000;
+        if (h == 0 || !Native.GetWindowRect(h, out var r)) return false;
+        var (x, y, w, t) = screen.ToPixels(screen.Frame);
+        if (r.Left > x || r.Top > y || r.Right < x + w || r.Bottom < y + t) return false;
+        if (((long)Native.GetWindowLongPtr(h, -16) & caption) == caption) return false;
+        Native.GetWindowThreadProcessId(h, out var process);
+        // The desktop, the Start menu and the task switcher also fill the monitor.
+        return process != Environment.ProcessId && Apps.Class(h) is not ("Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow"
+            or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "ForegroundStaging" or "Shell_TrayWnd");
     }
 
     public static void Add(nint hwnd) => Members.Add(hwnd);

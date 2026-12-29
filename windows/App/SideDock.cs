@@ -153,8 +153,16 @@ internal sealed class SideDock
         Track(screen, screen.ToLayout(p.X, p.Y), DateTime.UtcNow);
     }
 
-    private static bool FullScreen =>
-        Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4; // Direct3D full screen or presentation
+    /// <summary>A game must not lose its left edge. Over other full screens the user can allow it.</summary>
+    private static bool Closed(DisplayInfo screen, Vec p)
+    {
+        var state = Native.SHQueryUserNotificationState(out var s) == 0 ? s : 0;
+        if (state == 3 || Native.PointerTaken) return true; // Direct3D has the whole screen, or a game has the pointer.
+        if (Settings.Now.SideDockFullScreen) return false;
+        var (x, y, _, _) = screen.ToPixels(new(p.X, p.Y, 0, 0));
+        return state == 4 || Desk.Fills(Native.GetForegroundWindow(), screen) // 4 is a presentation.
+            || Desk.Fills(Native.GetAncestor(Native.WindowFromPoint(new() { X = x, Y = y }), 2), screen);
+    }
 
     public void Track(DisplayInfo screen, Vec p, DateTime now)
     {
@@ -166,7 +174,7 @@ internal sealed class SideDock
             if (!edge || (Native.GetAsyncKeyState(1) & 0x8000) != 0) { entered = null; return; }
             entered ??= now;
             if ((now - entered.Value).TotalSeconds < 0.14) return;
-            if (FullScreen) return;
+            if (Closed(screen, p)) return;
             screenId = screen.Id;
             Stand(screen, p.Y);
             window.SetVisible(true);
