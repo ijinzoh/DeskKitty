@@ -10,6 +10,10 @@ final class Wallpaper {
         let width: Int
         let height: Int
     }
+    #if DESKKITTY_TESTS
+        /// What lies behind the cards of a picture for the documentation.
+        static var shown: (copy: Copy, place: R)?
+    #endif
     private static var copies = [CGDirectDisplayID: (stamp: String, copy: Copy?)]()
 
     /// Asked now and then. The picture is only read again when it is another one.
@@ -74,6 +78,9 @@ final class Wallpaper {
 
     /// From 0 to 1, or nil when the picture is not known.
     static func light(_ area: R) -> CGFloat? {
+        #if DESKKITTY_TESTS
+            if let shown { return light(shown.copy, area, on: shown.place) }
+        #endif
         let middle = P(x: area.midX, y: area.midY)
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(middle) }),
             let id = number(screen),

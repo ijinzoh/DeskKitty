@@ -56,6 +56,8 @@ enum GlassShot {
         picture.imageScaling = .scaleAxesIndependently
         picture.image = NSImage(cgImage: ground, size: size)
         var all = [window(place, picture, 3)]
+        Wallpaper.shown = Wallpaper.shrink(ground).map { ($0, place) }
+        defer { Wallpaper.shown = nil }
         for (rect, radius) in cards {
             let glass = CardGlass(0.62)
             let panel = window(rect.offsetBy(dx: place.minX, dy: place.minY), glass, 4)
