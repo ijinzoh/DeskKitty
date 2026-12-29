@@ -1937,6 +1937,9 @@ internal static class Suite
             for (var j = 0; j < i; j++) Check(!Rect.Inflate(bar.Parts[i].Area, -0.1, 0).IntersectsWith(Rect.Inflate(bar.Parts[j].Area, -0.1, 0)), $"{bar.Parts[i].Kind} and {bar.Parts[j].Kind} apart");
         Screen("70-bar");
         Zoom(bar, "70-bar-close");
+        WinD();
+        Screen("70-desktop"); // Everything together, without the windows of the machine that runs this.
+        WinD();
 
         // A maximized window ends at the bar, and glass keeps the text readable when one is moved below it.
         const int maximized = 3, restored = 9;
