@@ -152,14 +152,10 @@ internal sealed class DockCorner : Tile
         var next = 1;
         if (status.Battery is { } level)
         {
-            var x = At(next++);
-            g.Draw(Icon.Battery, x, middle, 19, false, ink);
-            const double k = 19 / 24.0;
-            var fill = level < 0.2 && !status.Charging ? (light ? 0xc4362c : 0xffa7a0) : status.Charging ? (light ? 0x1d7a52 : 0xb3edd6) : ink;
-            g.Pill(new(x - 9.5 + 4.4 * k, middle - 2.6 * k, Math.Max(1.5, 12.2 * k * level), 5.2 * k), 0.8, Paint.Brush(fill));
+            g.Battery(At(next++), middle, 24, level, status.Charging, ink);
         }
-        g.Draw(status.Muted ? Icon.Muted : Icon.Sound, At(next++), middle, 19, false, ink);
-        g.Draw(status.Network switch { Link.Wireless => Icon.Wireless, Link.Wired => Icon.Wired, _ => Icon.Offline }, At(next), middle, 19, false, ink);
+        g.Volume(status.Muted, At(next++), middle, 19, ink);
+        g.Network(status.Network, At(next), middle, 19, ink);
         if (hover >= 0 && hover < parts.Count)
         {
             var area = parts[hover].Area;

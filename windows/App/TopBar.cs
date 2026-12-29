@@ -221,7 +221,7 @@ internal sealed class TopBar : Tile
         if (status.Battery is { } b)
         {
             var level = $"{b * 100:0}%";
-            Add(Kind.Battery, Wide(level) + 8 + 22, level, "배터리 " + level + (status.Charging ? ", 전원 연결됨" : ""));
+            Add(Kind.Battery, Wide(level) + 8 + 26, level, "배터리 " + level + (status.Charging ? ", 전원 연결됨" : ""));
         }
         Add(Kind.Sound, Size, "", status.Muted ? "소리 꺼짐" : "소리 켜짐");
         Add(Kind.Network, Size, "", status.Network switch { Link.Wireless => "와이파이 연결됨", Link.Wired => "유선 인터넷 연결됨", _ => "인터넷 연결 안 됨" });
@@ -322,25 +322,18 @@ internal sealed class TopBar : Tile
                 case Kind.Name: g.Label(part.Text, at, middle, 14, FontWeights.Bold, ink, max: area.Width - 2 * Pad + 1); break;
                 case Kind.Date: g.Label(part.Text, at, middle, 14, FontWeights.SemiBold, ink); break;
                 case Kind.Letters:
-                    g.Pill(new(at + 0.75, middle - 9.25, area.Width - 2 * Pad - 1.5, 18.5), 5, null, Paint.Line(ink, 1, 1.5));
-                    g.Label(part.Text, area.X + area.Width / 2, middle, 11.5, FontWeights.Bold, ink, align: TextAlignment.Center);
+                    g.Pill(new(at, middle - 9, area.Width - 2 * Pad, 18), 5, Paint.Brush(ink));
+                    g.Label(part.Text, area.X + area.Width / 2, middle, 11.5, FontWeights.Bold, ink == Paint.White ? Bubble.Ink : Paint.White, align: TextAlignment.Center);
                     break;
-                case Kind.Hidden: g.Draw(Icon.Up, at + Size / 2, middle, Size, false, ink, stroke: 2.4); break;
-                case Kind.Network: g.Draw(status.Network switch { Link.Wireless => Icon.Wireless, Link.Wired => Icon.Wired, _ => Icon.Offline }, at + Size / 2, middle, Size, false, ink, stroke: 2.1); break;
-                case Kind.Sound: g.Draw(status.Muted ? Icon.Muted : Icon.Sound, at + Size / 2, middle, Size, false, ink, stroke: 2); break;
-                case Kind.Controls: g.Draw(Icon.Controls, at + Size / 2, middle, Size, false, ink, stroke: 1.9); break;
+                case Kind.Hidden: g.Draw(Icon.Up, at + Size / 2, middle, Size, false, ink, stroke: 2.6); break;
+                case Kind.Network: g.Network(status.Network, at + Size / 2, middle, Size, ink); break;
+                case Kind.Sound: g.Volume(status.Muted, at + Size / 2, middle, Size, ink); break;
+                case Kind.Controls: g.Switches(at + Size / 2, middle, Size, ink); break;
                 case Kind.Battery:
                     at += g.Label(part.Text, at, middle, 14, FontWeights.SemiBold, ink) + 8;
-                    Battery(g, at + 11, middle, 22, status.Battery ?? 0, ink);
+                    g.Battery(at + 13, middle, 26, status.Battery ?? 0, status.Charging, ink);
                     break;
             }
         }
-    }
-
-    public static void Battery(DrawingContext g, double x, double y, double size, double level, int ink)
-    {
-        g.Draw(Icon.Battery, x, y, size, false, ink);
-        var k = size / 24;
-        g.Pill(new(x - size / 2 + 4.4 * k, y - 2.6 * k, Math.Max(1.5, 12.2 * k * level), 5.2 * k), 0.8, Paint.Brush(ink));
     }
 }

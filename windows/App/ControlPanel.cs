@@ -265,8 +265,8 @@ internal sealed class ControlPanel : Tile
                     var middle = new Point(r.X + Inside + 20, r.Y + Inside + 20);
                     var live = card == Card.Network && status.Network != Link.None;
                     g.DrawEllipse(Paint.Brush(live ? Blue : card == Card.Network || dark ? ink : 0x0f6a30, live ? 1 : 0.16), null, middle, 20, 20);
-                    if (card == Card.Network) g.Draw(status.Network switch { Link.Wireless => Icon.Wireless, Link.Wired => Icon.Wired, _ => Icon.Offline }, middle.X, middle.Y, 22, false, live ? Paint.White : ink, stroke: 2.1);
-                    else TopBar.Battery(g, middle.X, middle.Y, 22, status.Battery ?? 0, dark ? 0x8ff0ad : 0x0f6a30);
+                    if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 22, live ? Paint.White : ink);
+                    else g.Battery(middle.X, middle.Y, 24, status.Battery ?? 0, status.Charging, dark ? 0x8ff0ad : 0x0f6a30);
                     var (tx, ty) = low ? (middle.X + 20 + 16, r.Y + Inside + 10) : (r.X + Inside, r.Y + Inside + 58);
                     g.Label(Title(card), tx, ty, 14, FontWeights.SemiBold, ink);
                     g.Label(Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink, max: r.Right - Inside - tx);
@@ -280,7 +280,8 @@ internal sealed class ControlPanel : Tile
                     g.Label(Title(card), r.X + Inside, r.Y + Inside + 10, 14, FontWeights.SemiBold, ink);
                     g.Label(Detail(card), r.Right - Inside, r.Y + Inside + 10, 14, FontWeights.Normal, ink, align: TextAlignment.Right);
                     var (from, to, line) = Track(r);
-                    g.Draw(card == Card.Brightness ? Icon.Sun : value < 0.005 ? Icon.Muted : Icon.Sound, r.X + Inside + 10, line, 20, false, ink, stroke: 2);
+                    if (card == Card.Sound) g.Volume(value < 0.005, r.X + Inside + 10, line, 20, ink);
+                    else g.Draw(Icon.Sun, r.X + Inside + 10, line, 20, false, ink, stroke: 2.1);
                     var knob = from + (to - from) * value;
                     g.Pill(new(from - 18, line - 4, to - from + 36, 8), 4, Paint.Brush(ink, dark ? 0.28 : 0.2));
                     g.Pill(new(from - 18, line - 4, knob - from + 18, 8), 4, Paint.Brush(dark ? Paint.White : Blue));

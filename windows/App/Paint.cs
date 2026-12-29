@@ -113,8 +113,7 @@ internal static class Icon
     public static readonly Geometry Plus = Shape("M12,4.5 V19.5 M4.5,12 H19.5");
     public static readonly Geometry Cross = Shape("M6,6 L18,18 M18,6 L6,18");
     public static readonly Geometry Left = Shape("M14.5,5.5 L8,12 L14.5,18.5");
-    public static readonly Geometry Up = Shape("M5.8,14.8 L12,8.6 L18.2,14.8");
-    public static readonly Geometry Controls = Shape("M6.6,3.6 H17.4 A3.6,3.6 0 0 1 17.4,10.8 H6.6 A3.6,3.6 0 0 1 6.6,3.6 Z M6.8,6.2 A1,1 0 1 1 6.79,6.2 Z M6.6,13.2 H17.4 A3.6,3.6 0 0 1 17.4,20.4 H6.6 A3.6,3.6 0 0 1 6.6,13.2 Z M17.2,15.8 A1,1 0 1 1 17.19,15.8 Z");
+    public static readonly Geometry Up = Shape("M6.8,14.6 L12,9.4 L17.2,14.6");
     public static readonly Geometry Sun = Shape("M12,8 A4,4 0 1 1 11.99,8 Z M12,2.8 V4.4 M12,19.6 V21.2 M2.8,12 H4.4 M19.6,12 H21.2 M5.5,5.5 L6.6,6.6 M17.4,17.4 L18.5,18.5 M18.5,5.5 L17.4,6.6 M6.6,17.4 L5.5,18.5");
     public static readonly Geometry Right = Shape("M9.5,5.5 L16,12 L9.5,18.5");
     public static readonly Geometry More = Shape("M5,10.8 A1.2,1.2 0 1 1 4.99,10.8 Z M12,10.8 A1.2,1.2 0 1 1 11.99,10.8 Z M19,10.8 A1.2,1.2 0 1 1 18.99,10.8 Z");
@@ -122,15 +121,8 @@ internal static class Icon
     private static readonly Geometry Tick = Shape("M7.6,13.3 L10.8,16.4 L16.6,10");
     public static readonly Geometry Branch = Shape("M6,6.4 V17.6 M6,15 C6,10.5 17.5,13.5 17.5,8.6");
 
-    // The right end of the Dock
-    public static readonly Geometry Wireless = Shape("M3,9.5 A13,13 0 0 1 21,9.5 M6.5,13 A8,8 0 0 1 17.5,13 M10,16.5 A3,3 0 0 1 14,16.5");
-    public static readonly Geometry Wired = Shape("M4,5 H20 V15.5 H4 Z M12,15.5 V19.5 M8,19.5 H16");
-    public static readonly Geometry Offline = Shape("M12,3 A9,9 0 1 1 11.99,3 M5.8,5.8 L18.2,18.2");
-    public static readonly Geometry Sound = Shape("M4,9.5 V14.5 H7.5 L12,18.5 V5.5 L7.5,9.5 Z M15.5,9 A4,4 0 0 1 15.5,15 M18,6.5 A8,8 0 0 1 18,17.5");
-    public static readonly Geometry Muted = Shape("M4,9.5 V14.5 H7.5 L12,18.5 V5.5 L7.5,9.5 Z M16,9.5 L21,14.5 M21,9.5 L16,14.5");
-    public static readonly Geometry Battery = Shape("M5,7 H16 A3,3 0 0 1 19,10 V14 A3,3 0 0 1 16,17 H5 A3,3 0 0 1 2,14 V10 A3,3 0 0 1 5,7 Z M22,11 V13");
-
     // Menus
+    public static readonly Geometry Wireless = Shape("M3,9.5 A13,13 0 0 1 21,9.5 M6.5,13 A8,8 0 0 1 17.5,13 M10,16.5 A3,3 0 0 1 14,16.5");
     public static readonly Geometry Widgets = Shape("M5,4.5 H9.5 A1.5,1.5 0 0 1 11,6 V18 A1.5,1.5 0 0 1 9.5,19.5 H5 A1.5,1.5 0 0 1 3.5,18 V6 A1.5,1.5 0 0 1 5,4.5 Z M15.5,4.5 H19 A1.5,1.5 0 0 1 20.5,6 V8.5 A1.5,1.5 0 0 1 19,10 H15.5 A1.5,1.5 0 0 1 14,8.5 V6 A1.5,1.5 0 0 1 15.5,4.5 Z M15.5,13 H19 A1.5,1.5 0 0 1 20.5,14.5 V18 A1.5,1.5 0 0 1 19,19.5 H15.5 A1.5,1.5 0 0 1 14,18 V14.5 A1.5,1.5 0 0 1 15.5,13 Z");
     public static readonly Geometry Sliders = Shape("M3,6 H13 M17.4,6 H21 M15.2,3.8 A2.2,2.2 0 1 1 15.19,3.8 Z M3,12 H6.6 M11,12 H21 M8.8,9.8 A2.2,2.2 0 1 1 8.79,9.8 Z M3,18 H13 M17.4,18 H21 M15.2,15.8 A2.2,2.2 0 1 1 15.19,15.8 Z");
     public static readonly Geometry Dots = Shape("M12,3 A9,9 0 1 1 11.99,3 Z M7.9,12 H8 M12,12 H12.1 M16.1,12 H16.2");
@@ -159,6 +151,71 @@ internal static class Icon
     {
         g.PushTransform(new MatrixTransform(size / 24, 0, 0, size / 24, x - size / 2, y - size / 2));
         g.DrawGeometry(filled ? Paint.Brush(hex, alpha) : null, filled ? null : Paint.Line(hex, alpha, stroke, true), icon);
+        g.Pop();
+    }
+
+    // Network, sound, battery and controls are filled, as in the menu bar of a Mac: thin lines blur at this size.
+    private static readonly Geometry Waves = Shape("M1.37,8.59 A15.3,15.3 0 0 1 22.63,8.59 L20.54,10.75 A12.3,12.3 0 0 0 3.46,10.75 Z M5.33,12.69 A9.6,9.6 0 0 1 18.67,12.69 L16.58,14.85 A6.6,6.6 0 0 0 7.42,14.85 Z M12,19.6 L9.15,16.65 A4.1,4.1 0 0 1 14.85,16.65 Z");
+    private static readonly Geometry Slash = Shape("M4.5,4.5 L19.5,19.5");
+    private static readonly Geometry Screen = Shape("M5.4,4.6 H18.6 A2.2,2.2 0 0 1 20.8,6.8 V13.4 A2.2,2.2 0 0 1 18.6,15.6 H5.4 A2.2,2.2 0 0 1 3.2,13.4 V6.8 A2.2,2.2 0 0 1 5.4,4.6 Z M12,15.6 V19.2 M8.2,19.4 H15.8");
+    private static readonly Geometry Speaker = Shape("M3.4,9 H6.9 L11.6,5 V19 L6.9,15 H3.4 Z");
+    private static readonly Geometry Loud = Shape("M15,9.2 A4.4,4.4 0 0 1 15,14.8 M17.9,6.4 A8.6,8.6 0 0 1 17.9,17.6");
+    private static readonly Geometry Silent = Shape("M16,9.6 L20.8,14.4 M20.8,9.6 L16,14.4");
+    private static readonly Geometry SwitchOn = Shape("M7,3.6 H17 A3.9,3.9 0 0 1 17,11.4 H7 A3.9,3.9 0 0 1 7,3.6 Z M17,5.4 A2.1,2.1 0 1 0 17.01,5.4 Z");
+    private static readonly Geometry SwitchOff = Shape("M7,13.6 H17 A2.9,2.9 0 0 1 17,19.4 H7 A2.9,2.9 0 0 1 7,13.6 Z");
+    private static readonly Geometry Knob = Shape("M7,14 A2.5,2.5 0 1 0 7.01,14 Z");
+    private static readonly Geometry Pole = Shape("M25,4.5 A2.2,2.2 0 0 1 25,8 Z");
+    private static readonly Geometry Bolt = Shape("M13.3,0.9 L8.2,6.9 H11.5 L10.7,11.6 L15.8,5.5 H12.5 Z");
+    private static readonly Geometry AroundBolt = Around();
+
+    private static Geometry Around()
+    {
+        var all = new CombinedGeometry(GeometryCombineMode.Union, Bolt, Bolt.GetWidenedPathGeometry(Paint.Line(0, 1, 2.6, true)));
+        all.Freeze();
+        return all;
+    }
+
+    private static void Solid(DrawingContext g, Geometry icon, double x, double y, double size, int hex, double alpha = 1, double round = 0.7)
+    {
+        g.PushTransform(new MatrixTransform(size / 24, 0, 0, size / 24, x - size / 2, y - size / 2));
+        // One layer, so that the rounded edge does not show through a half transparent shape.
+        if (alpha < 1) g.PushOpacity(alpha);
+        g.DrawGeometry(Paint.Brush(hex), Paint.Line(hex, 1, round, true), icon);
+        if (alpha < 1) g.Pop();
+        g.Pop();
+    }
+
+    public static void Network(this DrawingContext g, Link link, double x, double y, double size, int hex)
+    {
+        if (link == Link.Wired) { g.Draw(Screen, x, y, size, false, hex, stroke: 2); return; }
+        Solid(g, Waves, x, y, size, hex, link == Link.None ? 0.4 : 1);
+        if (link == Link.None) g.Draw(Slash, x, y, size, false, hex, stroke: 2.3);
+    }
+
+    public static void Volume(this DrawingContext g, bool muted, double x, double y, double size, int hex)
+    {
+        Solid(g, Speaker, x, y, size, hex, round: 1.6);
+        g.Draw(muted ? Silent : Loud, x, y, size, false, hex, stroke: 2.1);
+    }
+
+    public static void Switches(this DrawingContext g, double x, double y, double size, int hex)
+    {
+        g.Draw(SwitchOn, x, y, size, true, hex);
+        g.Draw(SwitchOff, x, y, size, false, hex, stroke: 1.9);
+        g.Draw(Knob, x, y, size, true, hex);
+    }
+
+    /// <summary>26 units wide. Red when it is almost empty, and with a bolt while the power is connected.</summary>
+    public static void Battery(this DrawingContext g, double x, double y, double wide, double level, bool power, int hex)
+    {
+        var k = wide / 26;
+        g.PushTransform(new MatrixTransform(k, 0, 0, k, x - wide / 2, y - 6.25 * k));
+        g.DrawRoundedRectangle(null, Paint.Line(hex, 0.55, 1.2), new(0.6, 0.6, 22.8, 11.3), 3.6, 3.6);
+        g.DrawGeometry(Paint.Brush(hex, 0.6), null, Pole);
+        var fill = new RectangleGeometry(new(2.3, 2.3, Math.Max(2, 19.4 * Math.Min(1, level)), 7.9), 2.1, 2.1);
+        var low = level <= 0.2 && !power;
+        g.DrawGeometry(Paint.Brush(!low ? hex : hex == Paint.White ? 0xff9c94 : 0xb3261e), null, power ? new CombinedGeometry(GeometryCombineMode.Exclude, fill, AroundBolt) : fill);
+        if (power) g.DrawGeometry(Paint.Brush(hex), null, Bolt);
         g.Pop();
     }
 

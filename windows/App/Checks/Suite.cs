@@ -1761,6 +1761,31 @@ internal static class Suite
     }
 
     /// <summary>The top bar with a real pointer, beside a real application.</summary>
+    /// <summary>Every state of the icons in the top bar, large and in the real size, because the machine of the checks only has one of them.</summary>
+    private static void Icons24()
+    {
+        var v = new DrawingVisual();
+        using (var g = v.RenderOpen())
+        {
+            for (var row = 0; row < 4; row++)
+            {
+                var (dark, k) = (row % 2 == 1, row < 2 ? 4.0 : 1.0);
+                var ink = dark ? Paint.White : Bubble.Ink;
+                g.DrawRectangle(Paint.Brush(dark ? 0x1c2b45 : 0x8db5d2), null, new(0, row < 2 ? row * 130 : 260 + (row - 2) * 40, 1500, row < 2 ? 130 : 40));
+                g.PushTransform(new MatrixTransform(k, 0, 0, k, 0, row < 2 ? row * 130 : 260 + (row - 2) * 40));
+                double x = 22, y = row < 2 ? 16 : 20;
+                foreach (var link in new[] { Link.Wireless, Link.None, Link.Wired }) { g.Network(link, x, y, 18, ink); x += 34; }
+                foreach (var muted in new[] { false, true }) { g.Volume(muted, x, y, 18, ink); x += 34; }
+                foreach (var (level, power) in new[] { (1.0, false), (0.6, false), (0.15, false), (0.15, true), (0.9, true) }) { g.Battery(x + 4, y, 26, level, power, ink); x += 38; }
+                g.Switches(x, y, 18, ink);
+                g.Pop();
+            }
+        }
+        var picture = new RenderTargetBitmap(1500, 340, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(v);
+        Save(picture, "80-bar-icons");
+    }
+
     private static void TopBarWorks(Kitty kitty, nint window)
     {
         var (dock, bar) = (kitty.MainDock, kitty.MainDock.TopBar);
@@ -1856,6 +1881,7 @@ internal static class Suite
         Wait(0.5);
 
         // With everything a laptop has.
+        Icons24();
         SystemStatus.Laptop = true;
         Wait(8, () => Part(TopBar.Kind.Battery) is not null);
         Check(Part(TopBar.Kind.Battery)?.Text == "82%", "the battery is in the bar");
