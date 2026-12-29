@@ -21,8 +21,9 @@ public sealed record Scenery(byte[] Clear, byte[] Soft, int W, int H, double X, 
 /// <param name="Sharp">How sharp what is behind the edge stays.</param>
 /// <param name="Split">How much more blue light is bent than red light. More than 0 also makes the edge as round as a drop.</param>
 /// <param name="Tone">What <paramref name="White"/> mixes in: 255 is white, less is dark glass.</param>
+/// <param name="Through">How much of the real background is seen through the flat middle, sharp and without a copy.</param>
 public sealed record GlassLook(double Edge, double Bend, double White, double Color, double Shadow, double Rim,
-    double Sharp = 0.55, double Split = 0, double Tone = 255)
+    double Sharp = 0.55, double Split = 0, double Tone = 255, double Through = 0)
 {
     /// <summary>Nearly clear, for the bar.</summary>
     public static readonly GlassLook Bar = new(16, 26, 0.2, 1.3, 0.2, 0.9);
@@ -157,14 +158,16 @@ public static class Liquid
                 var shine = look.Rim * (line * (0.3 + 0.7 * Math.Pow(Math.Abs(facing), 2.2) * (facing > 0 ? 1 : 0.75)) + 0.16 * curve * curve * Math.Max(0, facing));
                 shine = Math.Clamp(shine, 0, 1);
                 var shade = 1 - 0.1 * curve * curve * Math.Max(0, -facing);
+                // The curved edge is not open, or what it bends would be seen twice.
+                var open = look.Through * (1 - curve) * (1 - white) * (1 - shine);
                 for (var c = 0; c < 3; c++)
                 {
                     var value = Math.Clamp(gray + (seen[c] - gray) * look.Color, 0, 255);
-                    value = (value * (1 - white) + look.Tone * white) * shade;
+                    value = (value * (1 - white) * (1 - look.Through * (1 - curve)) + look.Tone * white) * shade;
                     value += (255 - value) * shine;
-                    image[o + c] = Byte(value * cover);
+                    image[o + c] = Byte(Math.Min(value, 255 * (1 - open)) * cover);
                 }
-                image[o + 3] = Byte((cover + alpha * (1 - cover)) * 255);
+                image[o + 3] = Byte((cover * (1 - open) + alpha * (1 - cover)) * 255);
             }
         });
         return image;

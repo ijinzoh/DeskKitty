@@ -31,7 +31,9 @@ final class CardGlass: NSView {
     var strength: CGFloat = 0.57 {
         didSet {
             blur?.alphaValue = strength
-            shade.layer?.backgroundColor = color(0x161b28, strength * 0.25).cgColor
+            // Whole, the glass smears a photo to a murky brown. Partly clear, the photo stays recognizable.
+            drop?.alphaValue = 0.5 + 0.26 * strength
+            shade.layer?.backgroundColor = color(0x000000, strength * 0.24).cgColor
         }
     }
 

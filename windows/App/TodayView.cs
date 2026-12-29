@@ -91,7 +91,7 @@ internal sealed class TodayTile() : Tile("To do list")
         var sections = List.On(Shown ?? DateTime.Today, DateTime.Today);
         if (sections.Count > 0) Sections(g, sections, w, h, plus);
         else if (Shown is not null)
-            g.Label("이날 적은 일이 없습니다", w / 2, 33 + (h - 33) / 2, 12, FontWeights.Medium, alpha: 0.7, align: TextAlignment.Center);
+            g.Label("이날 적은 일이 없습니다", w / 2, 33 + (h - 33) / 2, 12, FontWeights.SemiBold, alpha: 0.7, align: TextAlignment.Center);
         if (Writing > 0) g.Pill(new(15, h - Writing, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
         if (Shown is not null) return;
         g.Pill(plus, 14, Paint.Brush(Paint.White, Writing > 0 ? 0.3 : 0.18));
@@ -166,7 +166,7 @@ internal sealed class TodayTile() : Tile("To do list")
                 if (!box.IsEmpty && box.Height > 4) spots[item] = box;
                 // Titles end before the plus button.
                 var beside = Shown is null && Writing == 0 && y + ItemRow > plus.Top;
-                g.Label(item.Title, 37, mid, 12, FontWeights.Medium, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - (beside ? 45 : 15)));
+                g.Label(item.Title, 37, mid, 12, FontWeights.SemiBold, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - (beside ? 45 : 15)));
                 y += ItemRow;
             }
             y += Gap;
@@ -184,10 +184,10 @@ internal sealed class TodoComposer : StackPanel
     private readonly StackPanel chips = new() { Orientation = Orientation.Horizontal };
     private readonly ScrollViewer strip;
     private readonly Border box;
-    private readonly TextBlock hint = new() { Text = "할 일 적기", FontSize = 12.5, FontWeight = FontWeights.Medium, Foreground = Paint.Brush(Paint.White, 0.5), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new(11, 0, 0, 0) };
+    private readonly TextBlock hint = new() { Text = "할 일 적기", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Paint.Brush(Paint.White, 0.5), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new(11, 0, 0, 0) };
     private List<TodoGroup> groups = [];
 
-    public TextBox Input { get; } = new() { FontSize = 12.5, FontWeight = FontWeights.Medium, Background = Brushes.Transparent, Padding = new(8, 0, 8, 0), MaxLength = 300, VerticalAlignment = VerticalAlignment.Center };
+    public TextBox Input { get; } = new() { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Background = Brushes.Transparent, Padding = new(8, 0, 8, 0), MaxLength = 300, VerticalAlignment = VerticalAlignment.Center };
     public TodoGroup? Chosen { get; private set; }
     public Action<string, TodoGroup?> Submit { get; set; } = (_, _) => { };
     public Action Stop { get; set; } = () => { };

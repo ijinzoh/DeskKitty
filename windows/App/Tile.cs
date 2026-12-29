@@ -83,13 +83,13 @@ internal sealed class WeatherTile() : Tile("날씨")
             g.Label(degrees, x + 2, mid + 10, degrees.Length > 3 ? 23 : Math.Min(31, h * 0.39), FontWeights.SemiBold, align: TextAlignment.Center);
             g.Weather(now.Style.Sky, now.Day, x2, mid - pad, 21);
             g.Label(now.Style.Name, x2, mid + 3, 11, FontWeights.SemiBold, align: TextAlignment.Center);
-            g.Label($"{Math.Round(now.High):0}° / {Math.Round(now.Low):0}°", x2, mid + pad + 3, 11, FontWeights.Medium, alpha: 0.83, align: TextAlignment.Center);
+            g.Label($"{Math.Round(now.High):0}° / {Math.Round(now.Low):0}°", x2, mid + pad + 3, 11, FontWeights.SemiBold, alpha: 0.83, align: TextAlignment.Center);
         }
         else
         {
             g.Weather(Sky.Partly, true, x, mid, 30);
             g.Label(city ?? "날씨", x2 - 4, mid - 9, 13, FontWeights.SemiBold, align: TextAlignment.Center);
-            g.Label(city is null ? "지역 선택" : "연결 중…", x2 - 4, mid + 10, 11, FontWeights.Medium, alpha: 0.8, align: TextAlignment.Center);
+            g.Label(city is null ? "지역 선택" : "연결 중…", x2 - 4, mid + 10, 11, FontWeights.SemiBold, alpha: 0.8, align: TextAlignment.Center);
         }
         g.Pop();
     }
@@ -116,7 +116,7 @@ internal sealed class CalendarTile() : Tile("달력")
             var tight = h < 75;
             double offset = tight ? 11 : 14, x0 = tight ? 40 : 44, rule = tight ? 80 : 86;
             Center($"{Day.Day}", x0, mid - 8, tight ? 26 : 30, FontWeights.Bold);
-            Center(title, x0, mid + offset + 6, 11, FontWeights.Medium, 0.9);
+            Center(title, x0, mid + offset + 6, 11, FontWeights.SemiBold, 0.9);
             var tall = tight ? 38 : 48;
             g.Pill(new(rule, mid - tall / 2, 0.8, tall), 0.4, Paint.Brush(Paint.White, 0.25));
             var step = (w - rule - 16) / 7;
@@ -126,7 +126,7 @@ internal sealed class CalendarTile() : Tile("달력")
             {
                 var x = rule + 8 + (i + 0.5) * step;
                 if (i == today) g.Head(x, mid + offset, 25, 0.29);
-                Center(Days[i], x, mid - offset, 11, FontWeights.Medium, 0.86);
+                Center(Days[i], x, mid - offset, 11, FontWeights.SemiBold, 0.86);
                 Center($"{Day.AddDays(i - today).Day}", x, mid + offset, 13, i == today ? FontWeights.Bold : FontWeights.SemiBold);
             }
         }
@@ -134,13 +134,13 @@ internal sealed class CalendarTile() : Tile("달력")
         {
             var left = (w - 158) / 2;
             Center($"{Day.Day}", left + 41, mid - 8, 30, FontWeights.Bold);
-            Center(title, left + 41, mid + 20, 11, FontWeights.Medium, 0.86);
+            Center(title, left + 41, mid + 20, 11, FontWeights.SemiBold, 0.86);
             g.Pill(new(left + 80, mid - 24, 0.8, 48), 0.4, Paint.Brush(Paint.White, 0.24));
             for (var i = 1; i <= 3; i++)
             {
                 var d = Day.AddDays(i);
                 var y = mid + (i - 2) * 18;
-                Center(Days[(int)d.DayOfWeek], left + 103, y, 10, FontWeights.Medium, 0.78);
+                Center(Days[(int)d.DayOfWeek], left + 103, y, 10, FontWeights.SemiBold, 0.78);
                 Center($"{d.Day}", left + 131, y, 12, FontWeights.SemiBold);
             }
         }
@@ -165,7 +165,7 @@ internal sealed class TodoTile() : Tile("일정")
             var mid = h / 2;
             g.Draw(Icon.List, 32, mid, 24, false);
             g.Label("일정", 56, mid - (Mode == 0 ? 0 : 9), 14, FontWeights.SemiBold);
-            if (Mode > 0) g.Label(open.Count == 0 ? "모두 완료" : $"{open.Count}개 남음", 56, mid + 11, 11, FontWeights.Medium, alpha: 0.84);
+            if (Mode > 0) g.Label(open.Count == 0 ? "모두 완료" : $"{open.Count}개 남음", 56, mid + 11, 11, FontWeights.SemiBold, alpha: 0.84);
             return;
         }
         g.Label("일정", 16, 18, 14, FontWeights.Bold);
@@ -175,7 +175,7 @@ internal sealed class TodoTile() : Tile("일정")
         {
             g.Draw(Icon.List, w - 25, 18, 17, false);
             g.Draw(Icon.List, w / 2, center - 12, 27, false);
-            g.Label(Mode == 0 ? "목록 열기" : "일정 추가", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
+            g.Label(Mode == 0 ? "목록 열기" : "일정 추가", w / 2, center + 17, 13, FontWeights.SemiBold, align: TextAlignment.Center);
             return;
         }
         g.Label(open.Count > 999 ? "999+" : $"{open.Count}", w - 17, 18, open.Count > 99 ? 15 : 21, FontWeights.Bold, align: TextAlignment.Right);
@@ -184,7 +184,7 @@ internal sealed class TodoTile() : Tile("일정")
         {
             var done = open.Count == 0;
             g.Draw(done ? Icon.Check : Icon.List, w / 2, center - 12, 27, false, done ? 0xb3edd6 : Paint.White);
-            g.Label(done ? "모두 완료" : "남은 일정", w / 2, center + 17, 13, FontWeights.Medium, align: TextAlignment.Center);
+            g.Label(done ? "모두 완료" : "남은 일정", w / 2, center + 17, 13, FontWeights.SemiBold, align: TextAlignment.Center);
             return;
         }
         // Show as many different items as possible before wrapping longer titles.
@@ -198,11 +198,11 @@ internal sealed class TodoTile() : Tile("일정")
             var late = item.When?.Late(DateTime.Today) == true;
             var suffix = item.When?.Text(DateTime.Today) ?? "";
             // A narrow widget keeps room for the title and shows only the first day.
-            if (item.When is { Count: > 1 } dates && Paint.Text(suffix, 10.5, FontWeights.Medium, Paint.Brush(Paint.White)).Width > w - 124)
+            if (item.When is { Count: > 1 } dates && Paint.Text(suffix, 10.5, FontWeights.SemiBold, Paint.Brush(Paint.White)).Width > w - 124)
                 suffix = dates.Contains(DateTime.Today) || late ? suffix : TodoList.DueText(dates.First, DateTime.Today) + "~";
             var used = suffix.Length == 0 ? 0 : 6 + g.Label(
-                suffix, w - 15, y + 9, 10.5, FontWeights.Medium, late ? 0xffa7a0 : Paint.White, late ? 1 : 0.7, TextAlignment.Right);
-            var text = Paint.Text(item.Title, 12, FontWeights.Medium, Paint.Brush(Paint.White));
+                suffix, w - 15, y + 9, 10.5, FontWeights.SemiBold, late ? 0xffa7a0 : Paint.White, late ? 1 : 0.7, TextAlignment.Right);
+            var text = Paint.Text(item.Title, 12, FontWeights.SemiBold, Paint.Brush(Paint.White));
             var width = Math.Max(20, w - 34 - 14 - used);
             var wraps = spare > 0 && text.Width > width;
             if (wraps) spare--;
@@ -278,7 +278,7 @@ internal sealed class GardenTile() : Tile("GitHub 잔디")
         if (Garden is null)
         {
             g.Label(name, 39, head, 14, FontWeights.Bold, max: Math.Max(30, w - 16 - 39));
-            g.Label(Stale ? "Reconnecting…" : "Loading contributions…", 16, h * 0.6, 12, FontWeights.Medium);
+            g.Label(Stale ? "Reconnecting…" : "Loading contributions…", 16, h * 0.6, 12, FontWeights.SemiBold);
             g.Pop();
             return;
         }

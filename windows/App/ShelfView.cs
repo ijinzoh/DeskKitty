@@ -114,7 +114,6 @@ internal sealed class ShelfView : Tile
         var k = Unit;
         ground.Draw(g, Bounds, Ground.Round * Math.Min(1, k), 0.66);
         g.PushTransform(new ScaleTransform(k, k));
-        var icon = Shell.FolderIcon(128);
         if (Horizontal)
         {
             if (Entries.Count == 0) g.Label("＋  폴더 추가", Design.W / 2, Design.H / 2, 14, FontWeights.SemiBold, align: TextAlignment.Center);
@@ -124,7 +123,7 @@ internal sealed class ShelfView : Tile
                 var x = r.X + r.Width / 2;
                 if (i == hover) g.Pill(new(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), 16, Paint.Brush(Paint.White, 0.14));
                 var side = Math.Min(r.Width - 10, i == hover ? 58 : 54);
-                if (icon is not null) g.DrawImage(icon, new(x - side / 2, 38 - side / 2, side, side));
+                g.BlueFolder(new(x - side / 2, 38 - side / 2, side, side));
                 g.Label(Entries[i].Name, x, 77, 12, FontWeights.SemiBold, align: TextAlignment.Center, max: r.Width - 8);
             }
         }
@@ -135,8 +134,8 @@ internal sealed class ShelfView : Tile
             {
                 var r = Cell(i);
                 if (i == hover) g.Pill(new(10, r.Y + 1, 220, 51), 13, Paint.Brush(Paint.White, 0.12));
-                if (icon is not null) g.DrawImage(icon, new(18, r.Y + 6, 41, 41));
-                g.Label(Entries[i].Name, 69, r.Y + 26.5, 13, FontWeights.Medium, max: 130);
+                g.BlueFolder(new(18, r.Y + 6, 41, 41));
+                g.Label(Entries[i].Name, 69, r.Y + 26.5, 13, FontWeights.SemiBold, max: 130);
                 if (i != hover)
                 {
                     var arrow = Paint.Line(Paint.White, 0.58, 1.6, true);

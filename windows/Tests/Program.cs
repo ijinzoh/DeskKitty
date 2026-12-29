@@ -771,6 +771,16 @@ internal static class Program
         Require(At(150, 90) is { A: 255 } middle && middle.G > middle.R && middle.R > 255 * look.White - 60);
         Require(At(150, 145).A == 255 && At(100, 145).A < 80 && At(5, 5).A == 0 && At(51, 41).A < 80); // The tail, beside it, far away and a corner.
         for (var i = 0; i < image.Length; i += 4) Require(Math.Max(image[i], Math.Max(image[i + 1], image[i + 2])) <= image[i + 3]); // Colors include the opacity.
+        // Half open glass is as bright as closed glass once it lies on the same background, and closed at its edge.
+        int[] Laid(double through)
+        {
+            var glass = Liquid.Draw(behind, w, h, 0, 0, 1, new(50, 40, 200, 100), 15, null, 9, GlassLook.Night with { Color = 1, Through = through });
+            Require(glass[(90 * w + 150) * 4 + 3] < 255 == through > 0 && glass[(90 * w + 52) * 4 + 3] > 240);
+            for (var i = 0; i < glass.Length; i += 4) Require(Math.Max(glass[i], Math.Max(glass[i + 1], glass[i + 2])) <= glass[i + 3]);
+            var o = (90 * w + 150) * 4;
+            return [.. new[] { 0, 1, 2 }.Select(c => glass[o + c] + green[o + c] * (255 - glass[o + 3]) / 255)];
+        }
+        Require(Laid(0.6).Zip(Laid(0), (a, b) => Math.Abs(a - b)).Max() <= 2);
         // The parts of a bar fit together.
         var body = new Box(20, 40, 260, 80);
         var whole = Liquid.Draw(behind, w, h, 0, 0, 1, body, 24, null, 9, GlassLook.Bar);

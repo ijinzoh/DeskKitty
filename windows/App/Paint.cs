@@ -237,10 +237,32 @@ internal static class Icon
     public static void Head(this DrawingContext g, double x, double y, double height, double alpha) =>
         g.Draw(Cat, x, y - height * 0.07, height * 1.2, true, Paint.White, alpha);
 
+    private static readonly Geometry FolderBack = Shape("M6,25 A7,7 0 0 1 13,18 H33 C36,18 38,19 40,21 L44,25 H87 A7,7 0 0 1 94,32 V78 A7,7 0 0 1 87,85 H13 A7,7 0 0 1 6,78 Z");
+    private static readonly Brush FolderDark = Down(0x46a9dd, 0x3793c8), FolderLight = Down(0x84d3fa, 0x4aafe6);
+
+    private static Brush Down(int top, int bottom)
+    {
+        static Color Of(int hex) => Color.FromRgb((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex);
+        var brush = new LinearGradientBrush(Of(top), Of(bottom), 90);
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>The blue folder of the Mac widget, in a square.</summary>
+    public static void BlueFolder(this DrawingContext g, Rect r)
+    {
+        g.PushTransform(new MatrixTransform(r.Width / 100, 0, 0, r.Height / 100, r.X, r.Y));
+        g.DrawGeometry(FolderDark, null, FolderBack);
+        g.Pill(new(6, 32, 88, 53), 7, FolderLight);
+        g.Pill(new(9, 32.4, 82, 1.4), 0.7, Paint.Brush(Paint.White, 0.35));
+        g.Pop();
+    }
+
     /// <summary>Weather symbol centered on a point.</summary>
     public static void Weather(this DrawingContext g, Sky sky, bool day, double x, double y, double size)
     {
         const int warm = 0xffe3a3, pale = 0xdfe6ff, blue = 0x9be1ff;
+        var cloud = Paint.White;
         g.PushTransform(new MatrixTransform(size / 24, 0, 0, size / 24, x - size / 2, y - size / 2));
         void Sun(double cx, double cy, double r)
         {
@@ -261,7 +283,7 @@ internal static class Icon
         void Cloud(double dx, double dy, double k)
         {
             g.PushTransform(new MatrixTransform(k, 0, 0, k, dx, dy));
-            g.DrawGeometry(Paint.Brush(Paint.White), null, CloudShape);
+            g.DrawGeometry(Paint.Brush(cloud), null, CloudShape);
             g.Pop();
         }
         void Drops(int hex, double length, params double[] xs)
@@ -274,6 +296,7 @@ internal static class Icon
             case Sky.Clear: Moon(11.4, 12.6, 8.4); break;
             case Sky.Partly:
                 if (day) Sun(15.8, 7.6, 3.6); else Moon(16.6, 7.8, 5.6);
+                cloud = day ? warm : pale; // One color for the whole symbol, as on the Mac.
                 Cloud(-1.2, 3.4, 0.9);
                 break;
             case Sky.Fog:

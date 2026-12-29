@@ -69,13 +69,6 @@ internal static class Shell
 
     private static readonly Dictionary<(string, int), ImageSource?> Icons = [];
 
-    /// <summary>A plain folder icon, taken from the app's own data folder.</summary>
-    public static ImageSource? FolderIcon(int size)
-    {
-        Directory.CreateDirectory(Store.Folder);
-        return Icon(Store.Folder, size);
-    }
-
     public static ImageSource? Icon(string path, int size)
     {
         if (Icons.TryGetValue((path, size), out var known)) return known;

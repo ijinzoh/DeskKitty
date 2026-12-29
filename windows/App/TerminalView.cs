@@ -27,7 +27,7 @@ internal sealed class TerminalView : Decorator
         IsReadOnly = true, FontFamily = Paint.Mono, FontSize = 12.5, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = false,
     };
     private readonly Paragraph lines = new() { Margin = new(0) };
-    private readonly TextBlock title = Note(12, FontWeights.SemiBold), status = Note(11, FontWeights.Medium), hint = Note(11, FontWeights.Medium);
+    private readonly TextBlock title = Note(12, FontWeights.SemiBold), status = Note(11, FontWeights.SemiBold), hint = Note(11, FontWeights.SemiBold);
     private readonly TextBlock placeholder = Note(12.5, FontWeights.Normal);
     private readonly Ellipse light = new() { Width = 6, Height = 6, Margin = new(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly IconButton launch, add, reset, erase, zoom, close, run;
