@@ -222,8 +222,8 @@ internal sealed class TopBar : Tile
             x -= width + 2 * Pad;
             next.Add(new(kind, new(x, 0, width + 2 * Pad, High), text, name));
         }
-        var date = now.ToString("M월 d일 (ddd) tt h:mm", Korean);
-        Add(Kind.Date, Wide(date), date, now.ToString("M월 d일 dddd", Korean) + ", 알림과 달력");
+        var time = now.ToString("tt h:mm", Korean); // The date is in the calendar widget and in what it opens.
+        Add(Kind.Date, Wide(time), time, now.ToString("M월 d일 dddd", Korean) + ", 알림과 달력");
         Add(Kind.Controls, Size, "", "제어 센터");
         // How full it is can be seen. The number is in the window that it opens.
         if (status.Battery is { } b) Add(Kind.Battery, 26, "", $"배터리 {b * 100:0}%" + (status.Charging ? ", 전원 연결됨" : ""));

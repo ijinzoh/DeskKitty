@@ -2033,7 +2033,7 @@ internal static class Suite
             Native.SetForegroundWindow(window);
             Wait(0.6);
         }
-        Opens("the date", () => Press(TopBar.Kind.Date));
+        Opens("the clock", () => Press(TopBar.Kind.Date));
         Opens("the Windows logo", () => Press(TopBar.Kind.Start));
         Opens("quick settings", () =>
         {
