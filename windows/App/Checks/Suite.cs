@@ -1928,7 +1928,8 @@ internal static class Suite
             return;
         }
         SetCursorPos(900, 300);
-        var row = bar.Parts.OrderBy(p => p.Area.X).ToList();
+        Check(Part(TopBar.Kind.Start) is { Area.X: 8 }, "the Windows logo is at the left end");
+        var row = bar.Parts.Where(p => p.Kind != TopBar.Kind.Start).OrderBy(p => p.Area.X).ToList();
         Check(row.Select(p => p.Kind).SequenceEqual(row.Select(p => p.Kind).OrderBy(k => k)), "the order of the Mac");
         Check(row.Zip(row.Skip(1), (a, b) => Math.Abs(b.Area.X - a.Area.Right)).All(d => d < 0.1), "the same room between all items");
         Check(Part(TopBar.Kind.Date) is { } date && Math.Abs(date.Area.Right - f.W + 8) < 0.1 && Part(TopBar.Kind.Controls) is not null && Part(TopBar.Kind.Sound) is not null, "the clock is at the right end");
@@ -2033,6 +2034,7 @@ internal static class Suite
             Wait(0.6);
         }
         Opens("the date", () => Press(TopBar.Kind.Date));
+        Opens("the Windows logo", () => Press(TopBar.Kind.Start));
         Opens("quick settings", () =>
         {
             Press(TopBar.Kind.Controls);

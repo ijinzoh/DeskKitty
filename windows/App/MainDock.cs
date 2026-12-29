@@ -100,7 +100,7 @@ internal sealed class MainDock
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
         corner = new(status) { Options = (over, at) => menu = Menus.OpenAbove(over, at, Scene(over.Window.Frame.X + at.X, over.Window.Frame.Y + at.Y, over.Clean), [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)]) };
-        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)] };
+        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)], StartOptions = StartMenu };
         list = new()
         {
             Choose = h => { Dismiss(); Apps.Show(h); },
