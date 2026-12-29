@@ -511,7 +511,7 @@ internal static class Program
         foreach (var json in new[] { "{\"Items\":[{\"Title\":\"장보기\"}]}", "{\"Items\":[{\"Title\":\"장보기\"}],\"Groups\":null}" })
         {
             var old = Json.Read<TodoList>(json)!;
-            Require(!old.Grouped && old.Open.Single().Title == "장보기" && old.Today(today).Single().Group is null);
+            Require(!old.Grouped && old.Open.Single().Title == "장보기" && old.Today(old.Items[0].Created).Single().Group is null);
         }
         var list = new TodoList();
         Require(list.Today(today).Count == 0);
@@ -525,11 +525,11 @@ internal static class Program
         var first = list.Add("과제 제출", null, study)!;
         var second = list.Add("일지 제출", null, study)!;
         var third = list.Add("발표", today, study)!;
+        foreach (var each in list.Items) each.Created = today.AddHours(9);
         var sections = list.Today(today);
         Require(sections.Select(s => s.Group).SequenceEqual([study, dive, null]) && sections[1].Items.Count == 0 && sections[2].Items.Single() == loose);
         Require(sections[0].Items.SequenceEqual([first, second, third]));
         // Everything stays on the day it was written, and the next day starts empty.
-        foreach (var each in list.Items) each.Created = today.AddHours(9);
         first.Done = today.AddHours(23.9);
         Require(list.Today(today)[0].Items.SequenceEqual([first, second, third]) && list.FinishedBefore(today).Count == 0);
         Require(list.Today(today.AddDays(1)).All(s => s.Items.Count == 0) && list.FinishedBefore(today.AddDays(1)).Single() == first);
