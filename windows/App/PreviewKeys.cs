@@ -16,14 +16,14 @@ internal sealed class PreviewKeys(DockFiles files)
 
     private readonly HashSet<byte> held = [];
     private readonly DispatcherTimer follow = new() { Interval = TimeSpan.FromMilliseconds(140) };
-    private readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer settle = new();
     private Native.WinEvent? called;
     private HwndSource? window;
     private nint fronts, focuses, front, source;
     private uint watched;
     private From from;
     private bool asking;
-    private int missing;
+    private int missing, looks;
 
     public void Apply(bool on)
     {
@@ -48,8 +48,8 @@ internal sealed class PreviewKeys(DockFiles files)
             {
                 // Windows can still name the window before it when asked now, so it is only asked a moment later.
                 front = changed;
-                settle.Stop();
-                settle.Start();
+                looks = 0;
+                Again();
             }
             Look();
         };
@@ -79,10 +79,24 @@ internal sealed class PreviewKeys(DockFiles files)
         window = null;
     }
 
+    /// <summary>Looks again after 0.25, 0.5, 1 and 2 seconds.</summary>
+    private void Again()
+    {
+        settle.Stop();
+        settle.Interval = TimeSpan.FromMilliseconds(250 << looks);
+        settle.Start();
+    }
+
+    /// <summary>
+    /// A busy computer needs a moment until the new window really is in front and its list has the keyboard, and
+    /// Windows does not call again then.
+    /// </summary>
     private void Settled(object? sender, EventArgs e)
     {
         settle.Stop();
-        front = Native.GetForegroundWindow();
+        var now = Native.GetForegroundWindow();
+        if ((now != front || (ExplorerView.Is(now) && ExplorerView.List(now) == 0)) && ++looks < 4) Again();
+        else front = now;
         Look();
     }
 
