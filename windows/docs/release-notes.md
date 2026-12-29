@@ -1,6 +1,10 @@
-DeskKitty를 Windows에서 쓰는 스물네 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 스물다섯 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**상단 바의 배터리에서 색을 뺐습니다.** 초록색과 붉은색 없이 와이파이, 소리 아이콘과 같은 색으로 나옵니다. 충전 중일 때 나오는 번개는 그대로입니다.
+
+## 미리보기 24에서 바뀐 점
 
 **Dock을 켜면 화면 맨 위에 상단 바가 함께 나옵니다.** 작업 표시줄에 있던 와이파이, 소리, 배터리와 시계를 맥의 메뉴 막대처럼 모았습니다.
 

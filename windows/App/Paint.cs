@@ -205,7 +205,7 @@ internal static class Icon
         g.Draw(Knob, x, y, size, true, hex);
     }
 
-    /// <summary>26 units wide. Red when it is almost empty, and with a bolt while the power is connected.</summary>
+    /// <summary>26 units wide, with a bolt while the power is connected. No color, like the other icons.</summary>
     public static void Battery(this DrawingContext g, double x, double y, double wide, double level, bool power, int hex)
     {
         var k = wide / 26;
@@ -213,8 +213,7 @@ internal static class Icon
         g.DrawRoundedRectangle(null, Paint.Line(hex, 0.55, 1.2), new(0.6, 0.6, 22.8, 11.3), 3.6, 3.6);
         g.DrawGeometry(Paint.Brush(hex, 0.6), null, Pole);
         var fill = new RectangleGeometry(new(2.3, 2.3, Math.Max(2, 19.4 * Math.Min(1, level)), 7.9), 2.1, 2.1);
-        var low = level <= 0.2 && !power;
-        g.DrawGeometry(Paint.Brush(!low ? hex : hex == Paint.White ? 0xff9c94 : 0xb3261e), null, power ? new CombinedGeometry(GeometryCombineMode.Exclude, fill, AroundBolt) : fill);
+        g.DrawGeometry(Paint.Brush(hex), null, power ? new CombinedGeometry(GeometryCombineMode.Exclude, fill, AroundBolt) : fill);
         if (power) g.DrawGeometry(Paint.Brush(hex), null, Bolt);
         g.Pop();
     }

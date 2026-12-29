@@ -264,9 +264,9 @@ internal sealed class ControlPanel : Tile
                     var low = r.Height <= Line; // One line, when it has the whole width.
                     var middle = new Point(r.X + Inside + 20, r.Y + Inside + 20);
                     var live = card == Card.Network && status.Network != Link.None;
-                    g.DrawEllipse(Paint.Brush(live ? Blue : card == Card.Network || dark ? ink : 0x0f6a30, live ? 1 : 0.16), null, middle, 20, 20);
+                    g.DrawEllipse(Paint.Brush(live ? Blue : ink, live ? 1 : 0.16), null, middle, 20, 20);
                     if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 22, live ? Paint.White : ink);
-                    else g.Battery(middle.X, middle.Y, 24, status.Battery ?? 0, status.Charging, dark ? 0x8ff0ad : 0x0f6a30);
+                    else g.Battery(middle.X, middle.Y, 24, status.Battery ?? 0, status.Charging, ink);
                     var (tx, ty) = low ? (middle.X + 20 + 16, r.Y + Inside + 10) : (r.X + Inside, r.Y + Inside + 58);
                     g.Label(Title(card), tx, ty, 14, FontWeights.SemiBold, ink);
                     g.Label(Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink, max: r.Right - Inside - tx);
