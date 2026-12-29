@@ -23,8 +23,9 @@ public sealed record Scenery(byte[] Clear, byte[] Soft, int W, int H, double X, 
 /// <param name="Tone">What <paramref name="White"/> mixes in: 255 is white, less is dark glass.</param>
 /// <param name="Through">How much of the real background is seen through the flat middle, sharp and without a copy.</param>
 /// <param name="Even">How much of the light on the edge does not depend on the direction the edge faces.</param>
+/// <param name="Depth">The strength of the narrow shade inside the rim, which makes the glass look thick.</param>
 public sealed record GlassLook(double Edge, double Bend, double White, double Color, double Shadow, double Rim,
-    double Sharp = 0.55, double Split = 0, double Tone = 255, double Through = 0, double Even = 0.3)
+    double Sharp = 0.55, double Split = 0, double Tone = 255, double Through = 0, double Even = 0.3, double Depth = 0)
 {
     /// <summary>Nearly clear, for the bar.</summary>
     public static readonly GlassLook Bar = new(16, 26, 0.2, 1.3, 0.2, 0.9);
@@ -42,12 +43,12 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine
     /// line of light, and through the flat middle the wallpaper itself is seen.
     /// </summary>
-    public static readonly GlassLook Card = new(14, 8, 0.15, 1, 0, 0.8, 1, 0, 0, 1, 0.65);
+    public static readonly GlassLook Card = new(14, 8, 0.08, 1, 0, 0.74, 1, 0, 0, 1, 0.65, 0.75);
 
     /// <summary>How dark clear glass has to be for white text, and no darker, where the background has this brightness.</summary>
     /// <param name="strength">1 for the usual glass. The user can choose more or less for the clock.</param>
     public static double Cover(double light, double strength) =>
-        Math.Min(0.75, Math.Clamp(1 - 0.58 / Math.Max(0.01, light), 0.15, 0.42) * strength);
+        Math.Min(0.75, Math.Clamp(1 - 0.66 / Math.Max(0.01, light), 0.08, 0.36) * strength);
 
     /// <summary>The brightness of the glass on a background of brightness <paramref name="light"/>, from 0 to 1.</summary>
     public double Seen(double light) => light * (1 - White) + White * Tone / 255;
@@ -170,6 +171,7 @@ public static class Liquid
                 var shine = look.Rim * (line * (look.Even + (1 - look.Even) * Math.Pow(Math.Abs(facing), 2.2) * (facing > 0 ? 1 : 0.75)) + 0.16 * curve * curve * Math.Max(0, facing));
                 shine = Math.Clamp(shine, 0, 1);
                 var shade = 1 - 0.1 * curve * curve * Math.Max(0, -facing);
+                if (look.Depth > 0) shade *= 1 - look.Depth / (1 + Math.Exp(-0.7 * d));
                 // The curved edge is not open, or what it bends would be seen twice.
                 var clear = look.Through * (1 - Math.Min(1, curve * look.Sharp * 6));
                 var open = clear * (1 - white) * (1 - shine);

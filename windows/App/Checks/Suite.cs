@@ -271,7 +271,7 @@ internal static class Suite
         var before = registry?.GetValue("WallPaper") as string ?? "";
         Ground.Times.Clear();
         Wallpaper("white-wallpaper", g => g.DrawRectangle(Brushes.White, null, new(0, 0, 1600, 900)));
-        foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.59, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
+        foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.67, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
         Screen("02-glass-white");
         Wallpaper("colorful-wallpaper", g =>
         {
@@ -1637,7 +1637,8 @@ internal static class Suite
 
             // Another window, and the switch in the menu.
             Key(0x20);
-            Check(PreviewWindow.Shown == first);
+            Wait(3, () => PreviewWindow.Shown == first);
+            Check(PreviewWindow.Shown == first, $"open again after a name was written: {PreviewWindow.Shown}");
             WithApplication(_ => Check(PreviewWindow.Shown is null && kitty.PreviewKeys.Held == "", $"another application closes it, {kitty.PreviewKeys.Held}"));
             Native.SetForegroundWindow(window);
             Wait(5, () => kitty.PreviewKeys.Held == "32");

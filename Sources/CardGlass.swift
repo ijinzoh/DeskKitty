@@ -37,6 +37,8 @@ final class CardGlass: NSView {
     private let clip = NSView()
     private let blur: NSVisualEffectView?
     private let rim = CAGradientLayer(), ring = CAShapeLayer()
+    /// The narrow shade inside the rim, which makes the glass look thick.
+    private let depth = CAShapeLayer()
 
     /// The shade keeps white text readable on a bright wallpaper.
     var strength: CGFloat = 0.57 {
@@ -50,7 +52,7 @@ final class CardGlass: NSView {
 
     /// Dark enough for white text, and no darker than that.
     static func cover(_ light: CGFloat?, _ strength: CGFloat) -> CGFloat {
-        let need = light.map { min(0.42, max(0.15, 1 - 0.58 / max(0.01, $0))) } ?? 0.27
+        let need = light.map { min(0.36, max(0.08, 1 - 0.66 / max(0.01, $0))) } ?? 0.2
         return min(0.75, need * strength / 0.57)
     }
 
@@ -101,7 +103,7 @@ final class CardGlass: NSView {
             clip.addSubview(drop)
             clip.addSubview(shade)
             // Light from above, which also leaves at the bottom.
-            let light = Self.sharp ? [0.7, 0.42, 0.36, 0.6] : [0.8, 0.36, 0.28, 0.64]
+            let light = Self.sharp ? [0.68, 0.36, 0.32, 0.6] : [0.8, 0.36, 0.28, 0.64]
             rim.colors = light.map { color(0xffffff, $0).cgColor }
             rim.locations = [0, 0.35, 0.65, 1]
             rim.startPoint = P(x: 0.3, y: 1)
@@ -112,6 +114,16 @@ final class CardGlass: NSView {
             ring.strokeColor = .black
             ring.lineWidth = Self.sharp ? 0.75 : 1.1
             clip.layer!.addSublayer(rim)
+            if Self.sharp {
+                // It lies around the card. Only its shadow reaches inside.
+                depth.fillRule = .evenOdd
+                depth.fillColor = .black
+                depth.shadowOpacity = 0.75
+                depth.shadowRadius = 3
+                depth.shadowOffset = .zero
+                depth.zPosition = 0.5
+                clip.layer!.addSublayer(depth)
+            }
         }
         if let blur {
             blur.material = .hudWindow
@@ -216,7 +228,12 @@ final class CardGlass: NSView {
             let line = clip.bounds.insetBy(dx: half, dy: half)
             let bend = max(0, min(round, line.width / 2, line.height / 2) - half)
             ring.path = CGPath(roundedRect: line, cornerWidth: bend, cornerHeight: bend, transform: nil)
-            if !Self.sharp {
+            if Self.sharp {
+                let around = CGMutablePath()
+                around.addRect(clip.bounds.insetBy(dx: -20, dy: -20))
+                around.addRoundedRect(in: clip.bounds, cornerWidth: round, cornerHeight: round)
+                depth.path = around
+            } else {
                 let hole = drop.layer?.mask ?? CALayer()
                 hole.contents = Self.edge(round)
                 hole.contentsScale = 2
