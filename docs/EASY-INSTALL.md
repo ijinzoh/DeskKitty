@@ -19,7 +19,7 @@
 
 **1. 파일을 받습니다.** 누르면 다운로드가 바로 시작됩니다.
 
-**👉 [Windows용 DeskKitty 받기](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.28/DeskKitty-Windows-Setup.exe)**
+**👉 [Windows용 DeskKitty 받기](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.29/DeskKitty-Windows-Setup.exe)**
 
 <details>
 <summary><strong>‘일반적으로 다운로드되지 않습니다’라고 나올 때</strong></summary>
@@ -75,8 +75,8 @@ Windows에서 Codex를 쓰고 있다면 아래 내용을 복사해서 붙여 넣
 내 Windows PC에 DeskKitty를 설치해 줘.
 
 1. 아래 두 파일을 받아 줘. 다른 사이트에서 받지 마.
-   https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.28/DeskKitty-Windows-Setup.exe
-   https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.28/SHA256SUMS
+   https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.29/DeskKitty-Windows-Setup.exe
+   https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.29/SHA256SUMS
 2. 설치 파일의 SHA-256 값이 SHA256SUMS에 적힌 값과 같은지 확인해 줘. 다르면 실행하지 말고 멈춰.
 3. 값이 같으면 설치 파일을 실행해 줘. 관리자 권한은 필요 없어. 설치 창의 버튼은 내가 누를게.
 4. Windows 보안 기능을 끄거나 경고를 우회하지 마. 막히면 멈추고 어떤 경고가 나왔는지 알려 줘.
@@ -102,7 +102,7 @@ Windows에서 Codex를 쓰고 있다면 아래 내용을 복사해서 붙여 넣
 | 컴퓨터를 켤 때 자동으로 띄우기 | **더 보기 → Windows 시작 시 실행** |
 | 앱 끄기 | **더 보기 → DeskKitty 종료** |
 
-위젯을 모두 꺼서 누를 곳이 없으면 화면 오른쪽 아래 **∧**를 누르고 **고양이 그림**을 누르세요. 앱을 끈 뒤 다시 켜려면 **시작** 버튼을 누르고 `DeskKitty`를 검색합니다.
+위젯을 모두 꺼서 누를 곳이 없으면 화면 오른쪽 위 **∧**를 누르고 **고양이 그림**을 누르세요. 작업 표시줄을 쓰고 있다면 **∧**가 오른쪽 아래에 있습니다. 앱을 끈 뒤 다시 켜려면 **시작** 버튼을 누르고 `DeskKitty`를 검색합니다.
 
 </details>
 
@@ -111,7 +111,7 @@ Windows에서 Codex를 쓰고 있다면 아래 내용을 복사해서 붙여 넣
 
 설치하지 않고 압축 파일로 바로 실행할 수 있습니다. 스마트 앱 컨트롤이 막은 PC에서는 이 방법도 막힐 수 있습니다.
 
-1. [압축 파일 받기](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.28/DeskKitty-Windows.zip)를 누릅니다.
+1. [압축 파일 받기](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.29/DeskKitty-Windows.zip)를 누릅니다.
 2. 받은 파일을 마우스 오른쪽 버튼으로 누르고 **압축 풀기**를 누릅니다. 압축을 풀지 않고 열면 실행되지 않을 수 있습니다.
 3. 새로 생긴 폴더에서 고양이 그림의 **DeskKitty**를 두 번 누릅니다. 파란 창이 나오면 **추가 정보 → 실행**을 누릅니다.
 
