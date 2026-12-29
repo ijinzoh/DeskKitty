@@ -80,7 +80,7 @@ internal sealed class TerminalView : Decorator
         prompt.ColumnDefinitions.Add(new());
         prompt.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         prompt.Children.Add(new TextBlock { Text = "❯", Foreground = Paint.Brush(Blue), FontSize = 13, FontWeight = FontWeights.Bold, FontFamily = Paint.Mono });
-        placeholder.Text = "명령어 입력";
+        placeholder.Text = "Enter a command";
         placeholder.FontFamily = Paint.Mono;
         placeholder.IsHitTestVisible = false;
         placeholder.VerticalAlignment = VerticalAlignment.Top;
@@ -103,7 +103,7 @@ internal sealed class TerminalView : Decorator
         var back = new Backdrop { Child = layout };
         Child = back;
 
-        AutomationProperties.SetName(input, "명령어 입력");
+        AutomationProperties.SetName(input, "Enter a command");
         AutomationProperties.SetName(log, "실행 결과");
         input.TextChanged += (_, _) => placeholder.Visibility = input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         input.PreviewKeyDown += InputKey;

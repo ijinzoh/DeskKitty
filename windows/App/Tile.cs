@@ -234,7 +234,7 @@ internal sealed class MonitorTile() : Tile("시스템 모니터")
         g.PushTransform(new ScaleTransform(k, k));
         double w = ActualWidth / k, h = ActualHeight / k, band = (h - 18) / 3;
         // Only the memory pressure has a color, so that a change stands out.
-        (string, double?)[] rows = [("CPU", Load.Cpu), ("메모리", Load.Memory?.Percent), ("저장 공간", Load.Disk)];
+        (string, double?)[] rows = [("CPU", Load.Cpu), ("Memory", Load.Memory?.Percent), ("Storage", Load.Disk)];
         for (var i = 0; i < 3; i++)
         {
             var (name, value) = rows[i];
@@ -278,15 +278,15 @@ internal sealed class GardenTile() : Tile("GitHub 잔디")
         if (Garden is null)
         {
             g.Label(name, 39, head, 14, FontWeights.Bold, max: Math.Max(30, w - 16 - 39));
-            g.Label(Stale ? "다시 연결하는 중…" : "기여 기록을 불러오는 중…", 16, h * 0.6, 12, FontWeights.Medium);
+            g.Label(Stale ? "Reconnecting…" : "Loading contributions…", 16, h * 0.6, 12, FontWeights.Medium);
             g.Pop();
             return;
         }
         int? count = Garden.Days.TryGetValue(Garden.Key(Today), out var today) ? today.Count : null;
-        var caption = Stale ? "저장된 기록" : count is { } n ? $"오늘 {n:N0}회 기여" : "";
+        var caption = Stale ? "Cached activity" : count is { } n ? $"{n:N0} {(n == 1 ? "contribution" : "contributions")}" : "";
         var room = Math.Max(40, w - 16 - 39 - (caption == "" ? 0 : 12));
-        if (!Stale && count is { } some && Paint.Wide(name, 14, FontWeights.Bold) + Paint.Wide(caption, 12, FontWeights.SemiBold) > room)
-            caption = $"{some:N0}회";
+        if (caption != "" && Paint.Wide(name, 14, FontWeights.Bold) + Paint.Wide(caption, 12, FontWeights.SemiBold) > room)
+            caption = Stale ? "Cached" : $"{count:N0} today";
         var side = Paint.Wide(caption, 12, FontWeights.SemiBold);
         var title = g.Label(name, 39, head, 14, FontWeights.Bold, max: Math.Max(room * 0.5, room - side));
         if (caption != "")
