@@ -195,10 +195,10 @@ internal static class Icon
         if (link == Link.None) g.Draw(Slash, x, y, size, false, hex, stroke: 2.3);
     }
 
-    public static void Volume(this DrawingContext g, bool muted, double x, double y, double size, int hex)
+    public static void Volume(this DrawingContext g, bool muted, double x, double y, double size, int hex, bool waves = true)
     {
         Solid(g, Speaker, x, y, size, hex, round: 1.6);
-        g.Draw(muted ? Silent : Loud, x, y, size, false, hex, stroke: 2.1);
+        if (muted || waves) g.Draw(muted ? Silent : Loud, x, y, size, false, hex, stroke: 2.1);
     }
 
     public static void Switches(this DrawingContext g, double x, double y, double size, int hex)

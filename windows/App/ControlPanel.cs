@@ -21,7 +21,9 @@ internal sealed class ControlPanel : Tile
 {
     public enum View { All, Network, Sound, Battery }
     public enum Card { Network, Battery, Brightness, Sound, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings }
-    private const double Wide = 320, Gap = 8, Inside = 16, Line = 40 + 2 * Inside, Slider = 84, Button = 48, Round = 20, Shade = Bubble.Shade;
+    /// <summary>The sizes of the Control Center of macOS, measured on a Mac.</summary>
+    public const double Wide = 292;
+    private const double Gap = 8, Inside = 13, High = 62, Button = 30, Round = 20, Shade = Bubble.Shade;
     private const int Blue = 0x0071e3;
 
     private readonly WidgetWindow window;
@@ -150,38 +152,45 @@ internal sealed class ControlPanel : Tile
     {
         var next = new List<(Card, Rect)>();
         double x = Shade, y = Shade;
-        void Add(Card card, double height)
+        void Add(Card card)
         {
-            next.Add((card, new(x, y, Wide, height)));
-            y += height + Gap;
+            next.Add((card, new(x, y, Wide, High)));
+            y += High + Gap;
+        }
+        void Buttons(params Card[] those)
+        {
+            var wide = those.Select(c => Math.Ceiling(Paint.Text(Title(c), 12, FontWeights.SemiBold, Paint.Brush(0)).Width) + 28).ToArray();
+            var at = x + (Wide - wide.Sum() - Gap * (wide.Length - 1)) / 2;
+            for (var i = 0; i < wide.Length; at += wide[i++] + Gap) next.Add((those[i], new(Math.Round(at), y, wide[i], Button)));
+            y += Button + Gap;
         }
         switch (Shown)
         {
             case View.Network:
-                Add(Card.Network, Line);
-                if (status.Network != Link.Wired) Add(Card.Networks, Button);
-                Add(Card.NetworkSettings, Button);
+                Add(Card.Network);
+                if (status.Network != Link.Wired) Buttons(Card.Networks, Card.NetworkSettings);
+                else Buttons(Card.NetworkSettings);
                 break;
             case View.Sound:
-                if (volume is not null) Add(Card.Sound, Slider);
-                Add(Card.SoundSettings, Button);
+                if (volume is not null) Add(Card.Sound);
+                Buttons(Card.SoundSettings);
                 break;
             case View.Battery:
-                Add(Card.Battery, Line);
-                Add(Card.BatterySettings, Button);
+                Add(Card.Battery);
+                Buttons(Card.BatterySettings);
                 break;
             default:
-                if (status.Battery is null) Add(Card.Network, Line);
+                if (status.Battery is null) Add(Card.Network);
                 else
                 {
                     const double half = (Wide - Gap) / 2;
-                    next.Add((Card.Network, new(x, y, half, Line)));
-                    next.Add((Card.Battery, new(x + half + Gap, y, half, Line)));
-                    y += Line + Gap;
+                    next.Add((Card.Network, new(x, y, half, High)));
+                    next.Add((Card.Battery, new(x + half + Gap, y, half, High)));
+                    y += High + Gap;
                 }
-                if (brightness is not null) Add(Card.Brightness, Slider);
-                if (volume is not null) Add(Card.Sound, Slider);
-                Add(Card.Quick, Button);
+                if (brightness is not null) Add(Card.Brightness);
+                if (volume is not null) Add(Card.Sound);
+                Buttons(Card.Quick);
                 break;
         }
         y -= Gap;
@@ -235,8 +244,8 @@ internal sealed class ControlPanel : Tile
     /// <summary>In its own window the network or the battery is only told, and buttons follow.</summary>
     private bool Usable(Card card) => Simple(card) || (Shown == View.All && Value(card) is null);
 
-    /// <summary>Where the middle of the knob moves.</summary>
-    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 28 + 18, r.Right - Inside - 18, r.Y + 56);
+    /// <summary>The line between the two icons of a slider.</summary>
+    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 24, r.Right - Inside - 28, r.Y + 42);
 
     protected override void OnRender(DrawingContext g)
     {
@@ -245,8 +254,9 @@ internal sealed class ControlPanel : Tile
         {
             var (card, r) = cards[i];
             if (!panes.TryGetValue(card, out var pane)) panes[card] = pane = new();
-            pane.Draw(g, behind, new(x, y), screen.Scale, r, Round, null, look, Rect.Inflate(r, Shade, Shade));
-            if (i == hover && Usable(card)) g.Pill(r, Round, Paint.Brush(Paint.White, 0.1));
+            var round = Math.Min(Round, r.Height / 2);
+            pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, look, Rect.Inflate(r, Shade, Shade));
+            if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(Paint.White, 0.1));
         }
         OnGlass(Write);
     }
@@ -259,33 +269,43 @@ internal sealed class ControlPanel : Tile
             switch (card)
             {
                 case Card.Network or Card.Battery:
-                    var half = r.Width < Wide;
-                    var middle = new Point(r.X + Inside + 20, r.Y + Inside + 20);
+                    var middle = new Point(r.X + Inside + 18, r.Y + r.Height / 2);
                     var live = card == Card.Network && status.Network != Link.None;
-                    g.DrawEllipse(Paint.Brush(live ? Blue : ink, live ? 1 : 0.16), null, middle, 20, 20);
-                    if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 22, live ? Paint.White : ink);
-                    else g.Battery(middle.X, middle.Y, 24, status.Battery ?? 0, status.Charging, ink);
-                    double tx = middle.X + 20 + (half ? 8 : 16), ty = r.Y + Inside + 10;
-                    g.Label(Title(card), tx, ty, 14, FontWeights.SemiBold, ink);
+                    g.DrawEllipse(Paint.Brush(live ? Blue : ink, live ? 1 : 0.16), null, middle, 18, 18);
+                    if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 20, live ? Paint.White : ink);
+                    else g.Battery(middle.X, middle.Y, 22, status.Battery ?? 0, status.Charging, ink);
+                    var tx = middle.X + 18 + 8;
+                    g.Label(Title(card), tx, middle.Y - 8, 13, FontWeights.SemiBold, ink);
                     // In half the width there is only room for the number. The flash in the battery tells the rest.
-                    g.Label(half && card == Card.Battery ? $"{status.Battery * 100:0}%" : Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink, max: r.Right - (half ? 8 : Inside) - tx);
+                    g.Label(r.Width < Wide && card == Card.Battery ? $"{status.Battery * 100:0}%" : Detail(card), tx, middle.Y + 9, 12, FontWeights.Normal, ink, max: r.Right - 8 - tx);
                     break;
                 case >= Card.Quick:
-                    g.Label(Title(card), r.X + Inside, r.Y + r.Height / 2, 14, FontWeights.SemiBold, ink);
-                    g.Draw(Icon.Right, r.Right - Inside - 8, r.Y + r.Height / 2, 16, false, ink, stroke: 2.4);
+                    g.Label(Title(card), r.X + r.Width / 2, r.Y + r.Height / 2, 12, FontWeights.SemiBold, ink, align: TextAlignment.Center);
                     break;
                 default:
                     var value = Value(card) ?? 0;
-                    g.Label(Title(card), r.X + Inside, r.Y + Inside + 10, 14, FontWeights.SemiBold, ink);
-                    g.Label(Detail(card), r.Right - Inside, r.Y + Inside + 10, 14, FontWeights.Normal, ink, align: TextAlignment.Right);
+                    var used = held == card || (held is null && hover >= 0 && hover < cards.Count && cards[hover].Card == card);
+                    g.Label(Title(card), r.X + Inside, r.Y + 19, 13, FontWeights.SemiBold, ink);
                     var (from, to, line) = Track(r);
-                    if (card == Card.Sound) g.Volume(value < 0.005, r.X + Inside + 10, line, 20, ink);
-                    else g.Draw(Icon.Sun, r.X + Inside + 10, line, 20, false, ink, stroke: 2.1);
-                    var knob = from + (to - from) * value;
-                    g.Pill(new(from - 18, line - 4, to - from + 36, 8), 4, Paint.Brush(ink, 0.28));
-                    g.Pill(new(from - 18, line - 4, knob - from + 18, 8), 4, Paint.Brush(ink));
-                    for (var s = 3; s > 0; s--) g.Pill(new(knob - 18 - s * 0.6, line - 12 + 0.6, 36 + s * 1.2, 24 + s * 0.9), 12 + s * 0.6, Paint.Brush(0x001030, 0.07));
-                    g.Pill(new(knob - 18, line - 12, 36, 24), 12, Knob, Paint.Line(0x001030, 0.14, 0.5));
+                    double low = r.X + Inside + 7, high = r.Right - Inside - 9;
+                    if (card == Card.Sound)
+                    {
+                        g.Volume(value < 0.005, low + 2, line, 16, ink, waves: false);
+                        g.Volume(false, high, line, 18, ink);
+                    }
+                    else
+                    {
+                        g.Draw(Icon.Sun, low, line, 14, false, ink, stroke: 2.2);
+                        g.Draw(Icon.Sun, high, line, 19, false, ink, stroke: 2.2);
+                    }
+                    g.Pill(new(from, line - 2, to - from, 4), 2, Paint.Brush(ink, 0.28));
+                    g.Pill(new(from, line - 2, (to - from) * value, 4), 2, Paint.Brush(ink));
+                    if (!used) break;
+                    // As on the Mac the knob only comes with the pointer, and the number with it.
+                    g.Label(Detail(card), r.Right - Inside, r.Y + 19, 12, FontWeights.Normal, ink, align: TextAlignment.Right);
+                    var knob = Math.Clamp(from + (to - from) * value, from + 11, to - 11);
+                    for (var s = 3; s > 0; s--) g.Pill(new(knob - 11 - s * 0.6, line - 7 + 0.6, 22 + s * 1.2, 14 + s * 0.9), 7 + s * 0.6, Paint.Brush(0x001030, 0.07));
+                    g.Pill(new(knob - 11, line - 7, 22, 14), 7, Knob, Paint.Line(0x001030, 0.14, 0.5));
                     break;
             }
         }
@@ -300,7 +320,8 @@ internal sealed class ControlPanel : Tile
 
     // Use
 
-    private int Hit(Point p) => cards.FindIndex(c => c.Area.Contains(p));
+    /// <summary>The buttons are as low as on a Mac, but easier to hit than they look.</summary>
+    private int Hit(Point p) => cards.FindIndex(c => (Simple(c.Card) ? Rect.Inflate(c.Area, Gap / 2, Gap) : c.Area).Contains(p));
 
     private void Slide(Card card, Point p)
     {
@@ -317,7 +338,7 @@ internal sealed class ControlPanel : Tile
         base.OnMouseLeftButtonDown(e);
         var p = e.GetPosition(this);
         // The upper half has only the name.
-        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 38) Slide((held = cards[i].Card).Value, p);
+        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 28) Slide((held = cards[i].Card).Value, p);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -345,7 +366,12 @@ internal sealed class ControlPanel : Tile
         Slide(cards[i].Card, new(from + (to - from) * (value + Math.Sign(e.Delta) * 0.04), p.Y));
     }
 
-    protected override void OnLostMouseCapture(MouseEventArgs e) => held = null;
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        held = null;
+        hover = Hit(e.GetPosition(this)); // It can have ended beside the card.
+        InvalidateVisual();
+    }
 
     protected override void OnClick(Point p)
     {

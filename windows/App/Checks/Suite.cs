@@ -1966,7 +1966,7 @@ internal static class Suite
             Wait(0.5);
             Say($"  {view} {Body()}, glass {panel.Look.White:0.00}: {string.Join(", ", panel.Cards.Select(c => c.Card))}");
             Check(panel.Open && panel.Shown == view && panel.Window.IsVisible && panel.Cards.Select(c => c.Card).SequenceEqual(cards), $"the window of {kind}");
-            Check(Math.Abs(Body().X - Math.Min(d.Frame.X + Part(kind)!.Area.X, d.Frame.Right - 16 - 320)) <= 1 && Math.Abs(Body().Y - d.Frame.Y - TopBar.High - 8) <= 1, $"it is below {kind}, {Body()}");
+            Check(Math.Abs(Body().X - Math.Min(d.Frame.X + Part(kind)!.Area.X, d.Frame.Right - 16 - ControlPanel.Wide)) <= 1 && Math.Abs(Body().Y - d.Frame.Y - TopBar.High - 8) <= 1, $"it is below {kind}, {Body()}");
             Check(Native.GetForegroundWindow() == window, "the application keeps the keyboard");
         }
         Check(Part(TopBar.Kind.Network)?.Name.Contains("유선") != true, "no icon for a cable");
@@ -2015,6 +2015,7 @@ internal static class Suite
         }
         Click(panel.At(ControlPanel.Card.Sound, 0.8));
         Check(panel.Open && Math.Abs((panel.Sound ?? 0) - 0.8) < 0.03, $"the slider follows the pointer, {panel.Sound}");
+        Screen("75-bar-controls-knob");
         mouse_event(0x800, 0, 0, 120, 0);
         Wait(0.4);
         Check(Math.Abs((panel.Sound ?? 0) - 0.84) < 0.03, $"the wheel changes it too, {panel.Sound}");
