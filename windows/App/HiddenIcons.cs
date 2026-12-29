@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -9,11 +10,23 @@ using DeskKitty.Core;
 
 namespace DeskKitty;
 
-/// <summary>The window of Windows with the icons behind the arrow of the taskbar, below the top bar instead of beside the taskbar.</summary>
+/// <summary>
+/// The window of Windows with the icons behind the arrow of the taskbar, below the top bar instead of beside the
+/// taskbar, and with glass over it.
+/// </summary>
 internal static class HiddenIcons
 {
     private static bool busy, none;
     private static nint before;
+    private static HiddenGlass? glass;
+
+    /// <summary>It opened or closed.</summary>
+    public static Action Changed { get; set; } = () => { };
+    /// <summary>Whether the glass is there. The window of Windows is open a little earlier.</summary>
+    public static bool Shown => glass is { On: true };
+#if DESKKITTY_TESTS
+    public static HiddenGlass? Glass => glass;
+#endif
 
     /// <summary>In Windows 11 it only exists after it was opened once. The second name is from Windows 10.</summary>
     public static nint Window => Native.FindWindowExW(0, 0, "TopLevelWindowForOverflowXamlIsland", null) is not 0 and var h ? h : Native.FindWindowExW(0, 0, "NotifyIconOverflowWindow", null);
@@ -47,6 +60,7 @@ internal static class HiddenIcons
         {
             if (Open)
             {
+                glass?.Leave();
                 Native.SetForegroundWindow(before != 0 && Native.IsWindowVisible(before) ? before : Native.FindWindowExW(0, 0, "Progman", null));
                 await Leave();
                 return;
@@ -54,9 +68,17 @@ internal static class HiddenIcons
             before = Native.GetForegroundWindow();
             var (x, y, _, _) = screen.ToPixels(new(right, top, 1, 1));
             var least = screen.ToPixels(screen.Frame).X;
-            none = !await Task.Run(() => Show(x, y, least));
+            var (found, icons) = await Task.Run(() => Show(x, y, least, screen.Scale));
+            none = !found;
+            if (icons is null || !Open) return;
+            glass ??= new();
+            glass.Show(screen, icons, x, y, least);
         }
-        finally { busy = false; }
+        finally
+        {
+            busy = false;
+            Changed();
+        }
     }
 
     /// <summary>Another application came to the front.</summary>
@@ -64,8 +86,13 @@ internal static class HiddenIcons
     {
         if (busy || !Open) return;
         busy = true;
+        glass?.Leave();
         try { await Leave(); }
-        finally { busy = false; }
+        finally
+        {
+            busy = false;
+            Changed();
+        }
     }
 
     /// <summary>It mostly closes by itself when another window comes to the front, but not always in Windows 11.</summary>
@@ -78,7 +105,8 @@ internal static class HiddenIcons
         if (front != 0 && front != Window && Native.GetForegroundWindow() != front) Native.SetForegroundWindow(front);
     }
 
-    private static bool Show(int right, int top, int least)
+    /// <summary>Opens it out of sight and reads its icons. Without them it is shown as Windows draws it.</summary>
+    private static (bool Found, TrayIcons? Icons) Show(int right, int top, int least, double scale)
     {
         var found = Taskbar.Lend(Arrow == 0, bar =>
         {
@@ -93,7 +121,26 @@ internal static class HiddenIcons
         if (!found || !Open)
         {
             if (before != 0) Native.SetForegroundWindow(before);
-            return found;
+            return (found, null);
+        }
+        byte[]? last = null;
+        TrayIcons? icons = null;
+        // Its content comes with a motion, so it is ready when two pictures are the same.
+        Until(1200, () =>
+        {
+            var h = Window;
+            Aside(h);
+            if (Read(h, out var w, out var tall) is not { } now) return true;
+            var still = last is not null && now.SequenceEqual(last);
+            last = now;
+            if (!still) return false;
+            icons = TrayIcons.Read(now, w, tall, scale);
+            return icons is not null;
+        });
+        if (icons is not null)
+        {
+            Front();
+            return (true, icons);
         }
         // Windows puts it beside the taskbar, and can do so once more while it appears.
         Until(300, () =>
@@ -103,8 +150,28 @@ internal static class HiddenIcons
                 Native.SetWindowPos(h, Native.HWND_TOPMOST, Math.Max(least, right - (r.Right - r.Left)), top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
             return false;
         });
+        Front();
+        return (true, null);
+    }
+
+    /// <summary>Only a window in front closes when the user clicks somewhere else.</summary>
+    private static void Front()
+    {
         if (Window is not 0 and var shown && Native.GetForegroundWindow() != shown) Native.SetForegroundWindow(shown);
-        return true;
+    }
+
+    /// <summary>Above the screen, where nobody sees it.</summary>
+    public static void Aside(nint h)
+    {
+        if (Native.GetWindowRect(h, out var r) && r.Top != Far)
+            Native.SetWindowPos(h, 0, r.Left, Far, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+    }
+    private const int Far = -8000;
+
+    public static byte[]? Read(nint h, out int wide, out int high)
+    {
+        (wide, high) = Native.GetWindowRect(h, out var r) ? (r.Right - r.Left, r.Bottom - r.Top) : (0, 0);
+        return wide is > 0 and < 4000 && high is > 0 and < 4000 ? Shot.Read(h, wide, high) : null;
     }
 
     private static bool Push(nint bar)

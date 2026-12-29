@@ -405,6 +405,7 @@ internal static partial class Native
     [DllImport("gdi32.dll")] public static extern nint CreateDIBSection(nint dc, ref BITMAPINFO info, uint usage, out nint bits, nint section, uint offset);
     [DllImport("gdi32.dll")] public static extern nint SelectObject(nint dc, nint thing);
     [DllImport("gdi32.dll")] public static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int fromX, int fromY, uint how);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(nint hwnd, nint dc, uint flags);
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     public static extern int AssocQueryStringW(uint flags, int str, string assoc, string? extra, StringBuilder? result, ref uint length);
 }

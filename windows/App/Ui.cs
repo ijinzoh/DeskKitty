@@ -78,8 +78,8 @@ internal static class Menus
     public static ContextMenu OpenTray(IEnumerable<object?> items)
     {
         var at = Displays.Cursor(out var screen);
-        // The taskbar can be at another edge, hidden, or on a monitor with its own scale.
-        if (screen != Displays.Primary || screen.Work.Bottom > screen.Frame.Bottom - 8) return OpenGlass(items);
+        // The taskbar can be at another edge, hidden, or on a monitor with its own scale. The hidden icons can be below the top bar.
+        if (screen != Displays.Primary || at.Y < screen.Frame.MidY || screen.Work.Bottom > screen.Frame.Bottom - 8) return OpenGlass(items);
         return OpenAbove(Anchor, new(at.X - screen.Frame.X, screen.Work.Bottom - screen.Frame.Y - 2),
             Shot.Take(screen, new(at.X - 900, screen.Work.Bottom - 900, 1800, 900)), items);
     }

@@ -2068,13 +2068,30 @@ internal static class Suite
             Native.GetWindowRect(icons, out var at);
             Say($"  hidden icons open {opened} after {after} ms, {at.Left},{at.Top}-{at.Right},{at.Bottom}, in front {ClassOf(Native.GetForegroundWindow())}, item {Part(TopBar.Kind.Hidden) is not null}");
             Screen("77-bar-hidden-icons");
-            Check(opened && at.Top >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
+            Check(opened && at.Top + (HiddenIcons.Glass?.Icons?.Y ?? 0) >= line && at.Bottom < d.Frame.Bottom * d.Scale / 2, "the hidden icons are below the bar");
+            if (HiddenIcons.Glass is { On: true, Icons: { } shown } cover)
+            {
+                var (gx, gy, gw, gh) = d.ToPixels(cover.Window.Frame.Inset(Bubble.Shade));
+                Say($"  glass over them {gx},{gy} {gw}x{gh}, white {cover.Look.White:0.00}, {shown.Columns}x{shown.Rows} icons, box {shown.X},{shown.Y} {shown.W}x{shown.H}");
+                Check(Native.GetWindow(icons, 3) == cover.Window.Handle, $"the glass is right above their window, {ClassOf(Native.GetWindow(icons, 3))}");
+                Check(gx <= at.Left + shown.X && gy <= at.Top + shown.Y && gx + gw >= at.Left + shown.X + shown.W && gy + gh >= at.Top + shown.Y + shown.H, "and covers all of it");
+                var (ix, iy) = shown.Place(0, 0);
+                var first = new Native.POINT { X = (int)(at.Left + shown.X + ix + shown.Cell / 2), Y = (int)(at.Top + shown.Y + iy + shown.Cell / 2) };
+                Check(Native.GetAncestor(Native.WindowFromPoint(first), 2) == icons, $"clicks reach their window, {ClassOf(Native.WindowFromPoint(first))}");
+                SetCursorPos(first.X, first.Y);
+                Wait(1);
+                Screen("78-bar-hidden-icon-below-pointer");
+                Check(Native.GetWindow(icons, 3) == cover.Window.Handle && HiddenIcons.Open, "it stays so with the pointer on an icon");
+            }
+            else Check(false, "there is glass over the hidden icons");
             Check(!TaskbarShown && (Taskbar.State & 1) != 0, "the taskbar is still away");
             Check(moved == "", $"nothing moves meanwhile, {free} {place} {large.Top}-{large.Bottom}, then {moved}");
             if (opened && Part(TopBar.Kind.Hidden) is not null)
             {
                 Press(TopBar.Kind.Hidden);
                 Check(Becomes(3, false), "another click closes them");
+                Wait(1, () => !HiddenIcons.Glass!.Window.IsVisible);
+                Check(!HiddenIcons.Glass!.Window.IsVisible, "the glass goes with them");
                 Wait(0.5);
                 Press(TopBar.Kind.Hidden);
                 Check(Becomes(6, true), "they open again");
@@ -2083,6 +2100,32 @@ internal static class Suite
                 Check(Becomes(3, false), $"another window in front closes them, {ClassOf(Native.GetForegroundWindow())}");
                 Wait(0.5);
                 Check(!TaskbarShown && bar.Window.IsVisible, "the bar is still there");
+                Native.ShowWindow(window, 6);
+                Wait(0.8);
+                Press(TopBar.Kind.Hidden);
+                var again = Becomes(6, true);
+                bool There() => HiddenIcons.Glass is { On: true, Icons: not null } && Native.GetWindowRect(HiddenIcons.Window, out var r) && r.Top > 0;
+                Wait(2, There);
+                if (again && There())
+                {
+                    Wait(0.5);
+                    Screen("79-bar-hidden-icons-desktop");
+                    // The cat of DeskKitty is the first icon in Windows 11 and the last one in Windows 10.
+                    var all = HiddenIcons.Glass!.Icons!;
+                    var last = ClassOf(HiddenIcons.Window) == "NotifyIconOverflowWindow";
+                    var (cx, cy) = last ? all.Place(all.Columns - 1, all.Rows - 1) : all.Place(0, 0);
+                    Native.GetWindowRect(HiddenIcons.Window, out var there);
+                    Click(new() { X = (int)(there.Left + all.X + cx + all.Cell / 2), Y = (int)(there.Top + all.Y + cy + all.Cell / 2) }, true);
+                    Wait(3, () => Menu is { IsOpen: true });
+                    Wait(0.4);
+                    Check(Menu is { IsOpen: true }, "a right click on the cat below the glass opens its menu");
+                    Screen("79-bar-hidden-icons-menu");
+                    if (Menu is { } its) its.IsOpen = false;
+                    Native.ShowWindow(window, 9);
+                    Native.SetForegroundWindow(window);
+                    Check(Becomes(3, false), "and they close afterwards");
+                }
+                else Check(false, "they open once more");
             }
             Native.ShowWindow(window, 9);
             Wait(0.5);

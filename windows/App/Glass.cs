@@ -38,7 +38,12 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
     }
 
     /// <summary>The pixels of a part of the screen, blue, green, red and an unused byte. Null when Windows does not allow it.</summary>
-    public static byte[]? Read(int x, int y, int w, int h)
+    public static byte[]? Read(int x, int y, int w, int h) => Copy(w, h, (to, screen) => Native.BitBlt(to, 0, 0, w, h, screen, x, y, 0x00CC0020));
+
+    /// <summary>The same of a whole window, also where it is covered or outside of the screen.</summary>
+    public static byte[]? Read(nint window, int w, int h) => Copy(w, h, (to, _) => Native.PrintWindow(window, to, 2));
+
+    private static byte[]? Copy(int w, int h, Func<nint, nint, bool> paint)
     {
         var info = new Native.BITMAPINFO { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
         nint screen = Native.GetDC(0), memory = 0, picture = 0, before = 0;
@@ -48,7 +53,7 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
             picture = Native.CreateDIBSection(screen, ref info, 0, out var bits, 0, 0);
             if (memory == 0 || picture == 0) return null;
             before = Native.SelectObject(memory, picture);
-            if (!Native.BitBlt(memory, 0, 0, w, h, screen, x, y, 0x00CC0020)) return null;
+            if (!paint(memory, screen)) return null;
             var all = new byte[w * h * 4];
             Marshal.Copy(bits, all, 0, all.Length);
             return all;

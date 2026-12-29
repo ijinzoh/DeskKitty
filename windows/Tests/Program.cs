@@ -43,6 +43,7 @@ internal static class Program
         Output();
         Memory();
         Glass();
+        Icons();
         Pins();
         Titles();
         Downloads();
@@ -774,7 +775,7 @@ internal static class Program
         // Half open glass is as bright as closed glass once it lies on the same background, and closed at its edge.
         int[] Laid(double through)
         {
-            var glass = Liquid.Draw(behind, w, h, 0, 0, 1, new(50, 40, 200, 100), 15, null, 9, GlassLook.Night with { Color = 1, Through = through });
+            var glass = Liquid.Draw(behind, w, h, 0, 0, 1, new(50, 40, 200, 100), 15, null, 9, GlassLook.Drop with { Color = 1, Through = through });
             Require(glass[(90 * w + 150) * 4 + 3] < 255 == through > 0 && glass[(90 * w + 52) * 4 + 3] > 240);
             for (var i = 0; i < glass.Length; i += 4) Require(Math.Max(glass[i], Math.Max(glass[i + 1], glass[i + 2])) <= glass[i + 3]);
             var o = (90 * w + 150) * 4;
@@ -783,6 +784,7 @@ internal static class Program
         Require(Laid(0.6).Zip(Laid(0), (a, b) => Math.Abs(a - b)).Max() <= 2);
         // Clear glass is only darkened where white text needs it.
         Require(GlassLook.Cover(0.3, 1) == 0.08 && GlassLook.Cover(1, 1) is > 0.33 and <= 0.36 && GlassLook.Cover(1, 1.6) < 0.7);
+        Require(GlassLook.Panel(0.3).White == 0.08 && GlassLook.Panel(0.8).White is > 0.29 and < 0.31 && GlassLook.Panel(1).Seen(1) < 0.57);
         var card = Liquid.Draw(new(green, green, w, h, 0, 0, 1), w, h, 0, 0, 1, new(50, 40, 200, 100), 20, null, 9, GlassLook.Card);
         Require(card[(90 * w + 150) * 4 + 1] == 0 && Math.Abs(card[(90 * w + 150) * 4 + 3] - 20) <= 1 && card[(90 * w + 55) * 4 + 3] == 255);
         // The parts of a bar fit together.
@@ -793,6 +795,33 @@ internal static class Program
             Require(whole.Skip((y * w + 200) * 4).Take(400).SequenceEqual(part.Skip(y * 400).Take(400)));
         Require(Liquid.Draw(null, 60, 40, 0, 0, 1, new(10, 10, 40, 20), 10, null, 9, look).Length == 60 * 40 * 4);
         Console.WriteLine("PASS glass");
+    }
+
+    private static void Icons()
+    {
+        // A window like the one of Windows 11: a light box with black around it, two icons, and the second is under the pointer.
+        const int w = 114, h = 74;
+        var all = new byte[w * h * 4];
+        void Fill(int x, int y, int wide, int high, byte b, byte g, byte r)
+        {
+            for (var j = y; j < y + high; j++) for (var i = x; i < x + wide; i++) (all[(j * w + i) * 4], all[(j * w + i) * 4 + 1], all[(j * w + i) * 4 + 2]) = (b, g, r);
+        }
+        Require(TrayIcons.Read(all, w, h, 1) is null);
+        Fill(13, 13, 88, 48, 249, 249, 249);
+        Fill(13, 13, 3, 1, 90, 90, 90); // A round corner is no icon.
+        Require(TrayIcons.Read(all, w, h, 1) is null);
+        Fill(29, 29, 16, 16, 20, 20, 20); // A black one with a hole.
+        Fill(34, 34, 6, 6, 249, 249, 249);
+        Fill(59, 19, 36, 36, 236, 236, 236);
+        Fill(69, 29, 16, 16, 0, 90, 220); // A colored one with white inside.
+        Fill(74, 34, 6, 6, 255, 255, 255);
+        var icons = TrayIcons.Read(all, w, h, 1)!;
+        Require(icons is { X: 13, Y: 13, W: 88, H: 48, Columns: 2, Rows: 1 } && icons.Place(1, 0) == (44, 4) && icons.Has(0, 0) && icons.Has(1, 0));
+        (int, int, int, int) At(int x, int y) { var i = ((y - 13) * 88 + x - 13) * 4; return (icons.Bits[i], icons.Bits[i + 1], icons.Bits[i + 2], icons.Bits[i + 3]); }
+        Require(At(31, 31) == (255, 255, 255, 255) && At(36, 36).Item4 == 0 && At(13, 13).Item4 == 0 && At(61, 21).Item4 == 0);
+        Require(At(71, 31) == (0, 90, 220, 255) && At(76, 36) == (255, 255, 255, 255));
+        for (var i = 0; i < icons.Bits.Length; i += 4) Require(Math.Max(icons.Bits[i], Math.Max(icons.Bits[i + 1], icons.Bits[i + 2])) <= icons.Bits[i + 3]);
+        Console.WriteLine("PASS hidden icons");
     }
 
     private static void Memory()

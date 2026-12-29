@@ -1,6 +1,15 @@
-DeskKitty를 Windows에서 쓰는 스물여덟 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 스물아홉 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**상단 바에서 열리는 창이 위젯과 같은 유리로 바뀌었습니다.**
+
+![위젯과 같은 유리로 된 제어 센터](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.29/windows/docs/top-bar.jpg)
+
+- **제어 센터**에서 어두운 테두리 그림자를 없앴습니다. 유리가 더 맑아졌고 모서리와 여백이 위젯과 같아졌습니다. 와이파이와 배터리 칸이 낮아져서 창이 화면을 덜 가립니다.
+- **∧**를 누르면 나오는 숨은 아이콘도 흰 상자 대신 유리 위에 놓입니다. 검은색 아이콘은 상단 바처럼 흰색으로 보입니다. 클릭과 우클릭은 그대로 됩니다.
+
+## 미리보기 28에서 바뀐 점
 
 **모든 위젯이 유리로 바뀌었습니다.** 뒤에 있는 배경화면이 또렷하게 비치고, 가장자리에는 얇은 빛이 돕니다. 위젯의 내용과 배치는 그대로입니다.
 

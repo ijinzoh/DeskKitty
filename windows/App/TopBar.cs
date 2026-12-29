@@ -52,6 +52,7 @@ internal sealed class TopBar : Tile
         window = new("상단 바", this, Level.Top);
         strip = new(window.Handle, true);
         panel = new(status) { Closed = InvalidateVisual };
+        HiddenIcons.Changed = InvalidateVisual;
     }
 
     public WidgetWindow Window => window;
@@ -299,13 +300,13 @@ internal sealed class TopBar : Tile
         if (parts.Count == 0) return;
         var (x, y, _, _) = screen.ToPixels(window.Frame);
         void Glass(Pane pane, Rect area) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
-            look.Dark ? GlassLook.Drop : GlassLook.Dusk(known.Light), new(area.X - 8, 0, area.Width + 16, High));
+            look.Dark ? GlassLook.Drop : GlassLook.Panel(known.Light), new(area.X - 8, 0, area.Width + 16, High));
         if (look.Plate) Glass(back, Items);
         for (var i = 0; i < parts.Count; i++)
         {
             var area = parts[i].Area;
             g.DrawRectangle(Paint.Brush(Paint.White, 0.01), null, area); // Nothing at all could not be clicked.
-            if (panel.Open && Of(parts[i].Kind) == panel.Shown) Glass(under, area);
+            if (parts[i].Kind == Kind.Hidden ? HiddenIcons.Shown : panel.Open && Of(parts[i].Kind) == panel.Shown) Glass(under, area);
             else if (i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(Ink, 0.16));
         }
         OnGlass(Write, !look.Dark);

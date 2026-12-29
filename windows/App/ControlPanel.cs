@@ -21,7 +21,7 @@ internal sealed class ControlPanel : Tile
 {
     public enum View { All, Network, Sound, Battery }
     public enum Card { Network, Battery, Brightness, Sound, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings }
-    private const double Wide = 320, Gap = 8, Inside = 24, Line = 40 + 2 * Inside, Slider = 100, Button = 48, Round = 26, Shade = Bubble.Shade;
+    private const double Wide = 320, Gap = 8, Inside = 16, Line = 40 + 2 * Inside, Slider = 84, Button = 48, Round = 20, Shade = Bubble.Shade;
     private const int Blue = 0x0071e3;
 
     private readonly WidgetWindow window;
@@ -37,7 +37,7 @@ internal sealed class ControlPanel : Tile
     private Card? held;
     private int hover = -1, turn;
     private bool open;
-    private GlassLook look = GlassLook.Night;
+    private GlassLook look = GlassLook.Panel(1);
     private nint front;
     private double left, top;
     private string? name;
@@ -174,10 +174,10 @@ internal sealed class ControlPanel : Tile
                 if (status.Battery is null) Add(Card.Network, Line);
                 else
                 {
-                    const double half = (Wide - Gap) / 2, tall = 136;
-                    next.Add((Card.Network, new(x, y, half, tall)));
-                    next.Add((Card.Battery, new(x + half + Gap, y, half, tall)));
-                    y += tall + Gap;
+                    const double half = (Wide - Gap) / 2;
+                    next.Add((Card.Network, new(x, y, half, Line)));
+                    next.Add((Card.Battery, new(x + half + Gap, y, half, Line)));
+                    y += Line + Gap;
                 }
                 if (brightness is not null) Add(Card.Brightness, Slider);
                 if (volume is not null) Add(Card.Sound, Slider);
@@ -200,20 +200,10 @@ internal sealed class ControlPanel : Tile
             if (hidden) window.SetVisible(true);
             window.Place(frame);
             behind = shot?.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, 7 * screen.Scale);
-            look = GlassLook.Dusk(behind is null ? 1 : Brightest(behind));
+            look = GlassLook.Panel(behind is null ? 1 : behind.Brightest());
         }
         AutomationProperties.SetHelpText(this, string.Join(", ", cards.Select(c => Title(c.Card) + " " + Detail(c.Card))));
         InvalidateVisual();
-    }
-
-    /// <summary>The text is white, so the glass is as dark as the brighter part of what is behind it needs.</summary>
-    private static double Brightest(Scenery s)
-    {
-        var counts = new int[256];
-        for (var i = 0; i < s.Soft.Length; i += 4) counts[(114 * s.Soft[i] + 587 * s.Soft[i + 1] + 299 * s.Soft[i + 2]) / 1000]++;
-        int left = s.W * s.H / 7, value = 255;
-        while (value > 0 && (left -= counts[value]) > 0) value--;
-        return value / 255.0;
     }
 
     private string Title(Card card) => card switch
@@ -246,7 +236,7 @@ internal sealed class ControlPanel : Tile
     private bool Usable(Card card) => Simple(card) || (Shown == View.All && Value(card) is null);
 
     /// <summary>Where the middle of the knob moves.</summary>
-    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 28 + 18, r.Right - Inside - 18, r.Y + 64);
+    private static (double From, double To, double Y) Track(Rect r) => (r.X + Inside + 28 + 18, r.Right - Inside - 18, r.Y + 56);
 
     protected override void OnRender(DrawingContext g)
     {
@@ -255,9 +245,8 @@ internal sealed class ControlPanel : Tile
         {
             var (card, r) = cards[i];
             if (!panes.TryGetValue(card, out var pane)) panes[card] = pane = new();
-            var round = Math.Min(Round, r.Height / 2);
-            pane.Draw(g, behind, new(x, y), screen.Scale, r, round, null, look, Rect.Inflate(r, Shade, Shade));
-            if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(Paint.White, 0.1));
+            pane.Draw(g, behind, new(x, y), screen.Scale, r, Round, null, look, Rect.Inflate(r, Shade, Shade));
+            if (i == hover && Usable(card)) g.Pill(r, Round, Paint.Brush(Paint.White, 0.1));
         }
         OnGlass(Write);
     }
@@ -270,15 +259,16 @@ internal sealed class ControlPanel : Tile
             switch (card)
             {
                 case Card.Network or Card.Battery:
-                    var low = r.Height <= Line; // One line, when it has the whole width.
+                    var half = r.Width < Wide;
                     var middle = new Point(r.X + Inside + 20, r.Y + Inside + 20);
                     var live = card == Card.Network && status.Network != Link.None;
                     g.DrawEllipse(Paint.Brush(live ? Blue : ink, live ? 1 : 0.16), null, middle, 20, 20);
                     if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 22, live ? Paint.White : ink);
                     else g.Battery(middle.X, middle.Y, 24, status.Battery ?? 0, status.Charging, ink);
-                    var (tx, ty) = low ? (middle.X + 20 + 16, r.Y + Inside + 10) : (r.X + Inside, r.Y + Inside + 58);
+                    double tx = middle.X + 20 + (half ? 8 : 16), ty = r.Y + Inside + 10;
                     g.Label(Title(card), tx, ty, 14, FontWeights.SemiBold, ink);
-                    g.Label(Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink, max: r.Right - Inside - tx);
+                    // In half the width there is only room for the number. The flash in the battery tells the rest.
+                    g.Label(half && card == Card.Battery ? $"{status.Battery * 100:0}%" : Detail(card), tx, ty + 20, 14, FontWeights.Normal, ink, max: r.Right - (half ? 8 : Inside) - tx);
                     break;
                 case >= Card.Quick:
                     g.Label(Title(card), r.X + Inside, r.Y + r.Height / 2, 14, FontWeights.SemiBold, ink);
@@ -327,7 +317,7 @@ internal sealed class ControlPanel : Tile
         base.OnMouseLeftButtonDown(e);
         var p = e.GetPosition(this);
         // The upper half has only the name.
-        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 44) Slide((held = cards[i].Card).Value, p);
+        if (Hit(p) is >= 0 and var i && Value(cards[i].Card) is not null && p.Y > cards[i].Area.Y + 38) Slide((held = cards[i].Card).Value, p);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)

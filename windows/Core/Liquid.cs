@@ -10,6 +10,16 @@ public sealed record Scenery(byte[] Clear, byte[] Soft, int W, int H, double X, 
 {
     public static Scenery From(byte[] clear, int w, int h, double x, double y, double k, double blur) =>
         new(clear, Liquid.Blur(Liquid.Blur(Liquid.Blur(clear, w, h, blur * k), w, h, blur * k), w, h, blur * k), w, h, x, y, k);
+
+    /// <summary>How bright the brighter part of it is, from 0 to 1. White text must be readable there too.</summary>
+    public double Brightest()
+    {
+        var counts = new int[256];
+        for (var i = 0; i < Soft.Length; i += 4) counts[(114 * Soft[i] + 587 * Soft[i + 1] + 299 * Soft[i + 2]) / 1000]++;
+        int left = W * H / 7, value = 255;
+        while (value > 0 && (left -= counts[value]) > 0) value--;
+        return value / 255.0;
+    }
 }
 
 /// <param name="Edge">How far from the edge the glass is curved, in units.</param>
@@ -36,12 +46,12 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
 
     /// <summary>For the cards below the top bar. They show clearly how the edge bends what is behind it.</summary>
     public static readonly GlassLook Drop = new(20, 34, 0.52, 1.5, 0.14, 1, 0.9, 0.03);
-    /// <summary>The same with white text, for a dark screen.</summary>
-    public static readonly GlassLook Night = new(20, 34, 0.3, 1.5, 0.22, 1, 0.9, 0.03, 26);
-
-    /// <summary>The same where the background has this brightness, and no darker than white text needs.</summary>
-    public static GlassLook Dusk(double light) =>
-        Night with { White = Math.Clamp((light - 0.5) / Math.Max(0.1, light - Night.Tone / 255), Night.White, 0.6) };
+    /// <summary>
+    /// The same glass as the widgets for what the top bar opens. It lies on windows too, so it blurs what is behind
+    /// it a little and is as dark as white text needs, and no darker, where the background has this brightness.
+    /// </summary>
+    public static GlassLook Panel(double light) =>
+        new(14, 8, Math.Clamp(1 - 0.56 / Math.Max(0.01, light), 0.08, 0.44), 1.15, 0.06, 0.74, 0.6, 0, 0, 0, 0.65, 0.75);
 
     /// <summary>
     /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine
