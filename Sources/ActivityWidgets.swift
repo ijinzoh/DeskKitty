@@ -258,8 +258,8 @@ extension TileContent {
                 }
             }
         } else {
+            // Only the memory pressure has a color, so that a change stands out.
             let names = ["CPU", "Memory", "Storage"]
-            let tints = [color(0x9de7ff), color(0xd2baff), color(0xffd8a4)]
             let values = [stats.cpu, stats.memory, stats.disk]
             let band = (h - 18) / 3
             for i in 0...2 {
@@ -267,8 +267,7 @@ extension TileContent {
                 let y = top - band * 0.35
                 label(names[i], 16, y, 12, .semibold)
                 let numberWidth = label(
-                    values[i].map { String(format: "%.0f%%", $0) } ?? "–", w - 16, y, 14, .bold, tints[i],
-                    right: true)
+                    values[i].map { String(format: "%.0f%%", $0) } ?? "–", w - 16, y, 14, .bold, right: true)
                 if i == 1 {
                     // Anchor to the measured percentage, including the three-digit case.
                     let dot = R(x: w - 16 - numberWidth - 13, y: y - 3.5, width: 7, height: 7)
@@ -279,7 +278,7 @@ extension TileContent {
                 if let value = values[i], value > 0 {
                     var fill = bar
                     fill.size.width = max(2, bar.width * value / 100)
-                    pill(fill, 2.25, tints[i])
+                    pill(fill, 2.25, color(0xffffff, 0.92))
                 }
             }
         }

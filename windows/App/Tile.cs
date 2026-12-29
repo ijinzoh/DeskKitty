@@ -223,20 +223,20 @@ internal sealed class MonitorTile() : Tile("시스템 모니터")
             Math.Max(1, Math.Min(ActualWidth / 210, ActualHeight / 138)));
         g.PushTransform(new ScaleTransform(k, k));
         double w = ActualWidth / k, h = ActualHeight / k, band = (h - 18) / 3;
-        (string, double?, int)[] rows =
-            [("CPU", Load.Cpu, 0x9de7ff), ("메모리", Load.Memory?.Percent, 0xd2baff), ("저장 공간", Load.Disk, 0xffd8a4)];
+        // Only the memory pressure has a color, so that a change stands out.
+        (string, double?)[] rows = [("CPU", Load.Cpu), ("메모리", Load.Memory?.Percent), ("저장 공간", Load.Disk)];
         for (var i = 0; i < 3; i++)
         {
-            var (name, value, tint) = rows[i];
+            var (name, value) = rows[i];
             var top = 9 + band * i;
             var y = top + band * 0.35;
             g.Label(name, 16, y, 12, FontWeights.SemiBold);
-            var width = g.Label(value is { } v ? $"{v:0}%" : "–", w - 16, y, 14, FontWeights.Bold, tint, align: TextAlignment.Right);
+            var width = g.Label(value is { } v ? $"{v:0}%" : "–", w - 16, y, 14, FontWeights.Bold, align: TextAlignment.Right);
             if (i == 1)
                 g.DrawEllipse(Paint.Brush(Tint(Load.Memory?.Pressure ?? Pressure.Unavailable)), null, new(w - 16 - width - 9.5, y), 3.5, 3.5);
             var bar = new Rect(16, top + band * 0.85 - 4.5, w - 32, 4.5);
             g.Pill(bar, 2.25, Paint.Brush(Paint.White, 0.18));
-            if (value is > 0) g.Pill(bar with { Width = Math.Max(4.5, bar.Width * value.Value / 100) }, 2.25, Paint.Brush(tint));
+            if (value is > 0) g.Pill(bar with { Width = Math.Max(4.5, bar.Width * value.Value / 100) }, 2.25, Paint.Brush(Paint.White, 0.92));
         }
         g.Pop();
     }
