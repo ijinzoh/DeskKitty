@@ -2425,8 +2425,10 @@ internal static class Suite
         Check(dock.Window.IsVisible, "the Dock is back after the video");
 
         // A game can keep its title bar in this state, and a maximized window has one too.
+        var topped = dock.TopBar.Window.IsVisible; // Not every check has the top bar.
         void Shown(string what, string more, bool away)
         {
+            bool Right() => dock.Window.IsVisible != away && dock.TopBar.Window.IsVisible == (topped && !away);
             using var other = Film("$f.FormBorderStyle = 'Sizable'; " + more);
             try
             {
@@ -2437,8 +2439,8 @@ internal static class Suite
                 Native.SHQueryUserNotificationState(out var state);
                 Say($"  {what}: {r.Left},{r.Top}-{r.Right},{r.Bottom}, style {(long)Native.GetWindowLongPtr(window, -16):x}, Windows says {state}");
                 if (Native.GetForegroundWindow() != window) { Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front"); return; }
-                Wait(3, () => dock.Window.IsVisible != away && dock.TopBar.Window.IsVisible != away);
-                Check(dock.Window.IsVisible != away && dock.TopBar.Window.IsVisible != away, $"the Dock and the top bar {(away ? "are away" : "stay")} with {what}");
+                Wait(3, Right);
+                Check(Right(), $"the Dock and the top bar {(away ? "are away" : "stay")} with {what}");
             }
             finally { other.KillAll(); }
             Wait(1);
@@ -3293,7 +3295,20 @@ internal static class Suite
         Wait(0.3);
         Check(!Has(late) && !Has(open) && Has(kept[0]) && Has(kept[^1]), "today only has its own items");
         Part(DeskKitty.Part.Next);
-        Check(tile.Shown is null, "there is nothing after today");
+        Check(tile.Shown == day.AddDays(1) && !Has(kept[0]) && tile.Spot(DeskKitty.Part.Write) is not null, "tomorrow can be planned");
+        Open();
+        Enter("내일 챙길 준비물");
+        var plan = list.Items[^1];
+        Check(plan.Title == "내일 챙길 준비물" && plan.Created.Date == day.AddDays(1) && tile.Shown == day.AddDays(1), "written on tomorrow");
+        Wait(0.3);
+        Screen("15-today-tomorrow");
+        composer.Stop();
+        Part(DeskKitty.Part.Previous);
+        Wait(0.2);
+        Check(tile.Shown is null && !Has(plan) && Has(kept[0]), "today does not have it yet");
+        list.Items.Remove(plan);
+        kitty.Apply();
+        Wait(0.2);
         var arrow = tile.Spot(DeskKitty.Part.Previous);
         Part(DeskKitty.Part.Previous);
         Check(tile.Shown == day.AddDays(-1) && tile.Spot(DeskKitty.Part.Previous) == arrow && !tile.Scrolled, "the day before, from the top");
@@ -3312,8 +3327,8 @@ internal static class Suite
         Answer(s =>
         {
             Check(s.Day(day.AddDays(-1)).IsKeyboardFocused && (string)s.Accept.Content == "오늘", "opens at the shown day");
-            Check(s.Days.All(b => b.IsEnabled == (DateTime)b.Tag <= day), "later days cannot be chosen");
-            Check(System.Windows.Automation.AutomationProperties.GetName(s.Day(day.AddDays(-1))).EndsWith("적은 일 있음"), "days with items are marked");
+            Check(s.Days.All(b => b.IsEnabled), "every day can be chosen");
+            Check(System.Windows.Automation.AutomationProperties.GetName(s.Day(day.AddDays(-1))).EndsWith("할 일 있음"), "days with items are marked");
             var bounds = new Rect(0, 0, s.ActualWidth, s.ActualHeight);
             Check(bounds.Contains(s.Cancel.TransformToAncestor(s).TransformBounds(new(s.Cancel.RenderSize))), "everything fits");
             Screen("15-today-calendar");
@@ -3341,6 +3356,14 @@ internal static class Suite
         });
         Choose(kitty.DailyWindow!, "도서관 책 반납 날짜와 분류", "날짜 옮기기…");
         Check(late.Created.Date == day.AddDays(-2) && late.Done is not null, "a finished item moves too");
+        kitty.ShowDay(day);
+        Choose(kitty.DailyWindow!, "새 화분 고르기 날짜와 분류", "내일로 옮기기");
+        Check(open.Created.Date == day.AddDays(1) && !Has(open), "moved to tomorrow");
+        kitty.ShowDay(day.AddDays(1));
+        Wait(0.4);
+        Check(Has(open), "and shown there");
+        Screen("15-today-tomorrow-window");
+        kitty.ShowDay(day.AddDays(-1));
         Check(asked == 3 && kitty.DailyWindow!.IsVisible, "three calendars");
         kitty.DailyWindow!.Add("오늘 새로 적은 일");
         Check(tile.Shown is null && list.Items[^1].Created.Date == day, "a new item goes back to today");

@@ -311,6 +311,8 @@ extension TodoWidget {
         key(#selector(NSResponder.cancelOperation(_:)))
         store.change { $0 = kept }
         click(view.navigation().next, nil)
+        ok(view.shown == ago(-1) && view.writable)
+        click(view.navigation().previous, nil)
         ok(view.shown == nil)
         let arrow = view.navigation().previous
         click(arrow, nil)
@@ -339,9 +341,9 @@ extension TodoWidget {
         // Unfinished items also offer the categories. A finished one only offers its day.
         ok(
             menu("새 화분 고르기").items.map(\.title) == [
-                "오늘로 옮기기", "날짜 옮기기…", "", "학교 공부", "식물 관찰", "수영", "분류 없음",
+                "오늘로 옮기기", "내일로 옮기기", "날짜 옮기기…", "", "학교 공부", "식물 관찰", "수영", "분류 없음",
             ])
-        ok(menu("도서관 책 반납").items.map(\.title) == ["오늘로 옮기기", "날짜 옮기기…"])
+        ok(menu("도서관 책 반납").items.map(\.title) == ["오늘로 옮기기", "내일로 옮기기", "날짜 옮기기…"])
         let titles = menu("새 화분 고르기").items.map { ($0.title, $0.state == .on) }
         let shape = NSImage(size: NSSize(width: 170, height: 176), flipped: true) { r in
             var y: CGFloat = 8
@@ -374,7 +376,7 @@ extension TodoWidget {
         sheet(flow + [picture(view)], "todo-move.png")
         // The item can go back, also a finished one straight to today.
         show(day: today)
-        ok(menu("새 화분 고르기").items.first!.title == "날짜 옮기기…")
+        ok(menu("새 화분 고르기").items.first!.title == "내일로 옮기기")
         choose("새 화분 고르기", "날짜 옮기기…")
         let back = TodoCard.dayText(ago(1), weekday: false)
         if !calendar.isDate(ago(1), equalTo: today, toGranularity: .month) { window.picker.move(-1) }
@@ -425,12 +427,25 @@ extension TodoWidget {
         ok(view.shown == ago(4) && view.spots().isEmpty)
         pictures.append(picture(view))
         click(view.navigation().date, nil)
-        let marked = days().filter { $0.accessibilityLabel()!.contains("적은 일 있음") }.count
+        let marked = days().filter { $0.accessibilityLabel()!.contains("할 일 있음") }.count
         let month = [ago(0), ago(1), ago(3)].filter {
             calendar.isDate($0, equalTo: ago(4), toGranularity: .month)
         }
         ok(marked == month.count)
         picker.cancelOperation(nil)
+        // A later day can be planned, and today does not have it yet.
+        let before = store.list
+        show(day: ago(-1))
+        ok(view.shown == ago(-1) && view.writable && view.spots().count == 1)
+        window.day = view.shown
+        window.input.stringValue = "내일 챙길 준비물"
+        window.input.sendAction(window.input.action, to: window.input.target)
+        let plan = store.list.items.last!
+        ok(plan.title == "내일 챙길 준비물" && calendar.isDate(plan.created, inSameDayAs: ago(-1)))
+        ok(view.shown == ago(-1) && view.spots().contains { $0.target == .item(plan.id) })
+        show(day: today)
+        ok(!view.spots().contains { $0.target == .item(plan.id) })
+        store.change { $0 = before }
         // Checking from an earlier day finishes the item now, and midnight returns to today.
         show(day: ago(1))
         click(view.spots()[1].rect, nil)

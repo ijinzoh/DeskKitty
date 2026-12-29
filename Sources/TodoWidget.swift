@@ -104,13 +104,15 @@ final class TodoCard: NSView {
     var failed = false { didSet { update() } }
     /// The current day.
     var day = Date() { didSet { update() } }
-    /// An earlier day that is shown in place of today.
+    /// Another day that is shown in place of today.
     var shown: Date? {
         didSet {
             offset = 0
             update()
         }
     }
+    /// What was done before stays as it was. Everything else can be planned.
+    var writable: Bool { shown.map { $0 > day } ?? true }
     var clicked: (Target) -> Void = { _ in }
     var tile: NSRect { bounds.insetBy(dx: 8, dy: 4) }
 
@@ -246,7 +248,7 @@ final class TodoCard: NSView {
             return rect.height > 4 ? (.item(item.id), rect) : nil
         }
         // Items are only added to today.
-        return boxes + (shown == nil ? [(.write, plus.insetBy(dx: -4, dy: -4))] : [])
+        return boxes + (writable ? [(.write, plus.insetBy(dx: -4, dy: -4))] : [])
     }
 
     /// Scrolls just enough to show an item.
@@ -351,7 +353,7 @@ final class TodoCard: NSView {
             ])
         put(date, nav.date.midX - date.size().width / 2, top)
         for (rect, side, alpha) in [
-            (nav.previous, CGFloat(-1), 0.9), (nav.next, 1, shown == nil ? 0.28 : 0.9),
+            (nav.previous, CGFloat(-1), 0.9), (nav.next, 1, 0.9),
         ] {
             let arrow = NSBezierPath()
             arrow.move(to: NSPoint(x: rect.midX - side * 2, y: top + 4.2))
@@ -368,12 +370,14 @@ final class TodoCard: NSView {
             color(0xffffff, 0.25))
 
         guard shown == nil || !sections.isEmpty else {
-            let hint = text("이날 적은 일이 없습니다", .systemFont(ofSize: 12, weight: .medium), 0.7)
+            let hint = text(
+                writable ? "이날 할 일이 없습니다" : "이날 적은 일이 없습니다", .systemFont(ofSize: 12, weight: .medium), 0.7)
             put(hint, tile.midX - hint.size().width / 2, tile.minY + (tile.height - 33) / 2)
+            if writable { drawPlus() }
             return
         }
         drawLines()
-        if shown == nil { drawPlus() }
+        if writable { drawPlus() }
     }
 
     private func drawPlus() {
@@ -397,7 +401,7 @@ final class TodoCard: NSView {
                 ])
             let height = ceil(title.size().height)
             // Titles end before the plus button.
-            let beside = shown == nil && !composing && line.rect.minY < plus.maxY
+            let beside = writable && !composing && line.rect.minY < plus.maxY
             title.draw(
                 in: NSRect(
                     x: tile.minX + 37, y: line.rect.midY - height / 2,
@@ -472,12 +476,12 @@ final class TodoWidget: GlassWidget<TodoCard> {
         reload()
     }
 
-    /// Shows an earlier day, or today for any other date.
+    /// Shows a day in the widget and in its window.
     func show(day: Date) {
         let calendar = Calendar.autoupdatingCurrent
         let start = calendar.startOfDay(for: day)
-        view.shown = start < calendar.startOfDay(for: view.day) ? start : nil
-        if view.shown != nil { stopWriting() }
+        view.shown = calendar.isDate(start, inSameDayAs: view.day) ? nil : start
+        if !view.writable { stopWriting() }
         if opened { window.day = view.shown }
     }
 
@@ -496,7 +500,7 @@ final class TodoWidget: GlassWidget<TodoCard> {
 
     /// Starts with the category of the last item.
     private func startWriting() {
-        show(day: view.day)
+        if !view.writable { show(day: view.day) }
         let list = store.list
         if view.composer.blank || view.composer.chosen == nil {
             view.composer.choose((list.group(list.items.last?.group) ?? list.groups.first)?.id)
@@ -521,7 +525,11 @@ final class TodoWidget: GlassWidget<TodoCard> {
 
     private func add(_ title: String, to group: UUID?) {
         var added: UUID?
-        store.change { added = $0.add(title, to: group) }
+        let day = view.shown
+        store.change {
+            added = $0.add(title, to: group)
+            if let added, let day { $0.move(added, to: day) }
+        }
         if let added { view.reveal(added) }
     }
 

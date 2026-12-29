@@ -17,10 +17,10 @@ internal enum Part { Previous, Date, Next, Write }
 internal sealed class TodayTile() : Tile("To do list")
 {
     public TodoList List = new();
-    /// <summary>An earlier day that is shown in place of today.</summary>
+    /// <summary>Another day that is shown in place of today.</summary>
     public DateTime? Shown
     {
-        get => shown;
+        get => shown == DateTime.Today ? null : shown; // A later day becomes today at midnight.
         set
         {
             if (shown == value) return;
@@ -29,6 +29,8 @@ internal sealed class TodayTile() : Tile("To do list")
             InvalidateVisual();
         }
     }
+    /// <summary>What was done before stays as it was. Everything else can be planned.</summary>
+    public bool Writable => Shown is not { } day || day > DateTime.Today;
     /// <summary>The height of the text box at the bottom, or 0 while nothing is written.</summary>
     public double Writing;
     /// <summary>The check box of an item was clicked.</summary>
@@ -86,13 +88,13 @@ internal sealed class TodayTile() : Tile("To do list")
         overflow = 0;
         Header(g, w);
         var plus = new Rect(w - 40, h - 38, 28, 28);
-        if (Shown is null) spots[Part.Write] = Rect.Inflate(plus, 4, 4);
+        if (Writable) spots[Part.Write] = Rect.Inflate(plus, 4, 4);
         var sections = List.On(Shown ?? DateTime.Today, DateTime.Today);
         if (sections.Count > 0) Sections(g, sections, w, h, plus);
         else if (Shown is not null)
-            g.Label("이날 적은 일이 없습니다", w / 2, 33 + (h - 33) / 2, 12, FontWeights.SemiBold, alpha: 0.7, align: TextAlignment.Center);
+            g.Label(Writable ? "이날 할 일이 없습니다" : "이날 적은 일이 없습니다", w / 2, 33 + (h - 33) / 2, 12, FontWeights.SemiBold, alpha: 0.7, align: TextAlignment.Center);
         if (Writing > 0) g.Pill(new(15, h - Writing, w - 30, 0.8), 0.4, Paint.Brush(Paint.White, 0.25));
-        if (Shown is not null) return;
+        if (!Writable) return;
         g.Pill(plus, 14, Paint.Brush(Paint.White, Writing > 0 ? 0.3 : 0.18));
         g.Draw(Icon.Plus, plus.X + 14, plus.Y + 14, 17, false, stroke: 2.5);
     }
@@ -114,7 +116,7 @@ internal sealed class TodayTile() : Tile("To do list")
         if (titled) g.Label("To do list", 16, 18, 14, FontWeights.Bold);
         g.Label(DayText(Shown ?? DateTime.Today, weekday), x + Arrow + slot / 2, 18, 12.5, FontWeights.SemiBold, align: TextAlignment.Center);
         g.Draw(Icon.Left, x + Arrow / 2, 18, 14, false, alpha: 0.9, stroke: 3);
-        g.Draw(Icon.Right, x + Arrow * 1.5 + slot, 18, 14, false, alpha: Shown is null ? 0.28 : 0.9, stroke: 3);
+        g.Draw(Icon.Right, x + Arrow * 1.5 + slot, 18, 14, false, alpha: 0.9, stroke: 3);
         spots[Part.Previous] = new(x, 4, Arrow, 28);
         spots[Part.Date] = new(x + Arrow, 4, slot, 28);
         spots[Part.Next] = new(x + Arrow + slot, 4, Arrow, 28);
@@ -164,7 +166,7 @@ internal sealed class TodayTile() : Tile("To do list")
                 box.Intersect(view);
                 if (!box.IsEmpty && box.Height > 4) spots[item] = box;
                 // Titles end before the plus button.
-                var beside = Shown is null && Writing == 0 && y + ItemRow > plus.Top;
+                var beside = Writable && Writing == 0 && y + ItemRow > plus.Top;
                 g.Label(item.Title, 37, mid, 12, FontWeights.SemiBold, alpha: done ? 0.55 : 1, max: Math.Max(20, w - 37 - (beside ? 45 : 15)));
                 y += ItemRow;
             }
@@ -346,6 +348,7 @@ internal sealed partial class Kitty
         Composer.Submit = (text, group) =>
         {
             if (daily.Add(text, null, group) is not { } item) return;
+            if (Today.Shown is { } later) TodoList.Move(item, later, DateTime.Now);
             SaveToday();
             dailyWindow?.Reload();
             Today.Reveal(item);
@@ -354,11 +357,11 @@ internal sealed partial class Kitty
         windows[Piece.Today].Deactivated += (_, _) => StopWriting(false);
     }
 
-    /// <summary>Shows an earlier day, or today for any other date.</summary>
+    /// <summary>Shows a day in the widget and in its window.</summary>
     public void ShowDay(DateTime day)
     {
-        Today.Shown = day.Date < DateTime.Today ? day.Date : null;
-        if (Today.Shown is not null) StopWriting();
+        Today.Shown = day.Date == DateTime.Today ? null : day.Date;
+        if (!Today.Writable) StopWriting();
         dailyWindow?.ShowDay(Today.Shown);
     }
 

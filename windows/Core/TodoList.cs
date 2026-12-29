@@ -100,11 +100,11 @@ public sealed class TodoList
     public List<TodoItem> Finished => [.. Items.Where(i => i.Done is not null).OrderByDescending(i => i.Done)];
 
     /// <summary>What was written today by category, in the order of adding. Every category is included.</summary>
-    public List<TodoSection> Today(DateTime today) => Sections(i => i.Created >= today.Date);
+    public List<TodoSection> Today(DateTime today) => Sections(i => i.Created.Date == today.Date);
 
-    /// <summary>Today's list, or for an earlier day what was written on that day. Only categories with items.</summary>
+    /// <summary>Today's list, or for another day what belongs to that day. Only categories with items.</summary>
     public List<TodoSection> On(DateTime day, DateTime today) =>
-        [.. (day.Date >= today.Date ? Today(today) : Sections(i => i.Created.Date == day.Date)).Where(s => s.Items.Count > 0)];
+        [.. (day.Date == today.Date ? Today(today) : Sections(i => i.Created.Date == day.Date)).Where(s => s.Items.Count > 0)];
 
     private List<TodoSection> Sections(Func<TodoItem, bool> shown)
     {
@@ -115,13 +115,13 @@ public sealed class TodoList
         return sections;
     }
 
-    /// <summary>The days on which something was written.</summary>
+    /// <summary>The days that have something.</summary>
     public HashSet<DateTime> Days => [.. Items.Select(i => i.Created.Date)];
 
-    /// <summary>Puts an item on today or an earlier day. The day it was finished does not change.</summary>
+    /// <summary>Puts an item on another day. The day it was finished does not change.</summary>
     public static void Move(TodoItem item, DateTime day, DateTime now)
     {
-        if (day.Date > now.Date || item.Created.Date == day.Date) return;
+        if (item.Created.Date == day.Date) return;
         item.Created = day.Date == now.Date ? now : day.Date;
     }
 

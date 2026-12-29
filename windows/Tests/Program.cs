@@ -535,8 +535,11 @@ internal static class Program
         Require(list.Today(today.AddDays(1)).All(s => s.Items.Count == 0) && list.FinishedBefore(today.AddDays(1)).Single() == first);
         Require(list.On(today.AddDays(1), today.AddDays(1)).Count == 0 && list.On(today, today).Count == 2);
         Require(list.On(today, today.AddDays(1))[0].Items.SequenceEqual([first, second, third]) && list.Days.SequenceEqual([today]));
-        // Items move to today or an earlier day, but not ahead.
-        TodoList.Move(second, today.AddDays(2), today.AddDays(1.5));
+        // Items move to any day. On a later day they wait until it is today.
+        TodoList.Move(second, today.AddDays(2).AddHours(5), today.AddDays(1.5));
+        Require(second.Created == today.AddDays(2) && list.Today(today.AddDays(1)).All(s => s.Items.Count == 0));
+        Require(list.On(today.AddDays(2), today.AddDays(1)).Single().Items.Single() == second && list.Today(today.AddDays(2))[0].Items.Single() == second);
+        second.Created = today.AddHours(9);
         TodoList.Move(second, today.AddHours(20), today.AddDays(1.5));
         Require(second.Created == today.AddHours(9));
         TodoList.Move(second, today.AddDays(1), today.AddDays(1.5));

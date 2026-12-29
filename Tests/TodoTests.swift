@@ -71,9 +71,13 @@ func testTodoList() throws {
     // Categories without items are only offered today.
     precondition(diary.sections(on: at(25, 0), now: at(26, 12), calendar: seoul).count == 1)
     precondition(diary.days(calendar: seoul) == [at(24, 0), at(25, 0)])
-    // An item can move to today or an earlier day, but not ahead.
+    // An item can move to any day. On a later day it waits until it is today.
     let before = diary
     diary.move(open, to: at(27, 9), now: at(26, 12), calendar: seoul)
+    precondition(seen(at(26, 0), at(26, 12)).isEmpty && seen(at(27, 0), at(26, 12)) == [open])
+    precondition(diary.sections(at(26, 12), calendar: seoul).flatMap(\.items).isEmpty)
+    precondition(seen(at(27, 0), at(27, 12)) == [open])
+    diary = before
     diary.move(open, to: at(24, 20), now: at(26, 12), calendar: seoul)
     precondition(diary == before)
     diary.move(open, to: at(26, 0), now: at(26, 12), calendar: seoul)

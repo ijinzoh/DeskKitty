@@ -164,7 +164,7 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         self?.add()
     }
     private(set) var target: UUID?
-    /// An earlier day to show in place of today.
+    /// Another day to show in place of today.
     var day: Date? {
         didSet {
             guard day != oldValue else { return }
@@ -177,7 +177,7 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         guard let id = self?.moving else { return }
         self?.change { $0.move(id, to: day) }
     }
-    /// New items belong to today, so the list goes back to it.
+    /// Nothing new belongs to an earlier day, so the list goes back to today.
     var added: () -> Void = {}
     private var showPast = false
     private var filling = false
@@ -291,11 +291,15 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     @objc private func add() {
         var added: UUID?
         let text = input.stringValue
-        change { added = $0.add(text, to: target) }
+        let later = day.flatMap { $0 > Date() ? $0 : nil }
+        change {
+            added = $0.add(text, to: target)
+            if let added, let later { $0.move(added, to: later) }
+        }
         panel.makeFirstResponder(input)
         guard let added else { return }
         input.stringValue = ""
-        self.added()
+        if later == nil { self.added() }
         for row in rows.subviews {
             guard let field = row as? TitleField, field.item == added else { continue }
             rows.scrollToVisible(field.frame.insetBy(dx: 0, dy: -8))
@@ -448,6 +452,13 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             menu.addItem(
                 Choice("오늘로 옮기기", false) { [weak self] in self?.change { $0.move(item.id, to: Date()) } })
         }
+        if !Calendar.autoupdatingCurrent.isDateInTomorrow(item.created) {
+            menu.addItem(
+                Choice("내일로 옮기기", false) { [weak self] in
+                    let next = Calendar.autoupdatingCurrent.date(byAdding: .day, value: 1, to: Date())
+                    self?.change { list in next.map { list.move(item.id, to: $0) } }
+                })
+        }
         menu.addItem(
             Choice("날짜 옮기기…", false) { [weak self, weak view] in
                 if let view { self?.move(item.id, under: view) }
@@ -487,7 +498,7 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         detail.stringValue =
             store.failed
             ? "저장하지 못했습니다"
-            : day.map { TodoCard.dayText($0, weekday: false) + "에 적은 일" }
+            : day.map { TodoCard.dayText($0, weekday: false) + ($0 > now ? "에 할 일" : "에 적은 일") }
                 ?? TodoCard.dayText(now, weekday: false) + (left == 0 ? "" : " · \(left)개 남음")
         detail.textColor = store.failed ? color(0xffa7a0) : color(0xffffff, 0.7)
         detail.toolTip = store.failed ? "디스크 공간과 폴더 권한을 확인해 주세요." : nil
@@ -507,8 +518,10 @@ final class TodoWindow: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
     private func note(_ y: inout CGFloat) {
         let label = NSTextField(
-            wrappingLabelWithString: day != nil
-                ? "이날 적은 일이 없습니다." : "오늘은 아직 적은 일이 없습니다.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다.")
+            wrappingLabelWithString: day.map { $0 > Date() } == true
+                ? "이날 할 일이 없습니다. 위에 적으면 이날에 들어갑니다."
+                : day != nil
+                    ? "이날 적은 일이 없습니다." : "오늘은 아직 적은 일이 없습니다.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다.")
         label.font = .systemFont(ofSize: 13)
         label.textColor = color(0xffffff, 0.7)
         label.frame = NSRect(x: 20, y: y + 10, width: Self.width - 40, height: 40)

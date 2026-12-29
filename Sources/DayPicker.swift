@@ -97,7 +97,6 @@ final class DayPicker: TodoPanel, NSWindowDelegate {
         back.frame = NSRect(x: 196, y: 12, width: 28, height: 26)
         let next = SoftButton(.symbol("chevron.right", 12), name: "다음 달") { [weak self] in self?.move(1) }
         next.frame = NSRect(x: 226, y: 12, width: 28, height: 26)
-        next.isEnabled = !calendar.isDate(month, equalTo: today, toGranularity: .month)
         for button in [now, back, next] { page.addSubview(button) }
 
         let cell = NSSize(width: 34, height: 34)
@@ -108,7 +107,6 @@ final class DayPicker: TodoPanel, NSWindowDelegate {
                 NSRect(x: left + CGFloat(i) * cell.width, y: 48, width: cell.width, height: 15), center: true)
         }
         let lead = calendar.component(.weekday, from: first) - 1
-        let end = calendar.startOfDay(for: today)
         let count = calendar.range(of: .day, in: .month, for: first)!.count
         // The top edge stays in place, so the arrows do not move.
         let height = 68 + CGFloat((lead + count + 6) / 7) * cell.height + 12
@@ -125,10 +123,9 @@ final class DayPicker: TodoPanel, NSWindowDelegate {
                 .day(
                     number, today: current, chosen: calendar.isDate(day, inSameDayAs: shown), written: written
                 ),
-                name: "\(parts.month!)월 \(number)일" + (current ? ", 오늘" : "") + (written ? ", 적은 일 있음" : "")
+                name: "\(parts.month!)월 \(number)일" + (current ? ", 오늘" : "") + (written ? ", 할 일 있음" : "")
             ) { [weak self] in self?.choose(day) }
             button.toolTip = nil
-            button.isEnabled = day <= end
             let at = lead + number - 1
             button.frame = NSRect(
                 x: left + CGFloat(at % 7) * cell.width, y: 68 + CGFloat(at / 7) * cell.height,

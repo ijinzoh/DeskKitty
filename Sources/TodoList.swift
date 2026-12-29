@@ -36,14 +36,13 @@ struct TodoList: Codable, Equatable {
     func group(_ id: UUID?) -> TodoGroup? { groups.first { $0.id == id } }
 
     func sections(_ now: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> [Section] {
-        let start = calendar.startOfDay(for: now)
-        let current = items.filter { $0.created >= start }
+        let current = items.filter { calendar.isDate($0.created, inSameDayAs: now) }
         let loose = current.filter { group($0.group) == nil }
         return groups.map { group in Section(group: group, items: current.filter { $0.group == group.id }) }
             + (loose.isEmpty ? [] : [Section(group: nil, items: loose)])
     }
 
-    /// Today's list, or for an earlier day what was written on that day.
+    /// Today's list, or for another day what belongs to that day.
     func sections(on day: Date, now: Date, calendar: Calendar = .autoupdatingCurrent) -> [Section] {
         if calendar.isDate(day, inSameDayAs: now) { return sections(now, calendar: calendar) }
         let written = items.filter { calendar.isDate($0.created, inSameDayAs: day) }
@@ -54,7 +53,7 @@ struct TodoList: Codable, Equatable {
         return sections.filter { !$0.items.isEmpty }
     }
 
-    /// The start of every day on which an item was written.
+    /// The start of every day that has an item.
     func days(calendar: Calendar = .autoupdatingCurrent) -> Set<Date> {
         Set(items.map { calendar.startOfDay(for: $0.created) })
     }
@@ -89,12 +88,11 @@ struct TodoList: Codable, Equatable {
         edit(id) { $0.done = $0.done == nil ? now : nil }
     }
 
-    /// Puts an item on today or an earlier day. The day it was finished does not change.
+    /// Puts an item on another day. The day it was finished does not change.
     mutating func move(
         _ id: UUID, to day: Date, now: Date = Date(), calendar: Calendar = .autoupdatingCurrent
     ) {
         let start = calendar.startOfDay(for: day)
-        guard start <= now else { return }
         edit(id) {
             guard !calendar.isDate($0.created, inSameDayAs: day) else { return }
             $0.created = calendar.isDate(day, inSameDayAs: now) ? now : start

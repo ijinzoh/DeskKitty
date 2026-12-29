@@ -29,9 +29,9 @@ internal sealed class TodoWindow : WidgetWindow
     private Dates? nextDue;
     private TodoGroup? target;
     private bool showDone;
-    /// <summary>An earlier day of the to-do list that is shown in place of today.</summary>
+    /// <summary>Another day of the to-do list that is shown in place of today.</summary>
     private DateTime? shown;
-    /// <summary>New items belong to today, so the list goes back to it.</summary>
+    /// <summary>Nothing new belongs to an earlier day, so the list goes back to today.</summary>
     public Action Returned { get; init; } = () => { };
 
     public TodoWindow(TodoList list, bool daily, Action changed, Action<TodoItem> transfer, Func<bool> canTransfer)
@@ -125,7 +125,8 @@ internal sealed class TodoWindow : WidgetWindow
         input.Clear();
         nextDue = null;
         ShowDue();
-        if (shown is not null) Returned();
+        if (shown > DateTime.Today) TodoList.Move(item, shown.Value, DateTime.Now);
+        else if (shown is not null) Returned();
         Commit();
     }
 
@@ -233,7 +234,7 @@ internal sealed class TodoWindow : WidgetWindow
         var done = shown is not null ? [] : daily ? list.FinishedBefore(DateTime.Today) : list.Finished;
         var left = daily ? today.Sum(s => s.Items.Count(i => i.Done is null)) : open.Count;
         count.Text = left == 0 ? "" : $"{left}개 남음";
-        if (daily) count.Text = shown is { } past ? TodayTile.DayText(past) + "에 적은 일" : TodayTile.DayText(DateTime.Today) + (left == 0 ? "" : " · " + count.Text);
+        if (daily) count.Text = shown is { } past ? TodayTile.DayText(past) + (past > DateTime.Today ? "에 할 일" : "에 적은 일") : TodayTile.DayText(DateTime.Today) + (left == 0 ? "" : " · " + count.Text);
         if (today.Count > 0)
             foreach (var (group, items) in today)
             {
@@ -243,7 +244,7 @@ internal sealed class TodoWindow : WidgetWindow
         else if (daily || open.Count == 0)
             rows.Children.Add(new TextBlock
             {
-                Text = shown is not null ? "이날 적은 일이 없습니다."
+                Text = shown > DateTime.Today ? "이날 할 일이 없습니다. 위에 적으면 이날에 들어갑니다." : shown is not null ? "이날 적은 일이 없습니다."
                     : daily ? "오늘 할 일을 입력하고 Enter를 누르세요.\n‘＋ 분류 추가’를 누르면 공부, 운동처럼 나눌 수 있습니다."
                     : done.Count == 0 ? "위에 일정을 입력하고 Enter를 누르세요." : "모두 완료했습니다.",
                 FontSize = 13, Foreground = Paint.Brush(Paint.White, 0.7), Margin = new(4, 14, 0, 14),
@@ -293,6 +294,7 @@ internal sealed class TodoWindow : WidgetWindow
             if (daily)
             {
                 if (item.Created.Date != DateTime.Today) moves.Add(Menus.Item("오늘로 옮기기", () => MoveTo(DateTime.Today)));
+                if (item.Created.Date != DateTime.Today.AddDays(1)) moves.Add(Menus.Item("내일로 옮기기", () => MoveTo(DateTime.Today.AddDays(1))));
                 moves.Add(Menus.Item("날짜 옮기기…", () => { if (DaySheet.AskDay(this, item.Created.Date, list.Days) is { } chosen) MoveTo(chosen); }));
                 if (finished) return moves;
                 moves.Add(Menus.Line());
