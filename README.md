@@ -1,10 +1,8 @@
-<p align="center"><img src="docs/icon.png" width="96" alt="DeskKitty 고양이 두 마리"></p>
-
-<h1 align="center">DeskKitty</h1>
+<h1><img src="docs/icon.png" width="56" align="absmiddle" alt=""> DeskKitty</h1>
 
 바탕화면에 시계, 달력, 날씨, 할 일을 띄워 두는 무료 위젯 앱입니다. 마음에 드는 것만 골라 원하는 자리에 놓을 수 있고, 회원 가입은 필요 없습니다.
 
-<img src="windows/docs/desktop.jpg" width="720" alt="시계, 달력, 날씨, 일정 위젯과 상단 바가 놓인 Windows 바탕 화면">
+<img src="docs/cards/hero.png" width="820" alt="시계, 달력, 날씨, 일정, 포모도로, GitHub 잔디, 시스템 모니터 위젯과 상단 바가 놓인 Windows 바탕 화면">
 
 Windows 화면이고 내용은 예시입니다. Mac에서도 같은 위젯을 쓸 수 있습니다.
 
@@ -23,28 +21,22 @@ Windows 화면이고 내용은 예시입니다. Mac에서도 같은 위젯을 �
 
 위젯 10개와 화면 왼쪽에서 열리는 보조 Dock이 들어 있습니다. 이미지를 누르면 크게 볼 수 있습니다.
 
-<table>
-  <tr>
-    <td width="33%" valign="top"><a href="docs/widgets/clock.jpg"><img src="docs/widgets/clock.jpg" width="300" alt="오전 9시 41분을 가리키는 플립 시계"></a><br><strong>플립 시계</strong><br>멀리서도 잘 보이는 큰 시계</td>
-    <td width="33%" valign="top"><a href="docs/widgets/calendar.jpg"><img src="docs/widgets/calendar.jpg" width="300" alt="일요일부터 토요일까지 4월 16일이 있는 주를 보여 주는 달력"></a><br><strong>달력</strong><br>오늘 날짜와 이번 주</td>
-    <td width="33%" valign="top"><a href="docs/widgets/weather.jpg"><img src="docs/widgets/weather.jpg" width="300" alt="서울의 기온과 구름, 최고·최저 기온"></a><br><strong>날씨</strong><br>고른 도시의 지금 날씨와 기온</td>
-  </tr>
-  <tr>
-    <td width="33%" valign="top"><a href="docs/widgets/reminders.jpg"><img src="docs/widgets/reminders.jpg" width="300" alt="남은 할 일 6개와 제목을 표시한 미리 알림"></a><br><strong>미리 알림</strong><br>남은 할 일 목록. Windows에서는 ‘일정’</td>
-    <td width="33%" valign="top"><a href="docs/widgets/github.jpg"><img src="docs/widgets/github.jpg" width="300" alt="예시 기여 12건과 GitHub 기여 그래프"></a><br><strong>GitHub 잔디</strong><br>개발자를 위한 공개 기여 기록</td>
-    <td width="33%" valign="top"><a href="docs/widgets/monitor.jpg"><img src="docs/widgets/monitor.jpg" width="300" alt="CPU, 메모리, 메모리 압력과 저장 공간 사용률"></a><br><strong>시스템 모니터</strong><br>CPU, 메모리, 저장 공간 사용량</td>
-  </tr>
-  <tr>
-    <td width="33%" valign="top"><a href="docs/widgets/folders.jpg"><img src="docs/widgets/folders.jpg" width="300" alt="예시 폴더 세 개를 가로로 정리한 보관함"></a><br><strong>폴더 보관함</strong><br>자주 여는 폴더를 한곳에</td>
-    <td width="33%" valign="top"><a href="docs/widgets/terminal.jpg"><img src="docs/widgets/terminal.jpg" width="300" alt="예시 명령과 실행 결과가 있는 터미널"></a><br><strong>터미널</strong><br>바탕화면에서 바로 명령 실행</td>
-    <td width="33%" valign="top"><a href="docs/widgets/focus.jpg"><img src="docs/widgets/focus.jpg" width="300" alt="Focus 1회차 25분과 조작 버튼 세 개가 있는 포모도로"></a><br><strong>포모도로</strong><br>25분 집중하고 5분 쉬는 타이머</td>
-  </tr>
-  <tr>
-    <td width="33%" valign="top"><a href="docs/widgets/todo.jpg"><img src="docs/widgets/todo.jpg" width="300" alt="학교 공부와 식물 관찰로 나눈 할 일과 고양이 얼굴 모양의 체크박스"></a><br><strong>To do list</strong><br>할 일을 날짜와 분류별로 적고 고양이를 눌러 체크</td>
-    <td width="33%" valign="top"><a href="docs/widgets/dock.jpg"><img src="docs/widgets/dock.jpg" width="300" alt="시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a><br><strong>보조 Dock</strong><br>화면 왼쪽 끝에 포인터를 대면 열리는 앱 모음</td>
-    <td width="33%" valign="top">GitHub 잔디, 터미널과 To do list는 처음에 꺼져 있습니다. 필요할 때만 켜면 됩니다.<br><br><a href="docs/widget-gallery.jpg">전체 예시를 한 장으로 보기</a></td>
-  </tr>
-</table>
+<p>
+<a href="docs/widgets/clock.jpg"><img src="docs/cards/clock.png" width="270" alt="플립 시계: 멀리서도 잘 보이는 큰 시계. 오전 9시 41분을 가리키는 플립 시계"></a>
+<a href="docs/widgets/calendar.jpg"><img src="docs/cards/calendar.png" width="270" alt="달력: 오늘 날짜와 이번 주. 일요일부터 토요일까지 4월 16일이 있는 주를 보여 주는 달력"></a>
+<a href="docs/widgets/weather.jpg"><img src="docs/cards/weather.png" width="270" alt="날씨: 고른 도시의 지금 날씨. 서울의 기온과 구름, 최고·최저 기온"></a>
+<a href="docs/widgets/reminders.jpg"><img src="docs/cards/reminders.png" width="270" alt="미리 알림: 남은 할 일 목록. 남은 할 일 6개와 제목을 표시한 미리 알림"></a>
+<a href="docs/widgets/todo.jpg"><img src="docs/cards/todo.png" width="270" alt="To do list: 고양이를 눌러 체크하는 할 일. 학교 공부와 식물 관찰로 나눈 할 일과 고양이 얼굴 모양의 체크박스"></a>
+<a href="docs/widgets/focus.jpg"><img src="docs/cards/focus.png" width="270" alt="포모도로: 25분 집중하고 5분 쉬는 타이머. Focus 1회차 25분과 조작 버튼 세 개가 있는 포모도로"></a>
+<a href="docs/widgets/folders.jpg"><img src="docs/cards/folders.png" width="270" alt="폴더 보관함: 자주 여는 폴더를 한곳에. 예시 폴더 세 개를 가로로 정리한 보관함"></a>
+<a href="docs/widgets/monitor.jpg"><img src="docs/cards/monitor.png" width="270" alt="시스템 모니터: CPU, 메모리, 저장 공간. CPU, 메모리, 메모리 압력과 저장 공간 사용률"></a>
+<a href="docs/widgets/github.jpg"><img src="docs/cards/github.png" width="270" alt="GitHub 잔디: 개발자를 위한 기여 기록. 예시 기여 12건과 GitHub 기여 그래프"></a>
+<a href="docs/widgets/terminal.jpg"><img src="docs/cards/terminal.png" width="270" alt="터미널: 바탕화면에서 바로 명령 실행. 예시 명령과 실행 결과가 있는 터미널"></a>
+<a href="docs/widgets/dock.jpg"><img src="docs/cards/dock.png" width="270" alt="보조 Dock: 화면 왼쪽 끝에서 열리는 앱. 시계 왼쪽에 펼친 보조 Dock과 앱 아이콘"></a>
+<a href="docs/widget-add.jpg"><img src="docs/cards/add.png" width="270" alt="위젯 추가: 필요한 것만 골라 넣기. 위젯 추가 창에 나온 위젯 미리보기"></a>
+</p>
+
+미리 알림은 Windows에서 ‘일정’이라는 이름으로 나옵니다. GitHub 잔디, 터미널과 To do list는 처음에 꺼져 있고 필요할 때 켜면 됩니다.
 
 이미지는 Mac 버전이고 내용은 모두 예시입니다. Mac의 유리 모양은 macOS 26부터 나오고, 그 전 버전에서는 어두운 카드로 보입니다.
 
@@ -64,16 +56,12 @@ Windows 화면이고 내용은 예시입니다. Mac에서도 같은 위젯을 �
 
 맥에 원래 있는 Dock, 메뉴 막대, Spotlight와 훑어보기를 Windows에서도 쓸 수 있게 만든 것입니다. 새로 설치하면 모두 켜져 있습니다.
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="windows/docs/dock.jpg"><img src="windows/docs/dock.jpg" width="400" alt="Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a><br><strong>Dock</strong><br>화면 아래에서 아이콘을 누릅니다. 작업 표시줄에 고정한 앱이 같은 순서로 들어 있습니다.</td>
-    <td width="50%" valign="top"><a href="windows/docs/top-bar.jpg"><img src="windows/docs/top-bar.jpg" width="280" alt="상단 바에서 연 제어 센터. 와이파이와 블루투스, 재생 중인 음악, 다크 모드와 화면 캡처 같은 버튼, 화면 밝기와 소리가 있습니다"></a><br><strong>상단 바</strong><br>화면 맨 위에 맥처럼 흰색 아이콘과 시각이 나옵니다. 누르면 와이파이, 블루투스, 소리, 배터리와 달력이 창으로 열립니다. 제어 센터에서는 화면 캡처, 다크 모드, 마이크 끄기, 타이머와 계산기도 바로 누릅니다.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="windows/docs/search.jpg"><img src="windows/docs/search.jpg" width="400" alt="이름 일부로 파일과 폴더를 찾은 검색창"></a><br><strong>검색</strong><br><strong>Alt + Space</strong>를 누르고 앱이나 파일 이름의 일부를 입력합니다. 한/영을 바꾸지 않아도 됩니다.</td>
-    <td width="50%" valign="top"><a href="windows/docs/preview.jpg"><img src="windows/docs/preview.jpg" width="400" alt="파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a><br><strong>파일 미리보기</strong><br>파일 탐색기에서 파일을 고르고 <strong>스페이스바</strong>를 누릅니다. 사진, PDF와 글이 크게 나옵니다.</td>
-  </tr>
-</table>
+<p>
+<a href="windows/docs/dock.jpg"><img src="docs/cards/windows-dock.png" width="408" alt="Dock: 작업 표시줄에 고정한 앱이 같은 순서로 나옵니다. Windows 화면 아래에 놓인 유리 모양의 Dock과 앱 이름표"></a>
+<a href="windows/docs/top-bar.jpg"><img src="docs/cards/windows-top-bar.png" width="408" alt="상단 바와 제어 센터: 와이파이, 블루투스, 음악을 한곳에서 다룹니다. 상단 바에서 연 제어 센터. 와이파이와 블루투스, 재생 중인 음악, 다크 모드와 화면 캡처 같은 버튼, 화면 밝기와 소리가 있습니다"></a>
+<a href="windows/docs/search.jpg"><img src="docs/cards/windows-search.png" width="408" alt="검색: Alt + Space로 앱과 파일을 찾습니다. 이름 일부로 파일과 폴더를 찾은 검색창"></a>
+<a href="windows/docs/preview.jpg"><img src="docs/cards/windows-preview.png" width="408" alt="파일 미리보기: 스페이스바로 사진, PDF와 글을 크게 봅니다. 파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a>
+</p>
 
 <details>
 <summary><strong>필요 없는 기능을 끄는 방법</strong></summary>
@@ -179,9 +167,9 @@ Dock과 상단 바는 작업 표시줄 대신 나옵니다. 작업 표시줄이 
 | 날씨 지역 고르기 | **위젯 관리 → 위젯 설정 → 날씨 지역** |
 | 처음 배치로 돌아가기 | **위젯 관리 → 크기와 배치 → 기본 위치로 되돌리기** |
 
-**위젯 편집…**을 누르면 위젯마다 **−**가 붙습니다. **−**를 누르면 빠지고, **위젯 추가**를 누르면 미리보기를 보고 고를 수 있습니다. 하나를 빼도 나머지는 그 자리에 그대로 있습니다.
+<strong>위젯 편집…</strong>을 누르면 위젯마다 **−**가 붙습니다. **−**를 누르면 빠지고, **위젯 추가**를 누르면 미리보기를 보고 고를 수 있습니다. 하나를 빼도 나머지는 그 자리에 그대로 있습니다.
 
-<img src="docs/widget-add.jpg" width="720" alt="편집 막대의 위젯 추가를 눌러 연 창. 아직 없는 위젯이 미리보기 그림과 함께 나와 있습니다">
+<img src="docs/widget-add.jpg" width="820" alt="편집 막대의 위젯 추가를 눌러 연 창. 아직 없는 위젯이 미리보기 그림과 함께 나와 있습니다">
 
 <details>
 <summary><strong>위젯을 넣고 빼고 옮기는 방법</strong></summary>
@@ -206,7 +194,7 @@ Mac에서는 Shift를 누른 채 모서리를 끌면 비율이 유지됩니다.
 | 날씨 | 국내 19개 도시 중 하나를 고르면 표시됩니다. 누르면 날씨 앱이 열립니다. |
 | 미리 알림 | 처음에는 바로가기만 보입니다. **위젯 관리 → 미리 알림 미리보기**에서 남은 개수, 제목 2~5개 또는 높이에 맞춤을 고를 수 있습니다. |
 | To do list | **위젯 편집… → 위젯 추가**에서 넣습니다. **＋**로 적고 고양이 얼굴을 눌러 체크합니다. 다른 곳을 누르면 할 일과 분류를 고치는 창이 열립니다. **할 일은 적은 날짜에 남고 다음 날로 넘어가지 않습니다.** 지난 일은 <strong>‹</strong>나 날짜를 눌러 찾고, 창에서 **⋯**를 누르면 오늘, 내일이나 다른 날짜로 옮깁니다. <strong>›</strong>를 누르면 내일 이후의 할 일도 미리 적을 수 있습니다. 미리 알림 앱과는 따로 저장됩니다. |
-| GitHub 잔디 | 위젯을 우클릭하고 **GitHub 아이디 바꾸기…**를 눌러 공개 계정명을 입력하면 기여 기록을 불러옵니다. **위젯 관리 → 위젯 설정**에서도 바꿀 수 있습니다. 빈칸으로 저장하면 연결이 해제됩니다. 위젯 제목에는 입력한 아이디가 나옵니다. |
+| GitHub 잔디 | 위젯을 우클릭하고 <strong>GitHub 아이디 바꾸기…</strong>를 눌러 공개 계정명을 입력하면 기여 기록을 불러옵니다. **위젯 관리 → 위젯 설정**에서도 바꿀 수 있습니다. 빈칸으로 저장하면 연결이 해제됩니다. 위젯 제목에는 입력한 아이디가 나옵니다. |
 | 시스템 모니터 | CPU, 메모리, 저장 공간 사용률을 보여 줍니다. 누르면 활성 상태 보기가 열립니다. |
 | 폴더 보관함 | 폴더를 끌어 놓거나 ＋를 눌러 추가합니다. 우클릭하면 Finder에서 열기, 경로 복사 등을 할 수 있습니다. |
 | 보조 Dock | 화면 왼쪽 끝에 포인터를 잠깐 대면 열립니다. 앱을 끌어다 놓으면 추가되고, 아이콘을 끌면 순서가 바뀌고, 밖으로 끌어내 **제거**가 보일 때 놓으면 빠집니다. 우클릭 메뉴로도 추가하고 뺄 수 있습니다. Finder와 다운로드 외에 앱을 10개까지 넣을 수 있습니다. 전체 화면에서는 열리지 않으며, **위젯 관리 → 위젯 설정 → 전체 화면에서도 보조 Dock 열기**를 켜면 열립니다. |
@@ -297,7 +285,7 @@ https://github.com/ijinzoh/DeskKitty/blob/main/docs/EASY-INSTALL.md
 자동 업데이트가 없습니다. 이 페이지 맨 위에서 새 파일을 다시 받습니다. 쓰던 설정은 그대로 남습니다.
 
 - **Mac**: DeskKitty를 종료하고 새 `DeskKitty.app`을 **응용 프로그램** 폴더에 넣어 바꿉니다.
-- **Windows**: 새 설치 파일을 실행합니다. 새 버전이 나왔는지는 메뉴 → **더 보기 → 새 버전 확인…**에서 볼 수 있습니다.
+- **Windows**: 새 설치 파일을 실행합니다. 새 버전이 나왔는지는 메뉴 → <strong>더 보기 → 새 버전 확인…</strong>에서 볼 수 있습니다.
 
 </details>
 
