@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using DeskKitty.Core;
@@ -22,7 +23,7 @@ internal sealed class TopBar : Tile
     private const double Edge = 8, Pad = 10, Size = 18, Letter = 13;
     private static readonly CultureInfo Korean = CultureInfo.GetCultureInfo("ko-KR");
 
-    public enum Kind { Hidden, Letters, Sound, Network, Battery, Controls, Date }
+    public enum Kind { Hidden, Kitty, Letters, Sound, Network, Battery, Controls, Date }
     public sealed record Part(Kind Kind, Rect Area, string Text, string Name);
 
     private readonly WidgetWindow window;
@@ -45,6 +46,17 @@ internal sealed class TopBar : Tile
 
     /// <summary>The menu for a right click.</summary>
     public required Func<IEnumerable<object?>> Options { get; init; }
+    /// <summary>The menu of the cat.</summary>
+    public required Func<IEnumerable<object?>> Kitty { get; init; }
+    private ContextMenu? menu;
+    private DateTime left;
+    private static readonly Geometry Cat = Face();
+    private static Geometry Face()
+    {
+        var cat = Tray.Cat();
+        cat.Freeze();
+        return cat;
+    }
 
     public TopBar(SystemStatus status) : base("상단 바")
     {
@@ -226,6 +238,7 @@ internal sealed class TopBar : Tile
         if (status.Network != Link.Wired) Add(Kind.Network, Size, "", status.Network == Link.Wireless ? "와이파이 연결됨" : "인터넷 연결 안 됨");
         Add(Kind.Sound, Size, "", status.Muted ? "소리 꺼짐" : "소리 켜짐");
         if (letters is { } l) Add(Kind.Letters, l.Length > 1 ? 24 : Size, l, l == "한" ? "한글 입력" : l == "A" ? "영문 입력" : "키보드 " + l);
+        Add(Kind.Kitty, Size, "", "DeskKitty 메뉴"); // Beside the items of Windows, where a Mac has the ones of applications.
         if (Arrow) Add(Kind.Hidden, Size, "", "숨은 아이콘");
         parts = next;
         if (panel.Open) panel.InvalidateVisual();
@@ -282,6 +295,7 @@ internal sealed class TopBar : Tile
         panel.Close();
         switch (part.Kind)
         {
+            case Kind.Kitty: OpenKitty(part); break;
             case Kind.Letters:
                 if (letters is "한" or "A") Native.Press(0x15); else Native.Press(0x5B, 0x20);
                 asked = default;
@@ -291,10 +305,28 @@ internal sealed class TopBar : Tile
         InvalidateVisual();
     }
 
+    private void OpenKitty(Part part)
+    {
+        // The press of a second click has already closed it.
+        if ((DateTime.UtcNow - left).TotalSeconds < 0.4) return;
+        menu = Menus.OpenBelow(this, part.Area, screen, Kitty());
+        menu.Closed += (_, _) =>
+        {
+            left = DateTime.UtcNow;
+            InvalidateVisual();
+        };
+    }
+
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
     {
         e.Handled = true;
         panel.Close();
+        if (Hit(e.GetPosition(this)) is >= 0 and var i && parts[i].Kind == Kind.Kitty)
+        {
+            OpenKitty(parts[i]);
+            InvalidateVisual();
+            return;
+        }
         Menus.OpenGlass(Options());
     }
 
@@ -309,7 +341,7 @@ internal sealed class TopBar : Tile
         {
             var area = parts[i].Area;
             g.DrawRectangle(Paint.Brush(Paint.White, 0.01), null, area); // Nothing at all could not be clicked.
-            if (parts[i].Kind == Kind.Hidden ? HiddenIcons.Shown : panel.Open && Of(parts[i].Kind) == panel.Shown) Glass(under, area);
+            if (parts[i].Kind == Kind.Hidden ? HiddenIcons.Shown : parts[i].Kind == Kind.Kitty ? menu?.IsOpen == true : panel.Open && Of(parts[i].Kind) == panel.Shown) Glass(under, area);
             else if (i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(Ink, 0.16));
         }
         OnGlass(Write, !look.Dark);
@@ -328,6 +360,12 @@ internal sealed class TopBar : Tile
                 case Kind.Letters:
                     g.Pill(new(at, middle - 8, area.Width - 2 * Pad, 16), 4.5, Paint.Brush(ink));
                     g.Label(part.Text, area.X + area.Width / 2, middle, 10.5, FontWeights.Bold, ink == Paint.White ? Bubble.Ink : Paint.White, align: TextAlignment.Center);
+                    break;
+                case Kind.Kitty:
+                    const double cat = 17;
+                    g.PushTransform(new MatrixTransform(cat / 106, 0, 0, -cat / 106, at + (Size - cat) / 2 + cat * 0.028, middle + cat * 0.48));
+                    g.DrawGeometry(Paint.Brush(ink), null, Cat);
+                    g.Pop();
                     break;
                 case Kind.Hidden: g.Draw(Icon.Up, at + Size / 2, middle, Size, false, ink, stroke: 2.6); break;
                 case Kind.Network: g.Network(status.Network, at + Size / 2, middle, Size, ink); break;

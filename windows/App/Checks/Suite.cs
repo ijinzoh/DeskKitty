@@ -2096,6 +2096,21 @@ internal static class Suite
             Wait(1.5);
             Screen("76-bar-quick-settings");
         });
+        // The cat opens the menu of DeskKitty right below it, and the same click closes it.
+        Press(TopBar.Kind.Kitty);
+        Wait(1);
+        Check(Menu is { IsOpen: true } own && Group(own.Items, "위젯 편집…") is not null, "the cat opens the menu of DeskKitty");
+        Screen("76-bar-kitty");
+        Click(Place(TopBar.Kind.Kitty));
+        Wait(0.8);
+        Check(Menu is not { IsOpen: true }, "a second click on the cat closes it");
+        Click(Place(TopBar.Kind.Kitty), true);
+        Wait(1);
+        Check(Menu is { IsOpen: true }, "a right click opens it too");
+        if (Menu is { } kittys) kittys.IsOpen = false;
+        Wait(0.4);
+        Native.SetForegroundWindow(window);
+        Wait(0.6);
         Say($"  hidden icons known {HiddenIcons.Known}, {ClassOf(HiddenIcons.Window)}");
         if (Part(TopBar.Kind.Hidden) is not null)
         {
@@ -2236,7 +2251,7 @@ internal static class Suite
         Check(Settings.Now is { TopBarAlone: true, BottomDock: false } && Placed(true) && TaskbarShown && !kitty.MainDock.Window.IsVisible, $"the bar alone, with the taskbar, {Displays.Primary.Work}");
         Native.SetForegroundWindow(window);
         Wait(4);
-        Check(bar.Parts.Count > 2 && bar.Parts.All(p => p.Kind != TopBar.Kind.Hidden), $"the arrow is only in the taskbar: {string.Join(", ", bar.Parts.Select(p => p.Kind))}");
+        Check(bar.Parts.Any(p => p.Kind == TopBar.Kind.Kitty) && bar.Parts.All(p => p.Kind != TopBar.Kind.Hidden), $"the arrow is only in the taskbar: {string.Join(", ", bar.Parts.Select(p => p.Kind))}");
         press();
         Wait(1.2);
         Check(bar.Panel.Open && bar.Panel.Window.IsVisible, "its windows open");

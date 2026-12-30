@@ -84,6 +84,18 @@ internal static class Menus
             Shot.Take(screen, new(at.X - 900, screen.Work.Bottom - 900, 1800, 900)), items);
     }
 
+    /// <summary>The menu of an item of the top bar. It comes down from the bar, as on a Mac.</summary>
+    public static ContextMenu OpenBelow(UIElement target, Rect item, DisplayInfo screen, IEnumerable<object?> items)
+    {
+        const double gap = 6;
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.Custom, PlacementTarget = target, PlacementRectangle = item,
+            CustomPopupPlacementCallback = (_, part, _) => [new(new(-Bubble.Shade * screen.Scale, part.Height + (gap - Bubble.Shade) * screen.Scale), PopupPrimaryAxis.Horizontal)],
+        };
+        return Open(menu, "Loose", Shot.Take(screen, new(screen.Frame.Right - 1600, screen.Frame.Y, 1600, 1000)), items);
+    }
+
     private static ContextMenu Open(ContextMenu menu, string style, Shot? behind, IEnumerable<object?> items)
     {
         menu.Resources = bubble.Value;

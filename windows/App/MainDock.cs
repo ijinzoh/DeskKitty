@@ -94,6 +94,8 @@ internal sealed class MainDock
     public Action OpenKitty { get; init; } = () => { };
     /// <summary>The menu of DeskKitty, for the Windows button. The cat is in the taskbar, which is away.</summary>
     public Func<IEnumerable<object?>> KittyItems { get; init; } = () => [];
+    /// <summary>The same with its first line, for the cat in the top bar.</summary>
+    public Func<IEnumerable<object?>> KittyMenu { get; init; } = () => [];
     public WidgetWindow Window => window;
     public IReadOnlyList<Item> Items => items;
     public bool Visible => window.IsVisible && open > 0.5;
@@ -105,7 +107,7 @@ internal sealed class MainDock
         window = new("Dock", face, Level.Top);
         strip = new(window.Handle);
         corner = new(status) { Options = (over, at) => menu = Menus.OpenAbove(over, at, Scene(over.Window.Frame.X + at.X, over.Window.Frame.Y + at.Y, over.Clean), [.. Options(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)]) };
-        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)] };
+        top = new(status) { Options = () => [.. TopOptions(), Menus.Line(), Menus.Item("DeskKitty 메뉴…", OpenKitty)], Kitty = () => KittyMenu() };
         list = new()
         {
             Choose = h => { Dismiss(); Apps.Show(h); },

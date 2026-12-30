@@ -71,7 +71,7 @@ internal sealed partial class Kitty
         editor = new(this);
         Dock = new();
         searchKey = new(OpenSearch);
-        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = Commands };
+        MainDock = new() { Paused = () => editor.Active, Settled = CheckDisplays, OpenKitty = OpenMenu, KittyItems = Commands, KittyMenu = MenuItems };
         previewKeys = new(MainDock.Files);
 
         foreach (var tile in new Tile[] { Clock, Weather, Calendar, Todo, Today, Garden, Monitor, Focus }) tile.Menu = OpenMenu;
