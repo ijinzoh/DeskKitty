@@ -441,6 +441,7 @@ internal sealed partial class Kitty
     {
         MenuItem Toggle(string name, bool on, Action<bool> set) => Menus.Item(name, () => Change(() => set(!on)), on);
         yield return Menus.Item("Dock (작업 표시줄 대신)", ToggleDock, S.BottomDock);
+        yield return Toggle("상단 바", MainDock.BarOn, v => MainDock.BarOn = v);
         yield return Toggle("왼쪽 보조 Dock", S.Dock, v => S.Dock = v);
         searchKey.Apply(S.Search); // The application that had the keys may be gone.
         yield return Toggle($"검색 ({(S.Search ? searchKey.Name ?? "단축키를 다른 앱이 쓰는 중" : "Alt + Space")})", S.Search, v => S.Search = v);

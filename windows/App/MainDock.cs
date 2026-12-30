@@ -69,6 +69,10 @@ internal sealed class MainDock
     private Shot? clean;
     private Scenery? behind;
     private DateTime covered;
+    /// <summary>Only the top bar is there, without the Dock.</summary>
+    private bool alone;
+    private readonly DispatcherTimer calm = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private int calls;
     private bool running, animating, touching, wanted, binFull, bright;
     private string drawn = "";
     private DateTime? entered;
@@ -110,7 +114,7 @@ internal sealed class MainDock
         files = new() { Closed = () => { asked = null; face.InvalidateVisual(); } };
         HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
         {
-            if (message == explorerStarted && running)
+            if (message == explorerStarted && (running || alone))
             {
                 strip.Forget();
                 top.Forget();
@@ -120,15 +124,18 @@ internal sealed class MainDock
         });
         watch.Tick += (_, _) => Poll();
         scan.Tick += (_, _) => Look();
+        calm.Tick += (_, _) => Calm();
     }
 
     public void Apply()
     {
         if (!S.BottomDock)
         {
-            Stop();
+            Rest(Bar);
+            if (Bar) Alone();
             return;
         }
+        (alone, calm.IsEnabled) = (false, false);
         if (S.DockTaskbar) Taskbar.Show(); else Taskbar.Hide();
         if (S.HideBin) DesktopBin.Hide(); else DesktopBin.Show();
         if (!running && S.DockItems is { } kept)
@@ -152,7 +159,31 @@ internal sealed class MainDock
         Poll();
     }
 
-    public void Stop()
+    /// <summary>The top bar with the taskbar of Windows. It needs much less than the Dock.</summary>
+    private void Alone()
+    {
+        alone = true;
+        screen = Displays.Primary;
+        DockArt.Refresh(screen);
+        top.Apply(screen, true);
+        calls = 0;
+        calm.Start();
+        Calm();
+    }
+
+    private void Calm()
+    {
+        top.Look(Paused() || Covered, Named);
+        if (calls++ % 3 != 0) return;
+        DockArt.Refresh(screen);
+        status.Refresh(DateTime.UtcNow, () => { if (alone) top.Update(); });
+        top.Place();
+    }
+
+    public void Stop() => Rest(false);
+
+    /// <param name="bar">The top bar stays where it is, so that no window moves twice.</param>
+    private void Rest(bool bar)
     {
         standard = null; // The taskbar is shown now, so its applications can change.
         if (running)
@@ -167,8 +198,13 @@ internal sealed class MainDock
             aimed = null;
             window.SetVisible(false);
             corner.Show(0);
-            top.Apply(screen, false);
             strip.Release();
+        }
+        if (!bar)
+        {
+            alone = false;
+            calm.Stop();
+            top.Apply(screen, false);
         }
         Taskbar.Show(); // Also after a crash of the previous run.
         DesktopBin.Show();
@@ -276,7 +312,16 @@ internal sealed class MainDock
 
     /// <summary>The taskbar has its own clock.</summary>
     private static bool Clock => S.DockClock && !S.DockTaskbar && !Bar;
-    private static bool Bar => S.TopBar && !S.DockTaskbar;
+    private static bool Bar => Replaces ? S.TopBar : S.TopBarAlone;
+    /// <summary>The Dock is in the place of the taskbar.</summary>
+    private static bool Replaces => S.BottomDock && !S.DockTaskbar;
+
+    /// <summary>For the menus: with and without the taskbar it is remembered separately.</summary>
+    public static bool BarOn
+    {
+        get => Bar;
+        set { if (Replaces) S.TopBar = value; else S.TopBarAlone = value; }
+    }
 
     private double Reserve()
     {
@@ -645,7 +690,7 @@ internal sealed class MainDock
         yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
         yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
         yield return Menus.Line();
-        yield return Menus.Item("상단 바 끄기", () => Set(() => S.TopBar = false));
+        yield return Menus.Item("상단 바 끄기", () => Set(() => BarOn = false));
     }
 
     public IEnumerable<object?> Options()
@@ -657,7 +702,7 @@ internal sealed class MainDock
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
         yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
         yield return Menus.Item("바탕 화면 휴지통 숨기기", () => Set(() => S.HideBin = !S.HideBin), S.HideBin);
-        yield return Menus.Item("상단 바 보이기", () => Set(() => S.TopBar = !S.TopBar), S.TopBar, enabled: !S.DockTaskbar);
+        yield return Menus.Item("상단 바 보이기", () => Set(() => BarOn = !BarOn), BarOn);
         yield return Menus.Item("구석에 시계와 인터넷 보이기", () => Set(() => S.DockClock = !S.DockClock), S.DockClock, enabled: !S.DockTaskbar && !S.TopBar);
         yield return Menus.Item("Windows 작업 표시줄 보이기", () => Set(() => S.DockTaskbar = !S.DockTaskbar), S.DockTaskbar);
         yield return Menus.Group("Dock 크기", new[] { ("작게", 70), ("중간", 85), ("크게", 100) }.Select(o =>

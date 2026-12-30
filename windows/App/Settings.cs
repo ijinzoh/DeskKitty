@@ -85,8 +85,10 @@ internal sealed class Settings
     public bool OfferedDownloads { get; set; }
     /// <summary>The clock, network and sound in the corner of the screen.</summary>
     public bool DockClock { get; set; }
-    /// <summary>The bar at the top of the screen with the application in front, the status and the clock. Only together with the Dock.</summary>
+    /// <summary>The bar at the top of the screen with the application in front, the status and the clock. For the Dock in the place of the taskbar.</summary>
     public bool TopBar { get; set; } = true;
+    /// <summary>The same bar while the taskbar is shown. Off until the user turns it on, because the taskbar has most of it.</summary>
+    public bool TopBarAlone { get; set; }
     /// <summary>The Dock has a Recycle Bin, so the one on the desktop is put away.</summary>
     public bool HideBin { get; set; } = true;
     public int DockSize { get; set; } = 100;

@@ -2219,6 +2219,58 @@ internal static class Suite
         kitty.Apply();
         Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
         Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
+        Alone(kitty, bar, before, () => Press(TopBar.Kind.Controls), window);
+    }
+
+    /// <summary>The top bar with the taskbar of Windows.</summary>
+    private static void Alone(Kitty kitty, TopBar bar, Box before, Action press, nint window)
+    {
+        bool Placed(bool on) => bar.Window.IsVisible == on && Displays.Primary.Work.Y == before.Y + (on ? TopBar.High : 0) && Displays.Primary.Work.Bottom == before.Bottom;
+        void Apply(Action edit, Func<bool> done)
+        {
+            edit();
+            kitty.Apply();
+            Wait(5, () => { kitty.CheckDisplays(); return done(); });
+        }
+        Apply(() => MainDock.BarOn = true, () => Placed(true));
+        Check(Settings.Now is { TopBarAlone: true, BottomDock: false } && Placed(true) && TaskbarShown && !kitty.MainDock.Window.IsVisible, $"the bar alone, with the taskbar, {Displays.Primary.Work}");
+        Native.SetForegroundWindow(window);
+        Wait(4);
+        Check(bar.Parts.Count > 2 && bar.Parts.All(p => p.Kind != TopBar.Kind.Hidden), $"the arrow is only in the taskbar: {string.Join(", ", bar.Parts.Select(p => p.Kind))}");
+        press();
+        Wait(1.2);
+        Check(bar.Panel.Open && bar.Panel.Window.IsVisible, "its windows open");
+        Screen("79-bar-alone");
+        Key(0x1B);
+        Wait(0.6);
+        kitty.Apply();
+        Wait(1);
+        Check(Placed(true), "it stays where it is after another setting");
+        // Over a window that fills the screen.
+        using (var player = Film())
+        {
+            try
+            {
+                var film = FilmWindow();
+                Native.SetForegroundWindow(film);
+                Wait(1);
+                if (Native.GetForegroundWindow() != film) Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front of the video");
+                else
+                {
+                    Wait(3, () => !bar.Window.IsVisible);
+                    Check(!bar.Window.IsVisible, "no bar over a video");
+                }
+            }
+            finally { player.KillAll(); }
+        }
+        Wait(3, () => bar.Window.IsVisible);
+        Check(bar.Window.IsVisible, "it comes back");
+        Apply(() => Settings.Now.BottomDock = true, () => bar.Window.IsVisible && kitty.MainDock.Visible && !TaskbarShown);
+        Check(bar.Window.IsVisible && kitty.MainDock.Visible && !TaskbarShown, "the Dock comes under it");
+        Apply(() => Settings.Now.BottomDock = false, () => Placed(true) && TaskbarShown);
+        Check(Placed(true) && TaskbarShown && !kitty.MainDock.Window.IsVisible, $"without the Dock the bar stays, {Displays.Primary.Work}");
+        Apply(() => MainDock.BarOn = false, () => Placed(false));
+        Check(Placed(false) && TaskbarShown && Settings.Now.TopBar, $"everything is as before without the bar, {Displays.Primary.Work}");
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

@@ -45,4 +45,5 @@ Measure-App 'clock only' ($none + @{} | ForEach-Object { $c = $_.Clone(); $c.Clo
 Measure-App 'as installed' @{}
 Measure-App 'with the Dock' @{ BottomDock = $true }
 Measure-App 'only the Dock' ($none + @{ BottomDock = $true })
+Measure-App 'only the top bar' ($none + @{ TopBarAlone = $true })
 Measure-App 'after a search' @{ BottomDock = $true } -Search

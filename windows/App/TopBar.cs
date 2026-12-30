@@ -11,7 +11,7 @@ using DeskKitty.Core;
 namespace DeskKitty;
 
 /// <summary>
-/// The bar at the top of the main monitor while the Dock is in the place of the taskbar: hidden icons, the language
+/// The bar at the top of the main monitor, with the Dock or alone: hidden icons, the language
 /// of the keyboard, sound, network, battery and the clock. Like the menu bar of a Mac it is only white text on the
 /// wallpaper, with the sizes and the order of the Mac, and every item opens its own window. Glass is under what was
 /// clicked, and under text that would be hard to read.
@@ -199,14 +199,17 @@ internal sealed class TopBar : Tile
         return r.Top < y + h - 9 * screen.Scale && r.Bottom > y && r.Left < x + w && r.Right > x;
     }
 
+    /// <summary>The taskbar has its own arrow while it is shown.</summary>
+    private static bool Arrow => Taskbar.Away && HiddenIcons.Known;
+
     public void Update()
     {
         if (!on) return;
         var now = DateTime.Now;
         // Almost always nothing is different, and this is asked several times a second.
         var state = (now.Date.AddMinutes((int)now.TimeOfDay.TotalMinutes), status.Network, status.Muted, status.Battery, status.Charging, letters, window.Frame);
-        if (state == told && HiddenIcons.Known == arrow) return;
-        (told, arrow) = (state, HiddenIcons.Known);
+        if (state == told && Arrow == arrow) return;
+        (told, arrow) = (state, Arrow);
         var next = new List<Part>();
         var x = window.Frame.W - Edge;
         void Add(Kind kind, double width, string text, string name)
@@ -223,7 +226,7 @@ internal sealed class TopBar : Tile
         if (status.Network != Link.Wired) Add(Kind.Network, Size, "", status.Network == Link.Wireless ? "와이파이 연결됨" : "인터넷 연결 안 됨");
         Add(Kind.Sound, Size, "", status.Muted ? "소리 꺼짐" : "소리 켜짐");
         if (letters is { } l) Add(Kind.Letters, l.Length > 1 ? 24 : Size, l, l == "한" ? "한글 입력" : l == "A" ? "영문 입력" : "키보드 " + l);
-        if (HiddenIcons.Known) Add(Kind.Hidden, Size, "", "숨은 아이콘");
+        if (Arrow) Add(Kind.Hidden, Size, "", "숨은 아이콘");
         parts = next;
         if (panel.Open) panel.InvalidateVisual();
         AutomationProperties.SetHelpText(this, string.Join(", ", parts.ConvertAll(p => p.Name)));

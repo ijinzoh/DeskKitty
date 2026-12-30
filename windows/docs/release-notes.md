@@ -1,6 +1,14 @@
-DeskKitty를 Windows에서 쓰는 서른두 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 서른세 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**Dock 없이 상단 바만 켤 수 있습니다.** 작업 표시줄을 그대로 쓰면서 맨 위의 상단 바와 제어 센터를 함께 쓸 때 켜세요.
+
+- 위젯을 우클릭하고 **위젯 관리 → 상단 바**를 누릅니다. 처음에는 꺼져 있습니다.
+- **Windows 작업 표시줄 보이기**를 켠 Dock과도 함께 쓸 수 있습니다.
+- 숨은 아이콘을 여는 **∧**는 작업 표시줄에 있으므로 상단 바에는 나오지 않습니다.
+
+## 미리보기 32에서 바뀐 점
 
 **제어 센터에 마이크 끄기 버튼을 넣었습니다.**
 
