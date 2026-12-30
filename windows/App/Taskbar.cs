@@ -197,6 +197,9 @@ internal sealed class Strip(nint window, bool above = false)
         added = false;
     }
 
-    /// <summary>Explorer started again and no longer knows about the strip.</summary>
-    public void Forget() => added = false;
+    /// <summary>
+    /// Explorer started again and no longer knows about the strip. Windows 10 says the same after another scale of
+    /// the screen, but still knows it. Then it would not be taken a second time and never be given back.
+    /// </summary>
+    public void Forget() => Release();
 }

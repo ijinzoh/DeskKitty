@@ -2264,6 +2264,8 @@ internal static class Suite
             Wait(0.5);
             var panel = kitty.MainDock.TopBar.Panel;
             Check(panel.Open && Math.Abs(panel.Body.W - ControlPanel.Wide) < 1, $"the control center opens on a fine screen, {panel.Body}");
+            Under(kitty, panel.Window.Handle, "control center on the desktop");
+            Under(kitty, kitty.MainDock.Window.Handle, "Dock on the desktop");
             Screen("80-fine-controls");
             Key(0x1B);
             Wait(0.6);

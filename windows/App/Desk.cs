@@ -144,14 +144,21 @@ internal static class Desk
             if (shown.All(h => order.IndexOf(h) is var i && i > ceiling && i < floor) && (top || pinned.Count == 0)) return;
             if (!top)
                 foreach (var h in pinned) Native.SetWindowPos(h, Native.HWND_NOTOPMOST, 0, 0, 0, 0, flags);
-            foreach (var h in shown) Native.SetWindowPos(h, top ? Native.HWND_TOP : above, 0, 0, 0, 0, flags);
+            shown.Reverse(); // Each one is put above the one before, so they keep their own order.
+            var place = above == 0 ? Native.HWND_TOP : above;
+            foreach (var h in shown) Native.SetWindowPos(h, place, 0, 0, 0, 0, flags);
             if (!top) return;
             // A background process may not be allowed above a raised desktop. The topmost band always works
             // and the next application that opens moves the widgets back down.
             order = Order();
             floor = order.IndexOf(desktop);
             foreach (var h in shown)
-                if (order.IndexOf(h) > floor) Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, flags);
+            {
+                if (order.IndexOf(h) < floor) continue;
+                Native.SetWindowPos(h, Native.HWND_TOPMOST, 0, 0, 0, 0, flags);
+                // Not above the Dock, the top bar and what they opened.
+                if (above != 0) Native.SetWindowPos(h, above, 0, 0, 0, 0, flags);
+            }
         }
         finally { Ordering = false; }
     }
