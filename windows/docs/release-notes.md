@@ -4,6 +4,8 @@ DeskKitty를 Windows에서 쓰는 서른두 번째 미리보기 버전입니다.
 
 **제어 센터에 마이크 끄기 버튼을 넣었습니다.**
 
+<img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.32/windows/docs/top-bar.jpg" width="380" alt="계산기 옆에 마이크 버튼이 있는 제어 센터">
+
 - 누르면 PC에 연결된 모든 마이크가 꺼지고 버튼이 하얗게 바뀝니다. 화상 수업이나 통화에서 어떤 앱을 쓰든 소리가 나가지 않습니다. 다시 누르면 켜집니다.
 - 끈 상태는 DeskKitty를 종료하거나 PC를 다시 켜도 그대로일 수 있습니다. 통화 전에 버튼을 확인하세요.
 - 마이크가 없거나 배터리와 블루투스 중 하나만 있는 PC에는 나오지 않습니다.
