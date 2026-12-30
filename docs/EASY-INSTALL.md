@@ -1,4 +1,4 @@
-# DeskKitty 쉬운 설치 가이드
+<h1><img src="icon.png" width="56" align="absmiddle" alt=""> DeskKitty 쉬운 설치 가이드</h1>
 
 컴퓨터 바탕화면에 시계, 달력, 날씨, 할 일 같은 위젯을 띄워 주는 무료 앱입니다. **회원 가입은 필요 없습니다.** 아래 순서대로 누르기만 하면 됩니다.
 
@@ -11,7 +11,9 @@
 
 막히는 곳이 있으면 **▶ 표시가 있는 줄을 눌러 보세요.** 자세한 설명이 펼쳐집니다.
 
-![DeskKitty 위젯 아홉 가지](../windows/docs/widgets.jpg)
+<p><a href="../windows/docs/desktop.jpg"><img src="cards/hero.png" width="820" alt="시계, 달력, 날씨, 일정, 포모도로, GitHub 잔디, 시스템 모니터 위젯과 상단 바가 놓인 Windows 바탕 화면"></a></p>
+
+위젯을 골라 놓은 Windows 화면이고 내용은 예시입니다. Mac에서도 같은 위젯을 쓸 수 있습니다.
 
 ---
 
