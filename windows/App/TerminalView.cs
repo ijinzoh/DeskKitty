@@ -209,6 +209,7 @@ internal sealed class TerminalView : Decorator
         window.Level = Level.Normal;
         window.Place(Large());
         window.Raise();
+        Desk.Sync(); // While the desktop is shown the other widgets can be above every normal window.
         Refresh();
         Focus(true);
     }

@@ -145,8 +145,8 @@ internal static class Desk
             if (!top)
                 foreach (var h in pinned) Native.SetWindowPos(h, Native.HWND_NOTOPMOST, 0, 0, 0, 0, flags);
             shown.Reverse(); // Each one is put above the one before, so they keep their own order.
-            var place = above == 0 ? Native.HWND_TOP : above;
-            foreach (var h in shown) Native.SetWindowPos(h, place, 0, 0, 0, 0, flags);
+            // Behind a topmost window a widget could become topmost too, and then a normal window cannot cover it.
+            foreach (var h in shown) Native.SetWindowPos(h, above == 0 || (top && !Topmost(h)) ? Native.HWND_TOP : above, 0, 0, 0, 0, flags);
             if (!top) return;
             // A background process may not be allowed above a raised desktop. The topmost band always works
             // and the next application that opens moves the widgets back down.
