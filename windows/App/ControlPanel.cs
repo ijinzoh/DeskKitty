@@ -558,13 +558,13 @@ internal sealed class ControlPanel : Tile
                     double low = r.X + Inside + 7, high = r.Right - Inside - 9;
                     if (card == Card.Sound)
                     {
-                        g.Volume(value < 0.005, low + 2, line, 16, ink, waves: false);
-                        g.Volume(false, high, line, 18, ink);
+                        g.Volume(value < 0.005, low + 3, line, 19, ink, waves: false);
+                        g.Volume(false, high, line, 21, ink);
                     }
                     else
                     {
-                        g.Sun(low, line, 15, false, ink);
-                        g.Sun(high, line, 19, true, ink);
+                        g.Sun(low, line, 17, false, ink);
+                        g.Sun(high, line, 20, true, ink);
                     }
                     g.Pill(new(from, line - 2, to - from, 4), 2, Paint.Brush(ink, 0.28));
                     g.Pill(new(from, line - 2, (to - from) * value, 4), 2, Paint.Brush(ink));

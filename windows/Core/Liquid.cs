@@ -51,7 +51,7 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     /// it a little and is as dark as white text needs, and no darker, where the background has this brightness.
     /// </summary>
     public static GlassLook Panel(double light) =>
-        new(16, 12, Math.Clamp(1 - 0.6 / Math.Max(0.01, light), 0.06, 0.4), 1.35, 0.05, 0.66, 0.8, 0, 0, 0, 0.42, 0.36);
+        new(16, 12, Math.Clamp(1 - 0.6 / Math.Max(0.01, light), 0.06, 0.4), 1.35, 0.05, 0.82, 0.8, 0, 0, 0, 0.48, 0.36);
 
     /// <summary>
     /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine

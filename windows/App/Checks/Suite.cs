@@ -2257,6 +2257,7 @@ internal static class Suite
             SystemStatus.Laptop = true;
             Music.Example = new("고양이의 낮잠", "창가의 밴드", true, true, true, Cover());
             Wait(4);
+            WinD();
             press();
             Wait(1.5);
             SetCursorPos(300, 900);
@@ -2266,7 +2267,6 @@ internal static class Suite
             Screen("80-fine-controls");
             Key(0x1B);
             Wait(0.6);
-            WinD();
             Screen("80-fine-desktop");
             WinD();
             SystemStatus.Laptop = false;
