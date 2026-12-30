@@ -544,7 +544,8 @@ internal sealed class MainDock
         if (!running || Paused()) return false;
         if (busy && wanted) return true;
         if (!S.DockAutoHide && !Covered) return true;
-        if (!S.DockFullScreen && Covered) { entered = null; return false; }
+        var full = Covered;
+        if (full && !S.DockFullScreen) { entered = null; return false; }
         if (wanted)
         {
             if (at is { } p && p.Y > floor - 135 * scale) until = now.AddSeconds(0.35);
@@ -554,8 +555,9 @@ internal sealed class MainDock
         var edge = !pressed && at is { } q && q.Y >= floor - 3 && (Taskbar.Away || q.Y < floor + 2);
         if (!edge) { entered = null; return false; }
         entered ??= now;
-        if ((now - entered.Value).TotalSeconds < 0.14) return false;
-        if (Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4 || Covered && Native.PointerTaken) return false; // A game or a presentation.
+        // Many games look like a video to Windows, and there the pointer often touches the edge for a moment.
+        if ((now - entered.Value).TotalSeconds < (full ? 0.5 : 0.14)) return false;
+        if (Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4 || full && Native.PointerTaken) return false; // A game or a presentation.
         until = now.AddSeconds(0.65);
         return true;
     }

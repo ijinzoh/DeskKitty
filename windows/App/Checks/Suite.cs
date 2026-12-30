@@ -2732,25 +2732,23 @@ internal static class Suite
             Check(!dock.Window.IsVisible && !dock.TopBar.Window.IsVisible, "the Dock and the top bar are away while something fills the screen");
             Screen("50-dock-video-away");
             SetCursorPos(x + w / 2, y + h - 1);
-            Wait(1.2);
-            Check(!Settings.Now.DockFullScreen && !dock.Window.IsVisible, "the pointer at the bottom does not bring the Dock");
-            foreach (var hides in new[] { true, false })
-            {
-                Settings.Now.DockAutoHide = hides;
-                SetCursorPos(x + w / 2, y + h / 2);
-                Wait(0.5);
-                SetCursorPos(x + w / 2, y + h - 1);
-                Wait(1);
-                Check(!dock.Window.IsVisible, $"also not when it hides by itself, {hides}");
-            }
+            Wait(0.3);
+            var early = dock.Window.IsVisible;
+            SetCursorPos(x + w / 2, y + h / 2);
+            Wait(0.6);
+            Check(!early && !dock.Window.IsVisible, "a pointer that only touches the bottom does not bring the Dock");
+            Settings.Now.DockFullScreen = false;
+            SetCursorPos(x + w / 2, y + h - 1);
+            Wait(1.4);
+            Check(!dock.Window.IsVisible, "it does not come at all when the user does not want it");
             SetCursorPos(x + w / 2, y + h / 2);
             Settings.Now.DockFullScreen = true;
             Wait(0.5);
             SetCursorPos(x + w / 2, y + h - 1);
-            Wait(1.2);
+            Wait(1.4);
             Say($"  pointer taken {Native.PointerTaken}, {Native.Pointer}");
             if (Native.PointerTaken) Say("  not checked: Windows itself hides the pointer");
-            else Check(dock.Window.IsVisible, "it comes there when the user allows it");
+            else Check(dock.Window.IsVisible, "a pointer that stays at the bottom brings the Dock");
             Screen("51-dock-video");
             SetCursorPos(x + w / 2, y + h / 2);
             Wait(2);
@@ -2759,7 +2757,7 @@ internal static class Suite
         finally
         {
             player.KillAll();
-            Settings.Now.DockFullScreen = false;
+            Settings.Now.DockFullScreen = true;
         }
         Wait(1);
         Check(dock.Window.IsVisible, "the Dock is back after the video");

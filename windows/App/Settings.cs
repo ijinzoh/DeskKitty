@@ -78,8 +78,8 @@ internal sealed class Settings
     /// <summary>The Dock at the bottom that takes the place of the taskbar. Off until the user turns it on.</summary>
     public bool BottomDock { get; set; }
     public bool DockAutoHide { get; set; }
-    /// <summary>The pointer at the lower edge also brings the Dock over a window that fills the screen. Many games look like a video to Windows.</summary>
-    public bool DockFullScreen { get; set; }
+    /// <summary>The pointer that stays at the lower edge also brings the Dock over a window that fills the screen, as on a Mac.</summary>
+    public bool DockFullScreen { get; set; } = true;
     public bool DockGrow { get; set; } = true;
     public bool DockTaskbar { get; set; }
     public bool DockDownloads { get; set; }
