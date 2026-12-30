@@ -378,9 +378,9 @@ internal sealed class ControlPanel : Tile
             var shot = Shot.Take(screen, frame);
             if (hidden) window.SetVisible(true);
             window.Place(frame);
-            var soft = shot?.Soft(6 * screen.Scale);
+            var soft = shot?.Soft(2.2 * screen.Scale);
             haze = soft is null ? null : Fade(soft);
-            behind = soft?.Behind(soft.X, soft.Y, soft.W * 2, soft.H * 2, 5 * screen.Scale);
+            behind = soft?.Behind(soft.X, soft.Y, soft.W * 2, soft.H * 2, 2 * screen.Scale);
             look = GlassLook.Panel(behind is null ? 1 : behind.Brightest());
         }
         AutomationProperties.SetHelpText(this, string.Join(", ", cards.Select(c => Title(c.Card) + " " + Detail(c.Card))));
@@ -402,7 +402,7 @@ internal sealed class ControlPanel : Tile
                 var away = Math.Clamp(Math.Sqrt(Math.Max(0, u) * Math.Max(0, u) + Math.Max(0, v) * Math.Max(0, v)), 0, 1);
                 var there = 1 - away * away * (3 - 2 * away);
                 var o = (row * soft.W + column) * 4;
-                for (var c = 0; c < 3; c++) bits[o + c] = (byte)(soft.Bits[o + c] * there + 0.5);
+                for (var c = 0; c < 3; c++) bits[o + c] = (byte)((soft.Bits[o + c] * 0.8 + 11) * there + 0.5); // A little calmer, as on a Mac.
                 bits[o + 3] = (byte)(255 * there + 0.5);
             }
         }

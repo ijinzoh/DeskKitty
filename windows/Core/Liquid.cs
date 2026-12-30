@@ -47,11 +47,13 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     /// <summary>For the cards below the top bar. They show clearly how the edge bends what is behind it.</summary>
     public static readonly GlassLook Drop = new(20, 34, 0.52, 1.5, 0.14, 1, 0.9, 0.03);
     /// <summary>
-    /// The same glass as the widgets for what the top bar opens. It lies on windows too, so it blurs what is behind
-    /// it a little and is as dark as white text needs, and no darker, where the background has this brightness.
+    /// The glass of the Control Center of a Mac, for what the top bar opens. The bend and the colors were measured on
+    /// a Mac with the same wallpaper: lines behind a card run along its edge. Only on a background brighter than
+    /// there is it darker, as white text needs it.
     /// </summary>
     public static GlassLook Panel(double light) =>
-        new(16, 12, Math.Clamp(1 - 0.6 / Math.Max(0.01, light), 0.06, 0.4), 1.35, 0.05, 0.82, 0.8, 0, 0, 0, 0.48, 0.36);
+        new(11, 44, Math.Clamp((light - 0.6) / Math.Max(0.01, light - Dusk / 255), 0.41, 0.6), 1.5, 0.05, 0.76, 0, 0, Dusk, 0, 0.5, 0.36);
+    private const double Dusk = 83;
 
     /// <summary>
     /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine

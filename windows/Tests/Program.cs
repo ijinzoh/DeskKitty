@@ -787,7 +787,7 @@ internal static class Program
         Require(Laid(0.6).Zip(Laid(0), (a, b) => Math.Abs(a - b)).Max() <= 2);
         // Clear glass is only darkened where white text needs it.
         Require(GlassLook.Cover(0.3, 1) == 0.08 && GlassLook.Cover(1, 1) is > 0.33 and <= 0.36 && GlassLook.Cover(1, 1.6) < 0.7);
-        Require(GlassLook.Panel(0.3).White == 0.06 && GlassLook.Panel(0.8).White is > 0.24 and < 0.26 && GlassLook.Panel(1).Seen(1) < 0.61);
+        Require(new[] { 0, 0.2, 0.3, 0.5, 0.75 }.All(v => GlassLook.Panel(v).White == 0.41) && new[] { 0.7, 0.8, 0.9, 1 }.All(v => GlassLook.Panel(v).Seen(v) < 0.61));
         var card = Liquid.Draw(new(green, green, w, h, 0, 0, 1), w, h, 0, 0, 1, new(50, 40, 200, 100), 20, null, 9, GlassLook.Card);
         Require(card[(90 * w + 150) * 4 + 1] == 0 && Math.Abs(card[(90 * w + 150) * 4 + 3] - 20) <= 1 && card[(90 * w + 55) * 4 + 3] == 255);
         // The parts of a bar fit together.

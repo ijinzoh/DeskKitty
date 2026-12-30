@@ -300,7 +300,7 @@ internal sealed class TopBar : Tile
         if (parts.Count == 0) return;
         var (x, y, _, _) = screen.ToPixels(window.Frame);
         void Glass(Pane pane, Rect area) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
-            look.Dark ? GlassLook.Drop : GlassLook.Panel(known.Light), new(area.X - 8, 0, area.Width + 16, High));
+            look.Dark ? GlassLook.Drop : GlassLook.Panel(known.Light) with { Edge = 8, Bend = 12 }, new(area.X - 8, 0, area.Width + 16, High));
         if (look.Plate) Glass(back, Items);
         for (var i = 0; i < parts.Count; i++)
         {
