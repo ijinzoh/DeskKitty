@@ -2007,7 +2007,7 @@ internal static class Suite
         {
             (TopBar.Kind.Sound, ControlPanel.View.Sound, "74-bar-sound", new[] { ControlPanel.Card.Sound, ControlPanel.Card.SoundSettings }),
             (TopBar.Kind.Battery, ControlPanel.View.Battery, "74-bar-battery", [ControlPanel.Card.Battery, ControlPanel.Card.BatterySettings]),
-            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Music, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery, ControlPanel.Card.Calculator, ControlPanel.Card.Mirror,
+            (TopBar.Kind.Controls, ControlPanel.View.All, "75-bar-controls", [ControlPanel.Card.Network, ControlPanel.Card.Music, ControlPanel.Card.Bluetooth, ControlPanel.Card.Battery, ControlPanel.Card.Calculator, ControlPanel.Card.Microphone,
                 ControlPanel.Card.Dark, ControlPanel.Card.Capture, ControlPanel.Card.Timer, ControlPanel.Card.Brightness, ControlPanel.Card.Sound, ControlPanel.Card.Quick]),
         })
         {
@@ -2042,6 +2042,13 @@ internal static class Suite
         CaptureAndCalculator(panel, window, () => Press(TopBar.Kind.Controls));
         var real = Stopwatch.StartNew();
         Say($"  Bluetooth of this machine {(Bluetooth.On is { } radio ? radio.ToString() : "none")}, {Bluetooth.Connected.Count} devices, {real.ElapsedMilliseconds} ms");
+
+        real.Restart();
+        Say($"  microphones of this machine {(Microphone.Off is { } hears ? hears ? "off" : "on" : "none")}, {real.ElapsedMilliseconds} ms");
+        if (Microphone.Off == false)
+        {
+            Check(Microphone.Set(true) == true && Microphone.Off == true && Microphone.Set(false) == false, "the real microphones go off and on");
+        }
 
         // The clock opens the month, and the same click closes it.
         Wait(0.5);
@@ -2318,6 +2325,18 @@ internal static class Suite
         using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(place))
             foreach (var (name, value) in new[] { ("AppsUseLightTheme", apps), ("SystemUsesLightTheme", system) })
                 if (value is null) key.DeleteValue(name, false); else key.SetValue(name, value);
+
+        const ControlPanel.Card microphone = ControlPanel.Card.Microphone;
+        Check(panel.About(microphone) == "켜짐", "the microphone is on");
+        Click(On(microphone));
+        Wait(0.4);
+        Check(panel.Open && panel.About(microphone) == "꺼짐" && Microphone.Off == true, "one click switches the microphones off");
+        SetCursorPos(900, 300);
+        Wait(0.4);
+        Screen("75-bar-controls-microphone");
+        Click(On(microphone));
+        Wait(0.4);
+        Check(panel.About(microphone) == "켜짐" && Microphone.Off == false, "another click switches them on again");
 
         var focus = kitty.Focus;
         Check(!focus.Session.Running && panel.About(ControlPanel.Card.Timer) == "25분", "the timer waits");

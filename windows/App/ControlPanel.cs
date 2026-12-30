@@ -25,7 +25,7 @@ namespace DeskKitty;
 internal sealed class ControlPanel : Tile
 {
     public enum View { All, Network, Sound, Battery, Date }
-    public enum Card { Network, Bluetooth, Battery, Timer, Music, Brightness, Sound, Month, Dark, Capture, Calculator, Mirror, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings, Notices }
+    public enum Card { Network, Bluetooth, Battery, Timer, Music, Brightness, Sound, Month, Dark, Capture, Calculator, Microphone, Quick, Networks, NetworkSettings, SoundSettings, BatterySettings, Notices }
     /// <summary>The sizes of the Control Center of macOS, measured on a Mac.</summary>
     public const double Wide = 292;
     private const double Gap = 12, Inside = 14, High = 64, Half = (Wide - Gap) / 2, Button = 26, Weeks = 78, Week = 28, Round = 24, Shade = Bubble.Shade;
@@ -59,8 +59,10 @@ internal sealed class ControlPanel : Tile
     private IReadOnlyList<string> devices = [];
     /// <summary>The next click really switches Bluetooth off, although a device is connected. It could be the mouse.</summary>
     private bool warned;
-    private int switched;
+    private int switched, hushed;
     private bool dark;
+    /// <summary>Whether the microphones are off, or null without one. It stays known too.</summary>
+    private bool? silent;
     /// <summary>What plays. Like Bluetooth it stays known.</summary>
     private Song? song;
     /// <summary>Until then the application may not have done what was asked, so its answer does not count.</summary>
@@ -110,7 +112,8 @@ internal sealed class ControlPanel : Tile
         (warned, month, arrow) = (false, First(DateTime.Today), null);
         // A monitor that does not answer takes long, so its card comes later and what is known opens at once.
         var known = Task.Run(() => (Name: view is View.All or View.Network ? SystemStatus.NetworkName() : null,
-            Volume: view is View.All or View.Sound ? SystemStatus.Volume() : null, Light: view == View.All ? Brightness.Read(on) : null));
+            Volume: view is View.All or View.Sound ? SystemStatus.Volume() : null, Light: view == View.All ? Brightness.Read(on) : null,
+            Silent: view == View.All ? Microphone.Off : null));
         var heard = Task.CompletedTask;
         if (view == View.All)
         {
@@ -122,7 +125,7 @@ internal sealed class ControlPanel : Tile
         }
         await Task.WhenAny(Task.WhenAll(known, heard), Task.Delay(250));
         if (me != turn) return;
-        (name, volume, brightness) = known.IsCompleted ? known.Result : (null, null, null);
+        (name, volume, brightness, silent) = known.IsCompleted ? known.Result : (null, null, null, silent);
         Arrange();
         if (!again)
         {
@@ -134,9 +137,11 @@ internal sealed class ControlPanel : Tile
             watch.Start();
         }
         if (known.IsCompleted) return;
+        var clicks = hushed;
         var late = await known;
         if (me != turn) return;
-        (name, volume, brightness) = late;
+        (name, volume, brightness) = (late.Name, late.Volume, late.Light);
+        if (clicks == hushed) silent = late.Silent; // What was clicked meanwhile is newer.
         Arrange();
     }
 
@@ -179,6 +184,18 @@ internal sealed class ControlPanel : Tile
         if (way == 0) song = song with { Playing = !song.Playing };
         InvalidateVisual();
         Task.Run(() => Music.Press(way));
+    }
+
+    private async void Hush()
+    {
+        if (silent is not { } was) return;
+        var (me, mine) = (turn, ++hushed);
+        silent = !was;
+        InvalidateVisual();
+        var now = await Task.Run(() => Microphone.Set(!was));
+        if (me != turn || mine != hushed || now == silent) return;
+        silent = now ?? was; // Windows did not do it.
+        InvalidateVisual();
     }
 
     /// <summary>The picture is taken when this window is no longer on it.</summary>
@@ -311,6 +328,13 @@ internal sealed class ControlPanel : Tile
         {
             for (var i = 0; i < those.Length; i++) Set(those[i], i, row);
         }
+        // Without a microphone.
+        void Rest(int row)
+        {
+            Set(Card.Dark, 0, row, 2);
+            Set(Card.Capture, 2, row);
+            Set(Card.Calculator, 3, row);
+        }
         switch (Shown)
         {
             case View.Network:
@@ -339,17 +363,26 @@ internal sealed class ControlPanel : Tile
                 {
                     Set(Card.Bluetooth, 0, 1, 2);
                     Set(Card.Battery, 0, 2, 2);
-                    Set(Card.Calculator, 2, 2);
-                    Set(Card.Mirror, 3, 2);
-                    Set(Card.Dark, 0, 3);
-                    Set(Card.Capture, 1, 3);
-                    Set(Card.Timer, 2, 3, 2);
+                    if (silent is not null)
+                    {
+                        Set(Card.Calculator, 2, 2);
+                        Set(Card.Microphone, 3, 2);
+                        Set(Card.Dark, 0, 3);
+                        Set(Card.Capture, 1, 3);
+                        Set(Card.Timer, 2, 3, 2);
+                    }
+                    else
+                    {
+                        Set(Card.Timer, 2, 2, 2);
+                        Rest(3);
+                    }
                     rows = 4;
                 }
                 else if (bluetooth is null && status.Battery is null)
                 {
                     Set(Card.Timer, 0, 1, 2);
-                    Row(2, Card.Dark, Card.Capture, Card.Calculator, Card.Mirror);
+                    if (silent is not null) Row(2, Card.Dark, Card.Capture, Card.Calculator, Card.Microphone);
+                    else Rest(2);
                 }
                 else
                 {
@@ -426,7 +459,7 @@ internal sealed class ControlPanel : Tile
         Card.Dark => "다크 모드",
         Card.Timer => "타이머",
         Card.Calculator => "계산기",
-        Card.Mirror => "화면 미러링",
+        Card.Microphone => "마이크",
         Card.Networks => "다른 네트워크 고르기",
         Card.NetworkSettings => "네트워크 설정",
         Card.SoundSettings => "소리 설정",
@@ -444,6 +477,7 @@ internal sealed class ControlPanel : Tile
         Card.Sound => $"{volume * 100:0}%",
         Card.Music => song is null ? "재생 중이 아님" : song.Title + (song.Artist == "" ? "" : ", " + song.Artist),
         Card.Dark => dark ? "켜짐" : "꺼짐",
+        Card.Microphone => silent == true ? "꺼짐" : "켜짐",
         Card.Timer => !Counts ? $"{Timer?.Session.Duration / 60:0}분" : Timer!.Session.Clock + (Timer.Session.Running ? "" : ", 멈춤"),
         _ => "",
     };
@@ -456,14 +490,14 @@ internal sealed class ControlPanel : Tile
         Card.Timer when Counts => (Timer!.Session.Running ? "타이머 일시 정지" : "타이머 계속") + " · 우클릭하면 처음부터",
         Card.Timer => $"타이머 {Timer?.Session.Duration / 60:0}분 시작",
         Card.Calculator => "계산기 열기",
-        Card.Mirror => "모니터나 TV에 화면 띄우기",
+        Card.Microphone => silent == true ? "마이크 켜기" : "마이크 끄기",
         _ => null,
     };
 
     /// <summary>The timer runs or waits in the middle of a period.</summary>
     private bool Counts => Timer?.Session is { } s && (s.Running || s.Left < s.Duration);
     /// <summary>White as a whole, like a button of a Mac that is on.</summary>
-    private bool Lit(Card card) => card == Card.Dark ? dark : card == Card.Timer && Timer?.Session.Running == true;
+    private bool Lit(Card card) => card == Card.Dark ? dark : card == Card.Microphone ? silent == true : card == Card.Timer && Timer?.Session.Running == true;
 
     private double? Value(Card card) => card == Card.Brightness ? brightness : card == Card.Sound ? volume : null;
 
@@ -530,14 +564,14 @@ internal sealed class ControlPanel : Tile
                 case var _ when r.Width == High:
                     Sign(g, card, new(r.X + High / 2, r.Y + High / 2), 30, Lit(card) ? Bubble.Ink : ink);
                     break;
-                case Card.Network or Card.Bluetooth or Card.Battery or Card.Timer:
+                case Card.Network or Card.Bluetooth or Card.Battery or Card.Timer or Card.Dark:
                     var middle = new Point(r.X + Inside + 18, r.Y + r.Height / 2);
                     var live = card == Card.Network ? status.Network != Link.None : card == Card.Bluetooth ? bluetooth == true : Lit(card);
                     var sign = live ? Blue : ink;
                     g.DrawEllipse(Paint.Brush(ink, live ? 1 : 0.16), null, middle, 18, 18);
                     if (card == Card.Network) g.Network(status.Network, middle.X, middle.Y, 21, sign);
                     else if (card == Card.Bluetooth) g.Bluetooth(middle.X, middle.Y, 22, sign);
-                    else if (card == Card.Timer) Sign(g, card, middle, 24, sign);
+                    else if (card is Card.Timer or Card.Dark) Sign(g, card, middle, 24, sign);
                     else g.Battery(middle.X, middle.Y, 22, status.Battery ?? 0, status.Charging, ink);
                     var tx = middle.X + 18 + 6;
                     g.Label(Title(card), tx, middle.Y - 8, 13, FontWeights.SemiBold, ink);
@@ -586,7 +620,7 @@ internal sealed class ControlPanel : Tile
             case Card.Capture: g.Camera(at.X, at.Y, size, ink); break;
             case Card.Dark: g.Halves(at.X, at.Y, size, ink); break;
             case Card.Calculator: g.Draw(Icon.Calculator, at.X, at.Y, size * 0.94, false, ink, stroke: 1.8); break;
-            case Card.Mirror: g.Draw(Icon.Mirror, at.X, at.Y, size, false, ink, stroke: 1.8); break;
+            case Card.Microphone: g.Microphone(silent == true, at.X, at.Y, size * 0.94, ink); break;
             case Card.Timer when Counts && size > 24: g.Label(Timer!.Session.Clock, at.X, at.Y, 15, FontWeights.SemiBold, ink, align: TextAlignment.Center); break;
             case Card.Timer: g.Draw(Icon.Timer, at.X, at.Y, size, false, ink, stroke: 1.9); break;
         }
@@ -747,6 +781,7 @@ internal sealed class ControlPanel : Tile
                 Appearance.Dark = dark = !dark;
                 InvalidateVisual();
                 return;
+            case Card.Microphone: Hush(); return;
             case Card.Timer:
                 Timer?.Call(1);
                 InvalidateVisual();
@@ -756,7 +791,6 @@ internal sealed class ControlPanel : Tile
         if (card == Card.Bluetooth && p.X < Circle(area).Right + 4) { Switch(); return; }
         Close();
         if (card == Card.Quick) Native.Press(0x5B, 0x41);
-        else if (card == Card.Mirror) Native.Press(0x5B, 0x50);
         else if (card == Card.Calculator) Shell.Open("calc.exe");
         else Shell.Open(card switch
         {

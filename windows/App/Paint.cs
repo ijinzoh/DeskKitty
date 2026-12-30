@@ -162,7 +162,9 @@ internal static class Icon
     public static readonly Geometry Timer = Shape("M12,5.4 A7.8,7.8 0 1 1 11.99,5.4 Z M12,9.2 V13.2 L14.6,15 M9.8,2.6 H14.2");
     public static readonly Geometry Calculator = Shape("M7.2,3 H16.8 A2,2 0 0 1 18.8,5 V19 A2,2 0 0 1 16.8,21 H7.2 A2,2 0 0 1 5.2,19 V5 A2,2 0 0 1 7.2,3 Z M8.8,7.2 H15.2 M8.8,12 H8.9 M12,12 H12.1 M15.1,12 H15.2 M8.8,16.6 H8.9 M12,16.6 H12.1 M15.1,16.6 H15.2");
     public static readonly Geometry Note = Shape("M9.2,17.2 V6.4 L18.4,4.4 V15.2 M9.2,17.2 A2.4,2.4 0 1 1 9.19,17.1 M18.4,15.2 A2.4,2.4 0 1 1 18.39,15.1");
-    public static readonly Geometry Mirror = Shape("M9.2,8.4 H18.8 A2,2 0 0 1 20.8,10.4 V16.8 A2,2 0 0 1 18.8,18.8 H9.2 A2,2 0 0 1 7.2,16.8 V10.4 A2,2 0 0 1 9.2,8.4 Z M7.2,15 H5.2 A2,2 0 0 1 3.2,13 V7 A2,2 0 0 1 5.2,5 H14.4 A2,2 0 0 1 16.4,7 V8.4");
+    private static readonly Geometry Mouth = Shape("M12,2.8 A3.2,3.2 0 0 1 15.2,6 V11.4 A3.2,3.2 0 0 1 8.8,11.4 V6 A3.2,3.2 0 0 1 12,2.8 Z");
+    private static readonly Geometry Stand = Shape("M5.6,10.8 V11.4 A6.4,6.4 0 0 0 18.4,11.4 V10.8 M12,17.8 V20.8 M8.8,20.8 H15.2");
+    private static readonly Geometry BesideSlash = Beside();
     private static readonly Geometry Corners = Shape("M4,8.4 V6.4 A2.4,2.4 0 0 1 6.4,4 H8.4 M15.6,4 H17.6 A2.4,2.4 0 0 1 20,6.4 V8.4 M20,15.6 V17.6 A2.4,2.4 0 0 1 17.6,20 H15.6 M8.4,20 H6.4 A2.4,2.4 0 0 1 4,17.6 V15.6");
     private static readonly Geometry Body = Shape("M10.2,7.9 H13.8 L14.6,9.1 H15.8 A1.4,1.4 0 0 1 17.2,10.5 V14.7 A1.4,1.4 0 0 1 15.8,16.1 H8.2 A1.4,1.4 0 0 1 6.8,14.7 V10.5 A1.4,1.4 0 0 1 8.2,9.1 H9.4 Z M12,10.4 A2.1,2.1 0 1 0 12.01,10.4 Z");
     private static readonly Geometry Ring = Shape("M12,3.6 A8.4,8.4 0 1 1 11.99,3.6 Z"), Half = Shape("M12,3.6 A8.4,8.4 0 0 1 12,20.4 V16 A4,4 0 0 0 12,8 Z M12,8 A4,4 0 0 0 12,16 Z");
@@ -179,6 +181,14 @@ internal static class Icon
     private static readonly Geometry Pole = Shape("M25,4.5 A2.2,2.2 0 0 1 25,8 Z");
     private static readonly Geometry Bolt = Shape("M13.3,0.9 L8.2,6.9 H11.5 L10.7,11.6 L15.8,5.5 H12.5 Z");
     private static readonly Geometry AroundBolt = Around();
+
+    /// <summary>Everything but the slash and a small gap around it.</summary>
+    private static Geometry Beside()
+    {
+        var all = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new(-4, -4, 32, 32)), Geometry.Parse("M4.5,4.5 L19.5,19.5").GetWidenedPathGeometry(Paint.Line(0, 1, 5, true)));
+        all.Freeze();
+        return all;
+    }
 
     private static Geometry Around()
     {
@@ -217,6 +227,17 @@ internal static class Icon
     {
         g.Draw(Corners, x, y, size, false, hex, 0.62, 1.8);
         g.Draw(Body, x, y, size, true, hex);
+    }
+
+    public static void Microphone(this DrawingContext g, bool off, double x, double y, double size, int hex)
+    {
+        g.PushTransform(new MatrixTransform(size / 24, 0, 0, size / 24, x - size / 2, y - size / 2));
+        if (off) g.PushClip(BesideSlash);
+        g.DrawGeometry(Paint.Brush(hex), null, Mouth);
+        g.DrawGeometry(null, Paint.Line(hex, 1, 1.8, true), Stand);
+        if (off) g.Pop();
+        g.Pop();
+        if (off) g.Draw(Slash, x, y, size, false, hex, stroke: 2);
     }
 
     public static void Start(this DrawingContext g, bool playing, double x, double y, double size, int hex, double alpha)
