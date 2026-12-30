@@ -16,7 +16,9 @@ namespace DeskKitty;
 /// </summary>
 internal static class HiddenIcons
 {
-    private static bool busy, none;
+    private static bool busy;
+    /// <summary>When there were no icons. An application can add one later, so the arrow comes back after some time.</summary>
+    private static DateTime empty;
     private static nint before;
     private static HiddenGlass? glass;
 
@@ -40,7 +42,7 @@ internal static class HiddenIcons
     {
         get
         {
-            if (none || Taskbar.Bar == 0) return false;
+            if ((DateTime.UtcNow - empty).TotalMinutes < 10 || Taskbar.Bar == 0) return false;
             const int style = -16;
             const nint visible = 0x10000000;
             return Arrow is not (not 0 and var arrow) || (Native.GetWindowLongPtr(arrow, style) & visible) != 0;
@@ -48,7 +50,7 @@ internal static class HiddenIcons
     }
 
     /// <summary>Explorer started again.</summary>
-    public static void Forget() => none = false;
+    public static void Forget() => empty = default;
 
     private static bool Seen(nint h) => Native.IsWindowVisible(h) && !Apps.Cloaked(h);
 
@@ -69,7 +71,7 @@ internal static class HiddenIcons
             var (x, y, _, _) = screen.ToPixels(new(right, top, 1, 1));
             var least = screen.ToPixels(screen.Frame).X;
             var (found, icons) = await Task.Run(() => Show(x, y, least, screen.Scale));
-            none = !found;
+            empty = found ? default : DateTime.UtcNow;
             if (icons is null || !Open) return;
             glass ??= new();
             glass.Show(screen, icons, x, y, least);

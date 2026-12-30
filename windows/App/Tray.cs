@@ -5,11 +5,12 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace DeskKitty;
 
-/// <summary>The cat in the notification area.</summary>
+/// <summary>The cat in the notification area. It is not there while the top bar has one.</summary>
 internal sealed class Tray : IDisposable
 {
     private const uint Add = 0, Change = 1, Remove = 2, Message = 1, Picture32 = 2, Tip = 4, Info = 16;
@@ -20,32 +21,61 @@ internal sealed class Tray : IDisposable
     private bool? light;
     /// <summary>What a click on the last message does. Without it the menu opens.</summary>
     private Action? told;
+    /// <summary>Whether it is wanted, and whether it is there. A message needs it for a moment.</summary>
+    private bool wanted, there;
+    private readonly DispatcherTimer lent = new() { Interval = TimeSpan.FromSeconds(60) };
 
     public Tray(Action menu)
     {
         window.AddHook((nint _, int message, nint _, nint what, ref bool _) =>
         {
             // The left button, the right button, and a click on the message.
+            const int over = 0x404, clicked = 0x405; // The message went away by itself, or was clicked.
+            if (message == Told && ((int)what & 0xffff) is over or clicked) window.Dispatcher.BeginInvoke(Settle);
             if (message == Told && ((int)what & 0xffff) is 0x202 or 0x205 or 0x405)
             {
                 window.Dispatcher.BeginInvoke(((int)what & 0xffff) == 0x405 && told is { } does ? does : menu);
                 told = null;
             }
-            else if (message == explorerStarted) Send(Add, Message | Picture32 | Tip); // Explorer started again and forgot it.
+            else if (message == explorerStarted && there) Send(Add, Message | Picture32 | Tip); // Explorer started again and forgot it.
             return IntPtr.Zero;
         });
+        lent.Tick += (_, _) => Settle();
         Recolor();
-        Send(Add, Message | Picture32 | Tip);
     }
 
-    private void Send(uint what, uint parts, string title = "", string text = "")
+    public void Show(bool on)
+    {
+        wanted = on;
+        if (on || !lent.IsEnabled) Settle();
+    }
+
+    public void Settle()
+    {
+        lent.Stop();
+        Put(wanted);
+    }
+
+    private void Put(bool on)
+    {
+        if (on == there) return;
+        there = on;
+        Send(on ? Add : Remove, on ? Message | Picture32 | Tip : 0);
+    }
+
+#if DESKKITTY_TESTS
+    /// <summary>What Windows says. It cannot change an icon that it does not have.</summary>
+    public bool There => Send(Change, Tip);
+#endif
+
+    private bool Send(uint what, uint parts, string title = "", string text = "")
     {
         var data = new Native.NOTIFYICONDATA
         {
             cbSize = Marshal.SizeOf<Native.NOTIFYICONDATA>(), hWnd = window.Handle, uID = 1, uFlags = parts,
             uCallbackMessage = Told, hIcon = icon, szTip = "DeskKitty", szInfo = text, szInfoTitle = title,
         };
-        Native.Shell_NotifyIconW(what, ref data);
+        return Native.Shell_NotifyIconW(what, ref data);
     }
 
     /// <summary>Follow the taskbar theme, which can differ from the application theme.</summary>
@@ -64,6 +94,8 @@ internal sealed class Tray : IDisposable
     public void Tell(string title, string text, Action clicked)
     {
         told = clicked;
+        if (!there) lent.Start();
+        Put(true);
         Send(Change, Info, title, text);
     }
 
@@ -108,7 +140,8 @@ internal sealed class Tray : IDisposable
 
     public void Dispose()
     {
-        Send(Remove, 0);
+        lent.Stop();
+        Put(false);
         if (icon != 0) Native.DestroyIcon(icon);
         icon = 0;
         window.Dispose();

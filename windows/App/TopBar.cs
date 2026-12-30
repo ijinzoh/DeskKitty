@@ -67,6 +67,9 @@ internal sealed class TopBar : Tile
         HiddenIcons.Changed = InvalidateVisual;
     }
 
+    /// <summary>It was switched on or off.</summary>
+    public Action Switched { get; set; } = () => { };
+    public bool On => on;
     public WidgetWindow Window => window;
     public ControlPanel Panel => panel;
     public IReadOnlyList<Part> Parts => parts;
@@ -77,7 +80,11 @@ internal sealed class TopBar : Tile
     public void Apply(DisplayInfo at, bool show)
     {
         screen = at;
-        on = show;
+        if (on != show)
+        {
+            on = show;
+            Switched();
+        }
         if (!show)
         {
             panel.Close();

@@ -2111,6 +2111,14 @@ internal static class Suite
         Wait(0.4);
         Native.SetForegroundWindow(window);
         Wait(0.6);
+        Check(kitty.Tray is { There: false }, "the other cat is not behind the arrow");
+        kitty.Tray!.Tell("검사", "알림 검사", () => { });
+        Check(kitty.Tray.There, "a message brings it for a moment");
+        kitty.Tray.Settle();
+        Check(!kitty.Tray.There, "and it goes again");
+        using var guest = new Tray(kitty.OpenTray); // An application with an icon.
+        guest.Show(true);
+        Wait(1);
         Say($"  hidden icons known {HiddenIcons.Known}, {ClassOf(HiddenIcons.Window)}");
         if (Part(TopBar.Kind.Hidden) is not null)
         {
@@ -2179,7 +2187,7 @@ internal static class Suite
                 {
                     Wait(0.5);
                     Screen("79-bar-hidden-icons-desktop");
-                    // The cat of DeskKitty is the first icon in Windows 11 and the last one in Windows 10.
+                    // The newest icon is the first one in Windows 11 and the last one in Windows 10.
                     var all = HiddenIcons.Glass!.Icons!;
                     var last = ClassOf(HiddenIcons.Window) == "NotifyIconOverflowWindow";
                     var (cx, cy) = last ? all.Place(all.Columns - 1, all.Rows - 1) : all.Place(0, 0);
@@ -2187,7 +2195,7 @@ internal static class Suite
                     Click(new() { X = (int)(there.Left + all.X + cx + all.Cell / 2), Y = (int)(there.Top + all.Y + cy + all.Cell / 2) }, true);
                     Wait(3, () => Menu is { IsOpen: true });
                     Wait(0.4);
-                    Check(Menu is { IsOpen: true }, "a right click on the cat below the glass opens its menu");
+                    Check(Menu is { IsOpen: true }, "a right click on an icon below the glass opens its menu");
                     Screen("79-bar-hidden-icons-menu");
                     if (Menu is { } its) its.IsOpen = false;
                     Native.ShowWindow(window, 9);
@@ -2234,6 +2242,7 @@ internal static class Suite
         kitty.Apply();
         Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
         Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
+        Check(kitty.Tray.There, "without the bar the cat is in the taskbar");
         Alone(kitty, bar, before, () => Press(TopBar.Kind.Controls), window);
     }
 
@@ -2249,6 +2258,7 @@ internal static class Suite
         }
         Apply(() => MainDock.BarOn = true, () => Placed(true));
         Check(Settings.Now is { TopBarAlone: true, BottomDock: false } && Placed(true) && TaskbarShown && !kitty.MainDock.Window.IsVisible, $"the bar alone, with the taskbar, {Displays.Primary.Work}");
+        Check(kitty.Tray is { There: false }, "one cat with the bar alone");
         Native.SetForegroundWindow(window);
         Wait(4);
         Check(bar.Parts.Any(p => p.Kind == TopBar.Kind.Kitty) && bar.Parts.All(p => p.Kind != TopBar.Kind.Hidden), $"the arrow is only in the taskbar: {string.Join(", ", bar.Parts.Select(p => p.Kind))}");
@@ -2286,6 +2296,7 @@ internal static class Suite
         Check(Placed(true) && TaskbarShown && !kitty.MainDock.Window.IsVisible, $"without the Dock the bar stays, {Displays.Primary.Work}");
         Apply(() => MainDock.BarOn = false, () => Placed(false));
         Check(Placed(false) && TaskbarShown && Settings.Now.TopBar, $"everything is as before without the bar, {Displays.Primary.Work}");
+        Check(kitty.Tray is { There: true }, "the cat is back in the taskbar");
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

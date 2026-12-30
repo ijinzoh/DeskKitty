@@ -1,6 +1,10 @@
-DeskKitty를 Windows에서 쓰는 서른세 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 서른네 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**고양이가 두 군데에 나오지 않습니다.** 상단 바에 고양이가 있는 동안에는 **∧** 안의 고양이가 빠집니다. 상단 바를 끄면 작업 표시줄의 **∧** 안으로 돌아옵니다.
+
+## 미리보기 33에서 바뀐 점
 
 **Dock 없이 상단 바만 켤 수 있습니다.** 작업 표시줄을 그대로 쓰면서 맨 위의 상단 바와 제어 센터를 함께 쓸 때 켜세요.
 
