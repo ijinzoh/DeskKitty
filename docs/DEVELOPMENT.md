@@ -32,6 +32,8 @@ Apple Silicon Mac과 Swift 6.1 이상을 권장합니다. Swift 5 언어 모드�
 
 README에 보이는 카드는 `docs/`와 `windows/docs/`의 그림으로 만듭니다. 그 그림을 바꿨다면 저장소 폴더에서 `swift Scripts/readme-cards.swift`를 실행해 `docs/cards/`를 다시 만드세요. 카드의 제목과 설명도 이 파일에서 고칩니다.
 
+릴리스 노트의 그림은 각 버전의 태그에서 꺼내 `docs/cards/notes/`에 둡니다. 새 버전의 그림을 넣으려면 같은 파일의 `notes` 목록에 추가하고, 태그를 만든 뒤 `swift Scripts/readme-cards.swift notes`를 실행합니다.
+
 ## 코드 구조
 
 | 작업 | 시작 파일 | 유의점 |

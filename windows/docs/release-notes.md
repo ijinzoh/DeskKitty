@@ -25,7 +25,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **제어 센터에 마이크 끄기 버튼을 넣었습니다.**
 
-<img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.32/windows/docs/top-bar.jpg" width="380" alt="계산기 옆에 마이크 버튼이 있는 제어 센터">
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.32/windows/docs/top-bar.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-32-top-bar.webp" width="820" alt="계산기 옆에 마이크 버튼이 있는 제어 센터"></a></p>
 
 - 누르면 PC에 연결된 모든 마이크가 꺼지고 버튼이 하얗게 바뀝니다. 화상 수업이나 통화에서 어떤 앱을 쓰든 소리가 나가지 않습니다. 다시 누르면 켜집니다.
 - 끈 상태는 DeskKitty를 종료하거나 PC를 다시 켜도 그대로일 수 있습니다. 통화 전에 버튼을 확인하세요.
@@ -36,7 +36,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **제어 센터를 맥과 같은 배치로 바꾸고, 자주 쓰는 버튼과 재생 중인 음악을 넣었습니다.**
 
-<img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.31/windows/docs/top-bar.jpg" width="380" alt="와이파이와 블루투스 옆에 재생 중인 음악이, 그 아래에 버튼이 있는 제어 센터">
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.31/windows/docs/top-bar.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-31-top-bar.webp" width="820" alt="와이파이와 블루투스 옆에 재생 중인 음악이, 그 아래에 버튼이 있는 제어 센터"></a></p>
 
 - **화면 캡처**: 누르면 제어 센터가 닫히고 전체 화면을 찍습니다. 사진 폴더의 **스크린샷**에 저장되고, 바로 붙여넣을 수도 있습니다.
 - **다크 모드**: 누를 때마다 Windows와 앱의 색이 밝게 또는 어둡게 바뀝니다.
@@ -58,9 +58,9 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **시계를 누르면 이번 달 달력이 유리 창으로 열립니다.** 시계를 다시 누르면 접힙니다. 전에는 Windows의 알림 창이 열렸고, 시계를 다시 눌러도 닫히지 않았습니다.
 
-![시계 아래에 열린 이번 달 달력](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.30/windows/docs/month.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.30/windows/docs/month.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-30-month.webp" width="820" alt="시계 아래에 열린 이번 달 달력"></a></p>
 
-- **‹ ›**나 마우스 휠로 달을 넘깁니다. 달 이름을 누르면 이번 달로 돌아옵니다.
+- <strong>‹ ›</strong>나 마우스 휠로 달을 넘깁니다. 달 이름을 누르면 이번 달로 돌아옵니다.
 - Windows의 알림은 달력 아래의 **Windows 알림**을 누르면 열립니다.
 
 **제어 센터에서 블루투스를 켜고 끕니다.** 연결된 기기의 이름도 나옵니다.
@@ -72,7 +72,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 **To do list에서 내일 이후의 할 일을 미리 적습니다.**
 
 - <strong>›</strong>나 날짜를 눌러 앞으로의 날짜로 간 다음 **＋**를 누릅니다. 그날이 되면 오늘 할 일에 나옵니다.
-- 적어 둔 일은 창에서 **⋯ → 내일로 옮기기**나 **날짜 옮기기…**로 옮깁니다. 전에는 오늘보다 뒤로 옮길 수 없었습니다.
+- 적어 둔 일은 창에서 **⋯ → 내일로 옮기기**나 <strong>날짜 옮기기…</strong>로 옮깁니다. 전에는 오늘보다 뒤로 옮길 수 없었습니다.
 
 **전체 화면 게임에서 Dock과 보조 Dock이 나올 수 있던 문제를 고쳤습니다.** 전체 화면으로 바꿔도 창의 종류나 크기를 조금 다르게 쓰는 게임을 일반 창으로 여겼습니다. 이제 그런 게임에서도 Dock, 상단 바와 보조 Dock이 숨습니다.
 
@@ -80,7 +80,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **상단 바에서 열리는 창이 위젯과 같은 유리로 바뀌었습니다.**
 
-![위젯과 같은 유리로 된 제어 센터](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.29/windows/docs/top-bar.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.29/windows/docs/top-bar.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-29-top-bar.webp" width="820" alt="위젯과 같은 유리로 된 제어 센터"></a></p>
 
 - **제어 센터**에서 어두운 테두리 그림자를 없앴습니다. 유리도 더 맑아졌습니다. 칸의 크기, 글자와 막대 굵기를 맥의 제어 센터에 맞춰 줄였습니다. 막대의 손잡이와 숫자는 포인터를 올리면 나옵니다.
 - **∧**를 누르면 나오는 숨은 아이콘도 흰 상자 대신 유리 위에 놓입니다. 검은색 아이콘은 상단 바처럼 흰색으로 보입니다. 클릭과 우클릭은 그대로 됩니다.
@@ -89,7 +89,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **모든 위젯이 유리로 바뀌었습니다.** 뒤에 있는 배경화면이 또렷하게 비치고, 가장자리에는 얇은 빛이 돕니다. 위젯의 내용과 배치는 그대로입니다.
 
-![배경화면이 비치는 유리로 된 위젯들](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.28/windows/docs/desktop.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.28/windows/docs/desktop.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-28-desktop.webp" width="820" alt="배경화면이 비치는 유리로 된 위젯들"></a></p>
 
 - 배경이 밝은 자리에서는 글자가 보이도록 유리가 조금 어두워집니다. 배경화면을 바꾸면 위젯도 따라 바뀝니다.
 - 위젯을 누르면 살짝 눌렸다가 돌아옵니다. 포모도로의 재생 버튼에 올리면 고양이가 귀를 쫑긋합니다. Windows 설정에서 애니메이션 효과를 끄면 이 움직임도 나오지 않습니다.
@@ -128,7 +128,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **Dock을 켜면 화면 맨 위에 상단 바가 함께 나옵니다.** 작업 표시줄에 있던 와이파이, 소리, 배터리와 시계를 맥의 메뉴 막대처럼 모았습니다.
 
-![배터리와 와이파이, 시계가 있는 상단 바와 제어 센터](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.24/windows/docs/top-bar.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.24/windows/docs/top-bar.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-24-top-bar.webp" width="820" alt="배터리와 와이파이, 시계가 있는 상단 바와 제어 센터"></a></p>
 
 - **와이파이, 소리, 배터리**를 누르면 각각 창이 열립니다. **제어 센터**에서는 화면 밝기까지 한 번에 봅니다.
 - **한** 또는 **A**를 누르면 한글과 영문이 바뀝니다.
@@ -140,13 +140,13 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **파일을 열지 않고 스페이스바로 봅니다.** 파일 탐색기나 바탕 화면에서 파일을 고르고 스페이스바를 누르면 내용이 크게 나옵니다. 다시 누르면 닫힙니다.
 
-![파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.23/windows/docs/preview.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.23/windows/docs/preview.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-23-preview.webp" width="820" alt="파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a></p>
 
 - 사진, PDF, 텍스트와 코드는 내용이 나옵니다. 다른 파일은 종류, 크기와 날짜가 나옵니다.
 - 열어 둔 채로 방향키를 누르면 옆 파일로 넘어갑니다. PDF와 긴 글은 마우스 휠로 넘깁니다.
 - **검색창**에서는 ↑나 ↓로 파일을 고른 다음, **Dock의 다운로드 목록**에서는 파일 위에 포인터를 대고 누릅니다.
 - 파일 이름을 바꾸거나 글자를 입력하는 중에는 평소처럼 띄어쓰기가 됩니다.
-- 끄려면 메뉴 → **위젯 관리 → 파일 미리보기 (스페이스바)**를 누르세요.
+- 끄려면 메뉴 → <strong>위젯 관리 → 파일 미리보기 (스페이스바)</strong>를 누르세요.
 
 ## 미리보기 22에서 바뀐 점
 
@@ -156,17 +156,17 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 ## 미리보기 21에서 바뀐 점
 
-**메뉴가 짧아졌습니다.** **위젯 관리**에서 위젯을 하나씩 체크하던 목록을 뺐습니다. 이제 **위젯 편집…**에서 **−**로 빼고 **위젯 추가**로 넣습니다. 지금 쓰는 위젯과 배치는 바뀌지 않습니다. Dock과 검색을 켜고 끄는 항목은 그대로 있습니다.
+**메뉴가 짧아졌습니다.** **위젯 관리**에서 위젯을 하나씩 체크하던 목록을 뺐습니다. 이제 <strong>위젯 편집…</strong>에서 **−**로 빼고 **위젯 추가**로 넣습니다. 지금 쓰는 위젯과 배치는 바뀌지 않습니다. Dock과 검색을 켜고 끄는 항목은 그대로 있습니다.
 
 ## 미리보기 20에서 바뀐 점
 
-**위젯을 넣고 빼기가 쉬워졌습니다.** 위젯을 우클릭하고 **위젯 편집…**을 누르면 바로 할 수 있습니다.
+**위젯을 넣고 빼기가 쉬워졌습니다.** 위젯을 우클릭하고 <strong>위젯 편집…</strong>을 누르면 바로 할 수 있습니다.
 
 - **빼기:** 위젯 왼쪽 위의 **−**를 누릅니다. 적어 둔 할 일과 폴더 목록은 지워지지 않습니다.
 - **넣기:** 아래 막대의 **＋ 위젯 추가**를 누르면 아직 없는 위젯이 미리보기로 나옵니다. 누르면 빈자리에 놓입니다.
 - **완료**를 누르면 저장되고, Esc를 누르면 모두 원래대로 돌아옵니다.
 
-![위젯 추가를 눌러 연 미리보기 창](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.20/windows/docs/widget-add.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.20/windows/docs/widget-add.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-20-widget-add.webp" width="820" alt="위젯 추가를 눌러 연 미리보기 창"></a></p>
 
 메뉴의 **위젯 자유 편집**은 **위젯 편집**으로 이름이 바뀌었습니다. 맥 버전에도 같은 기능이 들어갔습니다.
 
@@ -174,7 +174,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **보조 Dock의 앱을 바로 넣고 뺍니다.** 보조 Dock은 포인터를 화면 왼쪽 끝에 대면 나오는 앱 막대입니다.
 
-- **넣기:** 보조 Dock을 우클릭하고 **앱 추가…**를 누릅니다. 설치한 앱의 목록에서 고릅니다. Microsoft Store 앱도 나옵니다.
+- **넣기:** 보조 Dock을 우클릭하고 <strong>앱 추가…</strong>를 누릅니다. 설치한 앱의 목록에서 고릅니다. Microsoft Store 앱도 나옵니다.
 - **빼기:** 앱을 우클릭하고 **보조 Dock에서 제거**를 누릅니다. 앱은 지워지지 않습니다.
 
 앱은 6개까지 넣을 수 있습니다. 파일 탐색기와 다운로드는 항상 있습니다.
@@ -183,7 +183,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **어디서든 Alt + Space로 앱과 파일을 찾습니다.** 화면 가운데에 검색창이 열립니다. 이름 일부만 입력하고 Enter를 누르면 맨 위의 결과가 열리고, Esc를 누르면 닫힙니다.
 
-![과제라는 이름의 파일과 폴더를 찾은 검색창](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.18/windows/docs/search.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.18/windows/docs/search.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-18-search.webp" width="820" alt="과제라는 이름의 파일과 폴더를 찾은 검색창"></a></p>
 
 - 설치한 앱과 내 파일, 폴더만 나옵니다. 인터넷 결과와 광고는 없습니다.
 - 한/영을 바꾸지 않고 입력해도 찾습니다. `zkzkdh`라고 입력하면 카카오톡이 나옵니다.
@@ -206,7 +206,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **훨씬 작고 가벼워졌습니다.** 프로그램이 90MB에서 1MB 아래로 줄었습니다. Dock과 위젯을 켜 두었을 때 쓰는 메모리는 약 310MB에서 약 45MB로 줄었습니다. 쓰던 위젯, 일정과 설정은 그대로 남습니다.
 
-![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.16/windows/docs/dock.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.16/windows/docs/dock.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-16-dock.webp" width="820" alt="유리로 된 Dock과 이름표"></a></p>
 
 **앱을 넣고 빼기 쉬워졌습니다.**
 
@@ -237,7 +237,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **작업 표시줄 대신 쓰는 Dock이 맥의 Liquid Glass처럼 유리로 바뀌었습니다.**
 
-![유리로 된 Dock과 이름표](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.14/windows/docs/dock.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.14/windows/docs/dock.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-14-dock.webp" width="820" alt="유리로 된 Dock과 이름표"></a></p>
 
 - **Dock 뒤의 배경이 비칩니다.** 가장자리에서 그림이 휘고 테두리에 빛이 돕니다.
 - **이름과 메뉴가 꼬리 달린 말풍선으로 나옵니다.** 꼬리가 아이콘을 가리키고, 메뉴가 열려 있는 동안 그 아이콘이 어두워집니다.
@@ -250,7 +250,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **작업 표시줄 대신 쓰는 Dock을 맥처럼 깔끔하게 정리했습니다.**
 
-![앱과 휴지통만 있는 Dock](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.13/windows/docs/dock.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.13/windows/docs/dock.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-13-dock.webp" width="820" alt="앱과 휴지통만 있는 Dock"></a></p>
 
 - **Dock에는 앱과 휴지통만 있습니다.** 간격을 넓혔고, 휴지통은 구분선 뒤에 따로 있습니다. Dock에 유지하지 않고 열어 둔 앱도 구분선으로 나뉩니다.
 - **인터넷, 소리와 시계는 처음에 보이지 않습니다.** 와이파이와 소리는 창문 모양 버튼을 우클릭하고 **빠른 설정**에서 바꾸세요. 시계가 필요하면 Dock을 우클릭하고 **구석에 시계와 인터넷 보이기**를 켜세요.
@@ -268,7 +268,7 @@ DeskKitty를 Windows에서 쓰는 서른다섯 번째 미리보기 버전입니�
 
 **작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수 있습니다.** 처음에는 꺼져 있습니다. 메뉴 → <strong>위젯 켜고 끄기 → Dock (작업 표시줄 대신)</strong>에서 켜세요.
 
-![둥근 아이콘이 놓인 Dock](https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.11/windows/docs/dock.jpg)
+<p><a href="https://raw.githubusercontent.com/ijinzoh/DeskKitty/v1.4.0-windows.11/windows/docs/dock.jpg"><img src="https://raw.githubusercontent.com/ijinzoh/DeskKitty/main/docs/cards/notes/windows-11-dock.webp" width="820" alt="둥근 아이콘이 놓인 Dock"></a></p>
 
 - 포인터를 대면 아이콘이 커지고, 열려 있는 앱 아래에 점이 붙습니다.
 - **PC를 끄려면** 왼쪽 끝의 창문 모양 버튼을 우클릭하세요. 그냥 누르면 원래 시작 메뉴가 열립니다.

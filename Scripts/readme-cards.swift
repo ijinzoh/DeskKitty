@@ -1,5 +1,6 @@
 // README의 그림을 같은 크기의 카드로 만듭니다. 저장소 폴더에서 실행합니다.
-//   swift Scripts/readme-cards.swift
+//   swift Scripts/readme-cards.swift          README, Windows 안내와 설치 가이드
+//   swift Scripts/readme-cards.swift notes    릴리스 노트. 그림은 각 버전의 태그에서 꺼냅니다.
 import AppKit
 
 struct Card {
@@ -67,8 +68,22 @@ func color(_ hex: Int) -> NSColor {
         blue: CGFloat(hex & 255) / 255, alpha: 1)
 }
 
+/// "태그:경로"는 그 버전에 들어 있던 파일입니다.
+func contents(_ path: String) -> Data? {
+    guard path.contains(":") else { return FileManager.default.contents(atPath: path) }
+    let git = Process()
+    let output = Pipe()
+    git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    git.arguments = ["show", path]
+    git.standardOutput = output
+    guard (try? git.run()) != nil else { return nil }
+    let data = output.fileHandleForReading.readDataToEndOfFile()
+    git.waitUntilExit()
+    return git.terminationStatus == 0 ? data : nil
+}
+
 func load(_ path: String, _ crop: CGRect?) -> NSImage {
-    guard let data = FileManager.default.contents(atPath: path),
+    guard let data = contents(path),
         let image = NSBitmapImageRep(data: data)?.cgImage,
         let part = crop == nil ? image : image.cropping(to: crop!)
     else { fatalError("그림을 읽지 못했습니다: \(path)") }
@@ -159,6 +174,56 @@ func render(_ card: Card, width: CGFloat, picture: CGFloat, scale: CGFloat, inse
     }
 }
 
+/// 배경 없이 모서리만 둥글게 합니다.
+func rounded(_ file: String, _ source: String, crop: CGRect? = nil, width: CGFloat? = nil, radius: CGFloat)
+    throws
+{
+    let image = load(source, crop)
+    let width = width ?? image.size.width
+    let area = NSRect(
+        x: 0, y: 0, width: width, height: (width * image.size.height / image.size.width).rounded())
+    try save("docs/cards/\(file).png", area.size, 1) {
+        NSBezierPath(roundedRect: area, xRadius: radius, yRadius: radius).addClip()
+        image.draw(in: area)
+    }
+}
+
+/// 첫 화면은 위젯이 잘리지 않는 높이까지만 씁니다.
+let desktop = CGRect(x: 0, y: 0, width: 1060, height: 561)
+
+if CommandLine.arguments.contains("notes") {
+    try FileManager.default.createDirectory(atPath: "docs/cards/notes", withIntermediateDirectories: true)
+    let notes: [(Int, String, CGFloat)] = [
+        (11, "dock", 173), (13, "dock", 209), (14, "dock", 210), (16, "dock", 210), (18, "search", 376),
+        (20, "widget-add", 351), (23, "preview", 373), (24, "top-bar", 396), (29, "top-bar", 366),
+        (30, "month", 376),
+        (31, "top-bar", 460), (32, "top-bar", 460),
+    ]
+    for (number, name, height) in notes {
+        try panel(
+            "notes/windows-\(number)-\(name)", ["v1.4.0-windows.\(number):windows/docs/\(name).jpg"],
+            widths: [784], height: height)
+    }
+    try rounded(
+        "notes/windows-28-desktop", "v1.4.0-windows.28:windows/docs/desktop.jpg", crop: desktop, radius: 16)
+    try rounded("notes/mac-1.8.0-widget-add", "v1.8.0:docs/widget-add.jpg", width: 1230, radius: 18)
+    try rounded("notes/mac-1.10.0-widget-gallery", "v1.10.0:docs/widget-gallery.jpg", width: 1230, radius: 18)
+    // 장수가 계속 늘어나므로 용량이 작은 WebP로 바꿉니다. cwebp가 필요합니다(brew install webp).
+    let folder = "docs/cards/notes/"
+    for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name.hasSuffix(".png") {
+        let convert = Process()
+        convert.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        convert.arguments = [
+            "cwebp", "-quiet", "-q", "90", folder + name, "-o", folder + name.dropLast(4) + ".webp",
+        ]
+        try convert.run()
+        convert.waitUntilExit()
+        guard convert.terminationStatus == 0 else { fatalError("WebP로 바꾸지 못했습니다: \(name)") }
+        try FileManager.default.removeItem(atPath: folder + name)
+    }
+    exit(0)
+}
+
 try FileManager.default.createDirectory(atPath: "docs/cards", withIntermediateDirectories: true)
 for card in widgets { try render(card, width: 270, picture: 162, scale: 2, inset: nil) }
 for card in windows { try render(card, width: 408, picture: 230, scale: 2, inset: 18) }
@@ -172,17 +237,5 @@ try panel(
     height: 460)
 
 // 설명 옆에 두는 작은 그림은 모서리만 둥글게 합니다.
-let categories = load("windows/docs/categories.jpg", nil)
-try save("docs/cards/windows-categories.png", categories.size, 1) {
-    let area = NSRect(origin: .zero, size: categories.size)
-    NSBezierPath(roundedRect: area, xRadius: 19, yRadius: 19).addClip()
-    categories.draw(in: area)
-}
-
-// 첫 화면은 위젯이 잘리지 않는 높이까지만 씁니다.
-let hero = load("windows/docs/desktop.jpg", CGRect(x: 0, y: 0, width: 1060, height: 561))
-try save("docs/cards/hero.png", NSSize(width: 1060, height: 561), 1) {
-    NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 1060, height: 561), xRadius: 16, yRadius: 16)
-        .addClip()
-    hero.draw(in: NSRect(x: 0, y: 0, width: 1060, height: 561))
-}
+try rounded("windows-categories", "windows/docs/categories.jpg", radius: 19)
+try rounded("hero", "windows/docs/desktop.jpg", crop: desktop, radius: 16)
