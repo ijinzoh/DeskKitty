@@ -1,16 +1,26 @@
-# DeskKitty for Windows
+<h1><img src="../docs/icon.png" width="56" align="absmiddle" alt=""> DeskKitty for Windows</h1>
 
 DeskKitty의 위젯 10개와 보조 Dock을 Windows에서 쓰는 앱입니다. **아직 미리보기 버전입니다.**
 
 바로 가기: [설치](#설치) · [사용법](#사용법) · [검색](#앱과-파일-찾기) · [파일 미리보기](#스페이스바로-파일-미리-보기) · [Dock](#작업-표시줄-대신-쓰는-dock) · [상단 바](#화면-맨-위의-상단-바) · [알려진 한계](#알려진-한계)
 
-![유리로 된 위젯과 흰색 상단 바가 있는 Windows 바탕 화면](docs/desktop.jpg)
+<a href="docs/desktop.jpg"><img src="../docs/cards/hero.png" width="820" alt="유리로 된 위젯과 흰색 상단 바가 있는 Windows 바탕 화면"></a>
 
 위젯은 배경화면이 비치는 맑은 유리 모양이고, 배경화면을 바꾸면 함께 바뀝니다.
 
-![Windows용 위젯 아홉 가지](docs/widgets.jpg)
+<p>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-clock.png" width="270" alt="플립 시계: 멀리서도 잘 보이는 큰 시계"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-calendar.png" width="270" alt="달력: 오늘 날짜와 이번 주"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-weather.png" width="270" alt="날씨: 고른 도시의 지금 날씨"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-reminders.png" width="270" alt="일정: 남은 할 일과 날짜"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-github.png" width="270" alt="GitHub 잔디: 개발자를 위한 기여 기록"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-monitor.png" width="270" alt="시스템 모니터: CPU, 메모리, 저장 공간"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-folders.png" width="270" alt="폴더 보관함: 자주 여는 폴더를 한곳에"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-focus.png" width="270" alt="포모도로: 25분 집중하고 5분 쉬는 타이머"></a>
+<a href="docs/widgets.jpg"><img src="../docs/cards/windows-widget-todo.png" width="270" alt="To do list: 고양이를 눌러 체크하는 할 일"></a>
+</p>
 
-이미지의 날씨, 일정, 할 일, 기여 기록과 폴더는 예시 데이터입니다.
+그림에 없는 터미널 위젯과 보조 Dock도 들어 있습니다. 이미지의 날씨, 일정, 할 일, 기여 기록과 폴더는 예시 데이터입니다.
 
 ## 설치
 
@@ -62,7 +72,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 | 하고 싶은 일 | 방법 |
 | --- | --- |
-| 위젯 빼기 | 메뉴 → **위젯 편집…**을 누르고 위젯 왼쪽 위의 **−**를 누릅니다. 하나를 빼도 나머지는 제자리에 있고, 적어 둔 할 일과 폴더 목록은 지워지지 않습니다. |
+| 위젯 빼기 | 메뉴 → <strong>위젯 편집…</strong>을 누르고 위젯 왼쪽 위의 **−**를 누릅니다. 하나를 빼도 나머지는 제자리에 있고, 적어 둔 할 일과 폴더 목록은 지워지지 않습니다. |
 | 위젯 넣기 | 메뉴 → **위젯 편집… → 위젯 추가**를 누르고 미리보기에서 고릅니다. GitHub 잔디, 터미널과 To do list는 처음에 빠져 있습니다. |
 | 위젯 옮기기, 크기 바꾸기 | 메뉴 → **위젯 편집…**. 가운데를 끌면 이동하고 모서리를 끌면 크기가 바뀝니다. **완료**로 저장하고 Esc로 취소합니다. |
 | 날씨 지역 고르기 | 날씨 위젯을 누르거나 메뉴 → **위젯 관리 → 위젯 설정 → 날씨 지역** |
@@ -76,10 +86,10 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 파일을 열지 않고 보기 | 파일 탐색기에서 파일을 누르고 **스페이스바**를 누릅니다. [미리보기 사용법](#스페이스바로-파일-미리-보기)을 참고하세요. |
 | 보조 Dock 열기 | 메뉴 → **위젯 관리 → 왼쪽 보조 Dock**을 켜고 화면 왼쪽 끝에 포인터를 잠깐 댑니다. 새로 설치하면 처음에는 꺼져 있습니다. |
 | 전체 화면에서 보조 Dock 쓰기 | 게임이나 영상이 화면을 가득 채우면 보조 Dock은 열리지 않습니다. 그때도 쓰려면 메뉴 → **위젯 관리 → 위젯 설정 → 전체 화면에서도 보조 Dock 열기**를 켭니다. 켜 두어도 마우스 포인터를 숨기는 게임에서는 열리지 않습니다. |
-| 보조 Dock의 앱 바꾸기 | 보조 Dock을 우클릭하고 **앱 추가…**를 누릅니다. 빼려면 앱을 우클릭하고 **보조 Dock에서 제거**를 누릅니다. 6개까지 넣을 수 있고, 파일 탐색기와 다운로드는 항상 있습니다. |
+| 보조 Dock의 앱 바꾸기 | 보조 Dock을 우클릭하고 <strong>앱 추가…</strong>를 누릅니다. 빼려면 앱을 우클릭하고 **보조 Dock에서 제거**를 누릅니다. 6개까지 넣을 수 있고, 파일 탐색기와 다운로드는 항상 있습니다. |
 | PC를 켤 때 자동 실행 | 메뉴 → **더 보기 → Windows 시작 시 실행** (처음에는 꺼져 있습니다) |
 
-<img src="docs/widget-add.jpg" width="640" alt="위젯 추가를 눌러 연 창에 위젯 열 가지가 미리보기 그림과 함께 나온 모습">
+<a href="docs/widget-add.jpg"><img src="../docs/cards/windows-wide-add.png" width="820" alt="위젯 추가를 눌러 연 창에 위젯 열 가지가 미리보기 그림과 함께 나온 모습"></a>
 
 <details>
 <summary><strong>‘일정’과 ‘To do list’의 차이와 사용법</strong></summary>
@@ -93,7 +103,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 | 완료하기 | 위젯을 눌러 연 창에서 | 위젯에서 바로 |
 | 완료한 일 | 목록에서 빠집니다 | 적은 날짜에 체크된 채로 남습니다 |
 
-<img src="docs/categories.jpg" width="330" alt="학교 공부, 식물 관찰, 수영으로 나눈 To do list와 고양이 얼굴 모양의 체크 표시">
+<p><a href="docs/categories.jpg"><img src="../docs/cards/windows-categories.png" width="408" alt="학교 공부와 식물 관찰로 나눈 To do list와 고양이 얼굴 모양의 체크 표시"></a></p>
 
 **To do list 쓰기**
 
@@ -103,7 +113,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 4. 끝낸 일은 위젯에서 **고양이 얼굴**을 눌러 체크합니다. 다시 누르면 취소됩니다.
 
 - **할 일은 적은 날짜에 남고 다음 날로 넘어가지 않습니다.** 지난 일은 위젯 위쪽의 <strong>‹</strong>나 날짜를 눌러 찾습니다.
-- 날짜를 바꾸려면 위젯을 눌러 창을 열고 할 일의 **⋯ → 오늘로 옮기기, 내일로 옮기기** 또는 **날짜 옮기기…**를 누릅니다. 지난 날짜와 앞으로의 날짜 모두 됩니다.
+- 날짜를 바꾸려면 위젯을 눌러 창을 열고 할 일의 **⋯ → 오늘로 옮기기, 내일로 옮기기** 또는 <strong>날짜 옮기기…</strong>를 누릅니다. 지난 날짜와 앞으로의 날짜 모두 됩니다.
 - 앞으로 할 일을 미리 적으려면 <strong>›</strong>나 날짜를 눌러 그날로 간 다음 **＋**를 누릅니다. 그날이 되면 오늘 할 일에 나옵니다.
 - 목록이 위젯보다 길면 마우스 휠로 넘겨 봅니다. **위젯 편집…** 메뉴에서 위젯을 키워도 됩니다.
 - 분류의 이름, 색과 순서는 창에서 분류 오른쪽의 **⋯**를 눌러 바꿉니다. 분류를 지워도 안에 있던 할 일은 남습니다.
@@ -127,7 +137,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 ## 앱과 파일 찾기
 
-![과제라는 이름의 파일과 폴더를 찾은 검색창](docs/search.jpg)
+<a href="docs/search.jpg"><img src="../docs/cards/windows-wide-search.png" width="820" alt="과제라는 이름의 파일과 폴더를 찾은 검색창"></a>
 
 1. 어디서든 **Alt + Space**를 누르면 화면 가운데에 검색창이 열립니다.
 2. 이름의 일부를 입력합니다. 한/영을 바꾸지 않아도 됩니다. `zkzkdh`라고 입력하면 카카오톡이 나옵니다.
@@ -148,7 +158,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 ## 스페이스바로 파일 미리 보기
 
-![파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창](docs/preview.jpg)
+<a href="docs/preview.jpg"><img src="../docs/cards/windows-wide-preview.png" width="820" alt="파일 탐색기에서 고른 사진을 크게 보여 주는 미리보기 창"></a>
 
 1. 파일 탐색기나 바탕 화면에서 파일을 한 번 눌러 고릅니다.
 2. **스페이스바**를 누르면 내용이 크게 나옵니다. 다시 누르거나 **Esc**를 누르면 닫힙니다.
@@ -166,7 +176,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 - **검색창:** ↑나 ↓로 파일을 고른 다음 스페이스바를 누릅니다. 글자를 입력하는 중에는 띄어쓰기로 입력됩니다.
 - **Dock의 다운로드 목록:** 파일 위에 포인터를 대고 스페이스바를 누릅니다.
-- **끄기:** 메뉴 → **위젯 관리 → 파일 미리보기 (스페이스바)**를 누릅니다.
+- **끄기:** 메뉴 → <strong>위젯 관리 → 파일 미리보기 (스페이스바)</strong>를 누릅니다.
 - 스페이스바로 여는 다른 미리보기 앱을 함께 쓰면 창이 두 개 열릴 수 있습니다. 하나를 끄세요.
 - 다른 앱의 ‘열기’ 창에서는 나오지 않습니다.
 - 스페이스바는 파일 목록을 쓰고 있을 때만 확인합니다. 파일 이름을 바꿀 때나 다른 앱에서는 평소처럼 입력됩니다.
@@ -176,7 +186,7 @@ Get-FileHash "$HOME\Downloads\DeskKitty-Windows-Setup.exe"
 
 ## 작업 표시줄 대신 쓰는 Dock
 
-![유리로 된 Dock과 이름표](docs/dock.jpg)
+<a href="docs/dock.jpg"><img src="../docs/cards/windows-wide-dock.png" width="820" alt="유리로 된 Dock과 이름표"></a>
 
 화면 아래의 작업 표시줄 대신 맥처럼 생긴 Dock을 쓸 수 있습니다. 작업 표시줄에 고정한 앱이 같은 순서로 들어 있어서 바로 쓸 수 있습니다.
 
@@ -228,7 +238,7 @@ Dock의 설정은 Dock 안의 **세로 구분선**을 우클릭하면 나옵니�
 
 ## 화면 맨 위의 상단 바
 
-<img src="docs/top-bar.jpg" width="380" alt="상단 바와 그 아래에 열린 제어 센터">
+<a href="docs/top-bar.jpg"><img src="../docs/cards/windows-wide-top-bar.png" width="820" alt="왼쪽은 상단 바에서 연 제어 센터, 오른쪽은 시계를 눌러 연 이번 달 달력"></a>
 
 Dock을 켜면 맥의 메뉴 막대처럼 생긴 상단 바가 함께 나옵니다. 바탕은 투명하고 글자는 흰색이며, 오른쪽에 숨은 아이콘, 고양이, 한/영, 소리, 와이파이, 배터리, 제어 센터와 시계가 맥과 같은 순서로 있습니다.
 

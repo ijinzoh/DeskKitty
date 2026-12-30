@@ -44,6 +44,23 @@ let windows = [
         detail: "스페이스바로 사진, PDF와 글을 크게 봅니다"),
 ]
 
+/// Windows 안내의 위젯 카드. 모음 그림에서 한 칸씩 잘라 씁니다.
+let windowsWidgets = [
+    ("clock", "플립 시계", "멀리서도 잘 보이는 큰 시계"),
+    ("calendar", "달력", "오늘 날짜와 이번 주"),
+    ("weather", "날씨", "고른 도시의 지금 날씨"),
+    ("reminders", "일정", "남은 할 일과 날짜"),
+    ("github", "GitHub 잔디", "개발자를 위한 기여 기록"),
+    ("monitor", "시스템 모니터", "CPU, 메모리, 저장 공간"),
+    ("folders", "폴더 보관함", "자주 여는 폴더를 한곳에"),
+    ("focus", "포모도로", "25분 집중하고 5분 쉬는 타이머"),
+    ("todo", "To do list", "고양이를 눌러 체크하는 할 일"),
+].enumerated().map { index, item in
+    Card(
+        file: "windows-widget-" + item.0, source: "windows/docs/widgets.jpg", title: item.1, detail: item.2,
+        crop: CGRect(x: 38 + (index % 3) * 630, y: 38 + (index / 3) * 435, width: 584, height: 350))
+}
+
 func color(_ hex: Int) -> NSColor {
     NSColor(
         srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
@@ -72,6 +89,48 @@ func save(_ path: String, _ size: NSSize, _ scale: CGFloat, _ draw: () -> Void) 
     try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
 }
 
+func backdrop(_ area: NSRect) {
+    NSGradient(starting: color(0x2C4A6B), ending: color(0x6E86A8))!.draw(in: area, angle: 60)
+}
+
+/// 비율을 지켜 가운데에 놓고 모서리와 그림자를 붙입니다.
+func framed(_ image: NSImage, in room: NSRect, scale: CGFloat) {
+    let ratio = min(room.width / image.size.width, room.height / image.size.height)
+    let fit = NSSize(width: image.size.width * ratio, height: image.size.height * ratio)
+    let frame = NSRect(
+        x: room.midX - fit.width / 2, y: room.midY - fit.height / 2, width: fit.width, height: fit.height)
+    let shape = NSBezierPath(roundedRect: frame, xRadius: 8, yRadius: 8)
+    NSGraphicsContext.saveGraphicsState()
+    let shadow = NSShadow()
+    shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+    shadow.shadowBlurRadius = 14 * scale
+    shadow.shadowOffset = NSSize(width: 0, height: -4 * scale)
+    shadow.set()
+    NSColor.black.setFill()
+    shape.fill()
+    NSGraphicsContext.restoreGraphicsState()
+    NSGraphicsContext.saveGraphicsState()
+    shape.addClip()
+    image.draw(in: frame)
+    NSGraphicsContext.restoreGraphicsState()
+}
+
+/// 설명 없이 본문 폭을 채우는 그림. 여러 장이면 왼쪽부터 widths의 폭으로 나란히 놓습니다.
+func panel(_ file: String, _ sources: [String], widths: [CGFloat], height: CGFloat) throws {
+    let size = NSSize(width: 820, height: height)
+    let gap: CGFloat = 32
+    try save("docs/cards/\(file).png", size, 1.5) {
+        let area = NSRect(origin: .zero, size: size)
+        NSBezierPath(roundedRect: area, xRadius: 12, yRadius: 12).addClip()
+        backdrop(area)
+        var x = (size.width - widths.reduce(0, +) - gap * CGFloat(widths.count - 1)) / 2
+        for (source, width) in zip(sources, widths) {
+            framed(load(source, nil), in: NSRect(x: x, y: 18, width: width, height: height - 36), scale: 1.5)
+            x += width + gap
+        }
+    }
+}
+
 /// inset이 있으면 그림을 자르지 않고 같은 배경 위에 올립니다.
 func render(_ card: Card, width: CGFloat, picture: CGFloat, scale: CGFloat, inset: CGFloat?) throws {
     let caption: CGFloat = 58
@@ -83,27 +142,9 @@ func render(_ card: Card, width: CGFloat, picture: CGFloat, scale: CGFloat, inse
         NSRect(origin: .zero, size: size).fill()
         let area = NSRect(x: 0, y: caption, width: width, height: picture)
         if let inset {
-            NSGradient(starting: color(0x2C4A6B), ending: color(0x6E86A8))!.draw(in: area, angle: 60)
+            backdrop(area)
             let room = area.insetBy(dx: inset, dy: inset)
-            let ratio = min(room.width / image.size.width, room.height / image.size.height)
-            let fit = NSSize(width: image.size.width * ratio, height: image.size.height * ratio)
-            let frame = NSRect(
-                x: area.midX - fit.width / 2, y: area.midY - fit.height / 2, width: fit.width,
-                height: fit.height)
-            let shape = NSBezierPath(roundedRect: frame, xRadius: 8, yRadius: 8)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow()
-            shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
-            shadow.shadowBlurRadius = 14 * scale
-            shadow.shadowOffset = NSSize(width: 0, height: -4 * scale)
-            shadow.set()
-            NSColor.black.setFill()
-            shape.fill()
-            NSGraphicsContext.restoreGraphicsState()
-            NSGraphicsContext.saveGraphicsState()
-            shape.addClip()
-            image.draw(in: frame)
-            NSGraphicsContext.restoreGraphicsState()
+            framed(image, in: room, scale: scale)
         } else {
             image.draw(in: area)
         }
@@ -121,6 +162,22 @@ func render(_ card: Card, width: CGFloat, picture: CGFloat, scale: CGFloat, inse
 try FileManager.default.createDirectory(atPath: "docs/cards", withIntermediateDirectories: true)
 for card in widgets { try render(card, width: 270, picture: 162, scale: 2, inset: nil) }
 for card in windows { try render(card, width: 408, picture: 230, scale: 2, inset: 18) }
+for card in windowsWidgets { try render(card, width: 270, picture: 162, scale: 2, inset: nil) }
+try panel("windows-wide-add", ["windows/docs/widget-add.jpg"], widths: [784], height: 351)
+try panel("windows-wide-search", ["windows/docs/search.jpg"], widths: [784], height: 376)
+try panel("windows-wide-preview", ["windows/docs/preview.jpg"], widths: [784], height: 373)
+try panel("windows-wide-dock", ["windows/docs/dock.jpg"], widths: [784], height: 210)
+try panel(
+    "windows-wide-top-bar", ["windows/docs/top-bar.jpg", "windows/docs/month.jpg"], widths: [283, 430],
+    height: 460)
+
+// 설명 옆에 두는 작은 그림은 모서리만 둥글게 합니다.
+let categories = load("windows/docs/categories.jpg", nil)
+try save("docs/cards/windows-categories.png", categories.size, 1) {
+    let area = NSRect(origin: .zero, size: categories.size)
+    NSBezierPath(roundedRect: area, xRadius: 19, yRadius: 19).addClip()
+    categories.draw(in: area)
+}
 
 // 첫 화면은 위젯이 잘리지 않는 높이까지만 씁니다.
 let hero = load("windows/docs/desktop.jpg", CGRect(x: 0, y: 0, width: 1060, height: 561))
