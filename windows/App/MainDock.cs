@@ -544,6 +544,7 @@ internal sealed class MainDock
         if (!running || Paused()) return false;
         if (busy && wanted) return true;
         if (!S.DockAutoHide && !Covered) return true;
+        if (!S.DockFullScreen && Covered) { entered = null; return false; }
         if (wanted)
         {
             if (at is { } p && p.Y > floor - 135 * scale) until = now.AddSeconds(0.35);
@@ -554,7 +555,7 @@ internal sealed class MainDock
         if (!edge) { entered = null; return false; }
         entered ??= now;
         if ((now - entered.Value).TotalSeconds < 0.14) return false;
-        if (Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4) return false; // A game or a presentation.
+        if (Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4 || Covered && Native.PointerTaken) return false; // A game or a presentation.
         until = now.AddSeconds(0.65);
         return true;
     }
@@ -701,6 +702,7 @@ internal sealed class MainDock
         yield return Menus.Item("앱 구성을 처음으로 되돌리기", () => { standard = null; Keep(null); }, enabled: S.DockItems is not null);
         yield return Menus.Line();
         yield return Menus.Item("Dock 자동으로 숨기기", () => Set(() => S.DockAutoHide = !S.DockAutoHide), S.DockAutoHide);
+        yield return Menus.Item("전체 화면에서도 Dock 열기", () => Set(() => S.DockFullScreen = !S.DockFullScreen), S.DockFullScreen);
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
         yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
         yield return Menus.Item("바탕 화면 휴지통 숨기기", () => Set(() => S.HideBin = !S.HideBin), S.HideBin);

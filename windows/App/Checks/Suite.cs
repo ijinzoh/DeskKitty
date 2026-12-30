@@ -2733,13 +2733,34 @@ internal static class Suite
             Screen("50-dock-video-away");
             SetCursorPos(x + w / 2, y + h - 1);
             Wait(1.2);
-            Check(dock.Window.IsVisible, "the pointer at the bottom brings the Dock");
+            Check(!Settings.Now.DockFullScreen && !dock.Window.IsVisible, "the pointer at the bottom does not bring the Dock");
+            foreach (var hides in new[] { true, false })
+            {
+                Settings.Now.DockAutoHide = hides;
+                SetCursorPos(x + w / 2, y + h / 2);
+                Wait(0.5);
+                SetCursorPos(x + w / 2, y + h - 1);
+                Wait(1);
+                Check(!dock.Window.IsVisible, $"also not when it hides by itself, {hides}");
+            }
+            SetCursorPos(x + w / 2, y + h / 2);
+            Settings.Now.DockFullScreen = true;
+            Wait(0.5);
+            SetCursorPos(x + w / 2, y + h - 1);
+            Wait(1.2);
+            Say($"  pointer taken {Native.PointerTaken}, {Native.Pointer}");
+            if (Native.PointerTaken) Say("  not checked: Windows itself hides the pointer");
+            else Check(dock.Window.IsVisible, "it comes there when the user allows it");
             Screen("51-dock-video");
             SetCursorPos(x + w / 2, y + h / 2);
             Wait(2);
             Check(!dock.Window.IsVisible, "the Dock goes away again");
         }
-        finally { player.KillAll(); }
+        finally
+        {
+            player.KillAll();
+            Settings.Now.DockFullScreen = false;
+        }
         Wait(1);
         Check(dock.Window.IsVisible, "the Dock is back after the video");
 
