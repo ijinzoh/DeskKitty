@@ -402,7 +402,7 @@ internal sealed class ControlPanel : Tile
                 var away = Math.Clamp(Math.Sqrt(Math.Max(0, u) * Math.Max(0, u) + Math.Max(0, v) * Math.Max(0, v)), 0, 1);
                 var there = 1 - away * away * (3 - 2 * away);
                 var o = (row * soft.W + column) * 4;
-                for (var c = 0; c < 3; c++) bits[o + c] = (byte)((soft.Bits[o + c] * 0.8 + 11) * there + 0.5); // A little calmer, as on a Mac.
+                for (var c = 0; c < 3; c++) bits[o + c] = (byte)(soft.Bits[o + c] * there + 0.5);
                 bits[o + 3] = (byte)(255 * there + 0.5);
             }
         }
