@@ -165,7 +165,7 @@ internal static class Icon
     public static readonly Geometry Mirror = Shape("M9.2,8.4 H18.8 A2,2 0 0 1 20.8,10.4 V16.8 A2,2 0 0 1 18.8,18.8 H9.2 A2,2 0 0 1 7.2,16.8 V10.4 A2,2 0 0 1 9.2,8.4 Z M7.2,15 H5.2 A2,2 0 0 1 3.2,13 V7 A2,2 0 0 1 5.2,5 H14.4 A2,2 0 0 1 16.4,7 V8.4");
     private static readonly Geometry Corners = Shape("M4,8.4 V6.4 A2.4,2.4 0 0 1 6.4,4 H8.4 M15.6,4 H17.6 A2.4,2.4 0 0 1 20,6.4 V8.4 M20,15.6 V17.6 A2.4,2.4 0 0 1 17.6,20 H15.6 M8.4,20 H6.4 A2.4,2.4 0 0 1 4,17.6 V15.6");
     private static readonly Geometry Body = Shape("M10.2,7.9 H13.8 L14.6,9.1 H15.8 A1.4,1.4 0 0 1 17.2,10.5 V14.7 A1.4,1.4 0 0 1 15.8,16.1 H8.2 A1.4,1.4 0 0 1 6.8,14.7 V10.5 A1.4,1.4 0 0 1 8.2,9.1 H9.4 Z M12,10.4 A2.1,2.1 0 1 0 12.01,10.4 Z");
-    private static readonly Geometry Ring = Shape("M12,3.6 A8.4,8.4 0 1 1 11.99,3.6 Z"), Half = Shape("M12,3.6 A8.4,8.4 0 0 0 12,20.4 V16 A4,4 0 0 1 12,8 Z M12,8 A4,4 0 0 1 12,16 Z");
+    private static readonly Geometry Ring = Shape("M12,3.6 A8.4,8.4 0 1 1 11.99,3.6 Z"), Half = Shape("M12,3.6 A8.4,8.4 0 0 1 12,20.4 V16 A4,4 0 0 0 12,8 Z M12,8 A4,4 0 0 0 12,16 Z");
     private static readonly Geometry Triangle = Shape("M5.4,4.6 L19.4,12 L5.4,19.4 Z");
     private static readonly Geometry Forward = Shape("M2.6,7.2 L11,12 L2.6,16.8 Z M12.8,7.2 L21.2,12 L12.8,16.8 Z"), Backward = Shape("M21.4,7.2 L13,12 L21.4,16.8 Z M11.2,7.2 L2.8,12 L11.2,16.8 Z");
     private static readonly Geometry Slash = Shape("M4.5,4.5 L19.5,19.5");
@@ -215,7 +215,7 @@ internal static class Icon
 
     public static void Camera(this DrawingContext g, double x, double y, double size, int hex)
     {
-        g.Draw(Corners, x, y, size, false, hex, stroke: 1.8);
+        g.Draw(Corners, x, y, size, false, hex, 0.62, 1.8);
         g.Draw(Body, x, y, size, true, hex);
     }
 

@@ -1960,7 +1960,7 @@ internal static class Suite
 
         // Every item has its own window.
         var panel = bar.Panel;
-        Box Body() => panel.Window.Frame.Inset(Bubble.Shade);
+        Box Body() => panel.Body;
         void Opened(TopBar.Kind kind, ControlPanel.View view, params ControlPanel.Card[] cards)
         {
             Wait(2, () => panel.Window.IsVisible);
@@ -2200,6 +2200,8 @@ internal static class Suite
         Check(bar.Window.IsVisible, "the bar comes back after the video");
         BrightWallpaper(bar);
 
+        Fine(kitty, () => Press(TopBar.Kind.Controls), window);
+
         // Its switch.
         Settings.Now.TopBar = false;
         kitty.Apply();
@@ -2210,6 +2212,71 @@ internal static class Suite
         kitty.Apply();
         Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
         Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DEVMODE
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+        public ushort Spec, Driver, Size, Extra;
+        public uint Fields;
+        public int X, Y;
+        public uint Turn, Fixed;
+        public short Color, Duplex, YResolution, TrueType, Collate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+        public ushort LogPixels;
+        public uint Bits, Wide, High, Flags, Hertz, A, B, C, D, E, F, G, H;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettingsW(string? device, int number, ref DEVMODE mode);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsW(ref DEVMODE mode, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsW(nint none, uint flags);
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool Magnify(uint what, int steps, nint none, uint how);
+
+    /// <summary>The control center on a screen with 200 percent, as fine as the one of a MacBook.</summary>
+    private static void Fine(Kitty kitty, Action press, nint window)
+    {
+        const uint magnification = 0x9F;
+        var best = new DEVMODE();
+        for (var i = 0; ; i++)
+        {
+            var mode = new DEVMODE { Size = (ushort)Marshal.SizeOf<DEVMODE>() };
+            if (!EnumDisplaySettingsW(null, i, ref mode)) break;
+            if (mode.Wide <= 3000 && mode.High <= 1900 && mode.Wide * mode.High > best.Wide * best.High) best = mode;
+        }
+        var changed = best.Wide > 1920 ? ChangeDisplaySettingsW(ref best, 0) : -9;
+        Wait(2);
+        var asked = Magnify(magnification, 4, 0, 1);
+        Wait(10, () => { kitty.CheckDisplays(); return Displays.Primary.Scale > 1.9; });
+        Wait(3);
+        Say($"  finer screen {best.Wide}x{best.High} ({changed}), 200 percent {asked}: now {Displays.Primary.Frame}, {Displays.Primary.Scale:0%}");
+        if (Displays.Primary.Scale > 1.4)
+        {
+            Native.SetForegroundWindow(window);
+            Icons24();
+            SystemStatus.Laptop = true;
+            Music.Example = new("고양이의 낮잠", "창가의 밴드", true, true, true, Cover());
+            Wait(4);
+            press();
+            Wait(1.5);
+            SetCursorPos(300, 900);
+            Wait(0.5);
+            var panel = kitty.MainDock.TopBar.Panel;
+            Check(panel.Open && Math.Abs(panel.Body.W - ControlPanel.Wide) < 1, $"the control center opens on a fine screen, {panel.Body}");
+            Screen("80-fine-controls");
+            Key(0x1B);
+            Wait(0.6);
+            WinD();
+            Screen("80-fine-desktop");
+            WinD();
+            SystemStatus.Laptop = false;
+        }
+        else Say("  not checked: the screen of this machine cannot be finer");
+        Magnify(magnification, 0, 0, 1);
+        ChangeDisplaySettingsW(0, 0);
+        Wait(10, () => { kitty.CheckDisplays(); return Displays.Primary.Scale < 1.1; });
+        Wait(3);
+        Native.SetForegroundWindow(window);
     }
 
     /// <summary>A picture for the example of a song.</summary>

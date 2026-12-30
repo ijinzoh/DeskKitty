@@ -10,6 +10,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeskKitty.Core;
 
@@ -27,6 +29,8 @@ internal sealed class ControlPanel : Tile
     /// <summary>The sizes of the Control Center of macOS, measured on a Mac.</summary>
     public const double Wide = 292;
     private const double Gap = 12, Inside = 14, High = 64, Half = (Wide - Gap) / 2, Button = 26, Weeks = 78, Week = 28, Round = 24, Shade = Bubble.Shade;
+    /// <summary>How far the soft background reaches beyond the cards.</summary>
+    private const double Far = 56;
     private const int Blue = 0x007aff;
 
     private readonly WidgetWindow window;
@@ -38,6 +42,8 @@ internal sealed class ControlPanel : Tile
     private List<(Card Card, Rect Area)> cards = [];
     private DisplayInfo screen = Displays.Primary;
     private Scenery? behind;
+    /// <summary>As on a Mac everything behind the cards is out of focus, and it fades out around them.</summary>
+    private (BitmapSource Picture, Rect Place)? haze;
     private double? brightness, volume;
     private Card? held;
     private int hover = -1, turn;
@@ -252,7 +258,7 @@ internal sealed class ControlPanel : Tile
     private void Gone()
     {
         window.SetVisible(false);
-        behind = null;
+        (behind, haze) = (null, null);
         panes.Clear();
     }
 
@@ -274,16 +280,18 @@ internal sealed class ControlPanel : Tile
         if (Native.GetForegroundWindow() is not 0 and var now && now != front) { Close(); return; }
         if ((Native.GetAsyncKeyState(1) & 0x8000) == 0 && (Native.GetAsyncKeyState(2) & 0x8000) == 0 || held is not null) return;
         var at = Displays.Cursor(out _);
-        var body = new Box(window.Frame.X + Shade, window.Frame.Y, window.Frame.W - 2 * Shade, window.Frame.H - Shade);
-        if (!body.Contains(at) && at.Y > top - 8) Close();
+        if (!Body.Contains(at) && at.Y > top - 8) Close();
     }
+
+    /// <summary>The cards alone, on the screen.</summary>
+    public Box Body { get; private set; }
 
     // Look
 
     private void Arrange()
     {
         var next = new List<(Card, Rect)>();
-        double x = Shade, y = Shade;
+        double x = Far, y = Shade;
         void Add(Card card)
         {
             next.Add((card, new(x, y, Wide, High)));
@@ -356,7 +364,8 @@ internal sealed class ControlPanel : Tile
         }
         y -= Gap;
         cards = next;
-        var frame = new Box(Math.Min(left, screen.Frame.Right - 16 - Wide) - Shade, top - Shade, Wide + 2 * Shade, y + Shade);
+        Body = new(Math.Min(left, screen.Frame.Right - 16 - Wide), top, Wide, y - Shade);
+        var frame = new Box(Body.X - Far, top - Shade, Far + Wide + Math.Min(Far, screen.Frame.Right - Body.Right), Body.H + Shade + Far);
         // A card that comes later is on a part of the screen that was not read before.
         if (!window.IsVisible || frame != window.Frame)
         {
@@ -369,11 +378,38 @@ internal sealed class ControlPanel : Tile
             var shot = Shot.Take(screen, frame);
             if (hidden) window.SetVisible(true);
             window.Place(frame);
-            behind = shot?.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, 7 * screen.Scale);
+            var soft = shot?.Soft(6 * screen.Scale);
+            haze = soft is null ? null : Fade(soft);
+            behind = soft?.Behind(soft.X, soft.Y, soft.W * 2, soft.H * 2, 5 * screen.Scale);
             look = GlassLook.Panel(behind is null ? 1 : behind.Brightest());
         }
         AutomationProperties.SetHelpText(this, string.Join(", ", cards.Select(c => Title(c.Card) + " " + Detail(c.Card))));
         InvalidateVisual();
+    }
+
+    private (BitmapSource, Rect) Fade(Shot soft)
+    {
+        var (bx, by, bw, bh) = screen.ToPixels(Body);
+        var (wx, wy, _, _) = screen.ToPixels(window.Frame);
+        double far = Far * screen.Scale, up = 14 * screen.Scale;
+        var bits = new byte[soft.Bits.Length];
+        for (var row = 0; row < soft.H; row++)
+        {
+            double y = soft.Y + 2 * row + 1, v = Math.Max((by - y) / up, (y - by - bh) / far);
+            for (var column = 0; column < soft.W; column++)
+            {
+                double x = soft.X + 2 * column + 1, u = Math.Max(bx - x, x - bx - bw) / far;
+                var away = Math.Clamp(Math.Sqrt(Math.Max(0, u) * Math.Max(0, u) + Math.Max(0, v) * Math.Max(0, v)), 0, 1);
+                var there = 1 - away * away * (3 - 2 * away);
+                var o = (row * soft.W + column) * 4;
+                for (var c = 0; c < 3; c++) bits[o + c] = (byte)(soft.Bits[o + c] * there + 0.5);
+                bits[o + 3] = (byte)(255 * there + 0.5);
+            }
+        }
+        var picture = BitmapSource.Create(soft.W, soft.H, 96, 96, PixelFormats.Pbgra32, null, bits, soft.W * 4);
+        picture.Freeze();
+        var k = screen.Scale;
+        return (picture, new((soft.X - wx) / k, (soft.Y - wy) / k, soft.W * 2 / k, soft.H * 2 / k));
     }
 
     private string Title(Card card) => card switch
@@ -459,6 +495,7 @@ internal sealed class ControlPanel : Tile
     protected override void OnRender(DrawingContext g)
     {
         var (x, y, _, _) = screen.ToPixels(window.Frame);
+        if (haze is { } around) g.DrawImage(around.Picture, around.Place);
         for (var i = 0; i < cards.Count; i++)
         {
             var (card, r) = cards[i];
@@ -468,7 +505,16 @@ internal sealed class ControlPanel : Tile
             if (Lit(card) && r.Width == High) g.Pill(r, round, Paint.Brush(Paint.White, i == hover ? 1 : 0.92));
             else if (i == hover && Usable(card)) g.Pill(r, round, Paint.Brush(Paint.White, 0.1));
         }
-        OnGlass(Write);
+        OnGlass(Write, Soft);
+    }
+
+    /// <summary>Hardly to be seen. A stronger one makes small letters look smeared.</summary>
+    private static readonly Effect Soft = Lifted();
+    private static Effect Lifted()
+    {
+        var shadow = new DropShadowEffect { BlurRadius = 9, ShadowDepth = 0, Opacity = 0.22, Color = Colors.Black };
+        shadow.Freeze();
+        return shadow;
     }
 
     protected override void Write(DrawingContext g)

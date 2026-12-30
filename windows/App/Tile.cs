@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -41,9 +42,11 @@ internal abstract class Tile : FrameworkElement
 
     /// <summary>Draws above the glass, with the soft shadow that keeps white text readable on a bright wallpaper.</summary>
     /// <param name="lifted">Without the shadow for dark text, which it would only blur.</param>
-    protected void OnGlass(Action<DrawingContext> write, bool lifted = true)
+    protected void OnGlass(Action<DrawingContext> write, bool lifted = true) => OnGlass(write, lifted ? Ground.Lift : null);
+
+    protected void OnGlass(Action<DrawingContext> write, Effect? shadow)
     {
-        ink.Effect = lifted ? Ground.Lift : null;
+        ink.Effect = shadow;
         using var g = ink.RenderOpen();
         write(g);
     }

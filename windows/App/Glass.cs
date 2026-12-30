@@ -77,6 +77,9 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
             Array.Copy(other.Bits, (y * other.W + from) * 4, Bits, ((y + dy) * W + from + dx) * 4, (to - from) * 4);
     }
 
+    /// <summary>The same out of focus.</summary>
+    public Shot Soft(double blur) => this with { Bits = Scenery.From(Bits, W, H, X, Y, 0.5, blur).Soft };
+
     /// <summary>What is behind an area in pixels of the screen. Clear glass needs no blur.</summary>
     public Scenery Behind(double x, double y, double w, double h, double blur)
     {
