@@ -113,6 +113,7 @@ internal sealed class HiddenGlass : Tile
             window.Place(frame);
             behind = shot?.Behind(shot.X, shot.Y, shot.W * 2, shot.H * 2, 3 * scale);
             look = GlassLook.Panel(behind is null ? 1 : behind.Brightest());
+            if (Contrast.On) look = look.Firmer(behind?.Peak(behind.X, behind.Y, behind.W / behind.K, behind.H / behind.K, 12 * scale) ?? 1);
             if (on && ready) window.SetVisible(true);
         }
         InvalidateVisual();

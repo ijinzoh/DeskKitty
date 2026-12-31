@@ -788,6 +788,19 @@ internal static class Program
         // Clear glass is only darkened where white text needs it.
         Require(GlassLook.Cover(0.3, 1) == 0.08 && GlassLook.Cover(1, 1) is > 0.33 and <= 0.36 && GlassLook.Cover(1, 1.6) < 0.7);
         Require(new[] { 0, 0.2, 0.3, 0.5, 0.75 }.All(v => GlassLook.Panel(v).White == 0.41) && new[] { 0.7, 0.8, 0.9, 1 }.All(v => GlassLook.Panel(v).Seen(v) < 0.61));
+        // With a contrast theme, white text reaches 4.5 : 1 on every place that is large enough to see.
+        static double Contrast(double v) => 1.05 / (Math.Pow((v + 0.055) / 1.055, 2.4) + 0.05);
+        for (var v = 0.05; v <= 1; v += 0.05)
+        {
+            Require(Contrast(v * (1 - GlassLook.FirmCover(v))) >= 4.5 || v < 0.1);
+            Require(Contrast(GlassLook.Panel(v).Firmer(v).Seen(v)) >= 4.5 && GlassLook.Panel(v).Firmer(v).White >= GlassLook.Panel(v).White);
+        }
+        Require(GlassLook.FirmCover(0.3) == 0 && GlassLook.Panel(0.3).Firmer(0.3) == GlassLook.Panel(0.3));
+        var spots = new byte[w * h * 4];
+        foreach (var (x, y, side) in new[] { (40, 40, 1), (200, 100, 30) })
+            for (var i = 0; i < side * side; i++) spots.AsSpan(((y + i / side) * w + x + i % side) * 4, 3).Fill(255);
+        var night = new Scenery(spots, spots, w, h, 100, 0, 1);
+        Require(night.Peak(100, 0, 300, 200, 12) > 0.99 && night.Peak(100, 0, 150, 90, 12) < 0.01 && night.Peak(5000, 5000, 10, 10, 12) == 0);
         var card = Liquid.Draw(new(green, green, w, h, 0, 0, 1), w, h, 0, 0, 1, new(50, 40, 200, 100), 20, null, 9, GlassLook.Card);
         Require(card[(90 * w + 150) * 4 + 1] == 0 && Math.Abs(card[(90 * w + 150) * 4 + 3] - 20) <= 1 && card[(90 * w + 55) * 4 + 3] == 255);
         // The parts of a bar fit together.

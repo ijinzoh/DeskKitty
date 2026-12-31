@@ -415,6 +415,7 @@ internal sealed class ControlPanel : Tile
             haze = soft is null ? null : Fade(soft);
             behind = soft?.Behind(soft.X, soft.Y, soft.W * 2, soft.H * 2, 2 * screen.Scale);
             look = GlassLook.Panel(behind is null ? 1 : behind.Brightest());
+            if (Contrast.On) look = look.Firmer(behind?.Peak(behind.X, behind.Y, behind.W / behind.K, behind.H / behind.K, 12 * screen.Scale) ?? 1);
         }
         AutomationProperties.SetHelpText(this, string.Join(", ", cards.Select(c => Title(c.Card) + " " + Detail(c.Card))));
         InvalidateVisual();

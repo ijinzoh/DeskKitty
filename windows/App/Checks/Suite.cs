@@ -275,6 +275,7 @@ internal static class Suite
         Wallpaper("white-wallpaper", g => g.DrawRectangle(Brushes.White, null, new(0, 0, 1600, 900)));
         foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.67, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
         Screen("02-glass-white");
+        WithContrast(keys.Select(k => GlassOf(kitty, k)).ToList(), Rest);
         Wallpaper("colorful-wallpaper", g =>
         {
             g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x17, 0x3a, 0x5e), Color.FromRgb(0xd9, 0x8f, 0x6a), 35), null, new(0, 0, 1600, 900));
@@ -311,6 +312,35 @@ internal static class Suite
         Wait(12, () => Walls.Version != last);
         Rest();
         Check(keys.All(k => GlassOf(kitty, k).Liquid), "glass with the first wallpaper again");
+    }
+
+    /// <summary>The real switch of Windows, without the colors of a theme, which would also take the wallpaper away.</summary>
+    private static void WithContrast(List<Ground> cards, Action rest)
+    {
+        const uint get = 0x42, set = 0x43, tell = 2;
+        const int on = 1, onlySwitch = 0x1000;
+        var info = new Native.HIGHCONTRAST { Size = Marshal.SizeOf<Native.HIGHCONTRAST>() };
+        Check(Native.HighContrast(get, info.Size, ref info, 0) && (info.Flags & on) == 0 && !Contrast.On, "no contrast theme at first");
+        var first = info.Flags;
+        var usual = cards.Select(c => Brightness(c.Picture!)).ToList();
+        void Switch(bool to)
+        {
+            info.Flags = (to ? first | on : first & ~on) | onlySwitch;
+            Check(Native.HighContrast(set, info.Size, ref info, tell), $"the contrast setting can be changed, error {Marshal.GetLastWin32Error()}");
+            Wait(8, () => Contrast.On == to);
+            Check(Contrast.On == to, $"the contrast setting is noticed: {to}");
+            rest();
+        }
+        try
+        {
+            Switch(true);
+            var firm = cards.Select(c => Brightness(c.Picture!)).ToList();
+            Say($"  white behind the cards: {usual.Max():0.00} as usual, {firm.Max():0.00} with a contrast theme");
+            Check(firm.All(v => v <= 0.465), "white text is easy to read with a contrast theme");
+            Screen("02-glass-contrast");
+        }
+        finally { Switch(false); }
+        Check(cards.Select(c => Brightness(c.Picture!)).SequenceEqual(usual), "the glass is as before without it");
     }
 
     // Order

@@ -19,6 +19,10 @@ internal static partial class Native
     public struct POINT { public int X, Y; }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct HIGHCONTRAST { public int Size, Flags; public nint Scheme; }
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool HighContrast(uint action, int size, ref HIGHCONTRAST info, uint flags);
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct WINDOWPOS { public nint hwnd, after; public int x, y, cx, cy; public uint flags; }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

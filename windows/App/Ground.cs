@@ -306,7 +306,10 @@ internal sealed class Ground
         return (screen, new(x + inside.X * screen.Scale, y + inside.Y * screen.Scale));
     }
 
-    private object Key((DisplayInfo Screen, Point Origin) place, Rect card) => (Walls.Version, place.Screen, place.Origin, card, opacity, Behind);
+    private object Key((DisplayInfo Screen, Point Origin) place, Rect card) => (Walls.Version, place.Screen, place.Origin, card, opacity, Behind, Firm);
+
+    /// <summary>The side Dock has only icons, and no text that must be read.</summary>
+    private bool Firm => Contrast.On && Behind is null;
 
     /// <param name="opacity">How much of the wallpaper is covered, as the user can choose for the clock.</param>
     public void Draw(DrawingContext g, Rect card, double round = Round, double opacity = 0.62)
@@ -317,15 +320,16 @@ internal sealed class Ground
 #if DESKKITTY_TESTS
         if (Stage is { } stage)
         {
-            g.DrawImage(Make(stage.Behind, stage.Scale, stage.Origin, card, round, opacity), card);
+            g.DrawImage(Make(stage.Behind, stage.Scale, stage.Origin, card, round, opacity, Firm), card);
             return;
         }
 #endif
+        var plain = Firm ? Math.Max(opacity, 0.8) : opacity;
         // An example in a list of widgets has no wallpaper behind it. A large terminal covers other windows.
         if (opacity > 0.9 || Place() is not { } place)
         {
             (made, image) = (null, null);
-            g.Card(card, round, opacity);
+            g.Card(card, round, plain);
             return;
         }
         var key = Key(place, card);
@@ -334,22 +338,25 @@ internal sealed class Ground
 #if DESKKITTY_TESTS
             var from = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-            image = Make(behind, place.Screen.Scale, place.Origin, card, round, opacity);
+            image = Make(behind, place.Screen.Scale, place.Origin, card, round, opacity, Firm);
             made = key;
 #if DESKKITTY_TESTS
             Times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
 #endif
         }
-        if (image is null) g.Card(card, round, opacity);
+        if (image is null) g.Card(card, round, plain);
         else g.DrawImage(image, card);
     }
 
     /// <summary>The same glass as that of the Mac widgets, and as dark as there.</summary>
-    public static BitmapSource Make(Scenery behind, double scale, Point origin, Rect card, double round, double opacity)
+    /// <param name="firm">Dark enough for white text at its brightest place too.</param>
+    public static BitmapSource Make(Scenery behind, double scale, Point origin, Rect card, double round, double opacity, bool firm = false)
     {
         double x = Math.Round(origin.X + card.X * scale), y = Math.Round(origin.Y + card.Y * scale);
         int w = Math.Max(1, (int)Math.Round(card.Width * scale)), h = Math.Max(1, (int)Math.Round(card.Height * scale));
-        var look = GlassLook.Card with { White = GlassLook.Cover(Light(behind, x, y, w, h), opacity / 0.62) };
+        var black = GlassLook.Cover(Light(behind, x, y, w, h), opacity / 0.62);
+        if (firm) black = Math.Max(black, GlassLook.FirmCover(behind.Peak(x, y, w, h, 12 * scale)));
+        var look = GlassLook.Card with { White = black };
         var bits = Core.Liquid.Draw(behind, w, h, x, y, scale, new(0, 0, w / scale, h / scale), round, null, 0, look);
         var image = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, bits, w * 4);
         image.Freeze();

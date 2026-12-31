@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 
@@ -27,6 +28,30 @@ internal static class Appearance
             const uint settings = 0x1A, orNothing = 2;
             Task.Run(() => Native.SendMessageTimeoutW(0xFFFF, settings, 0, "ImmersiveColorSet", orNothing, 200, out _));
         }
+    }
+}
+
+/// <summary>
+/// Whether a contrast theme of Windows is on, in the settings under accessibility. Read once and again when Windows
+/// tells that a setting is another one, because widgets ask for it whenever they are drawn.
+/// </summary>
+internal static class Contrast
+{
+    public static bool On { get; private set; } = Read();
+
+    private static bool Read()
+    {
+        const uint get = 0x42;
+        const int on = 1;
+        var info = new Native.HIGHCONTRAST { Size = Marshal.SizeOf<Native.HIGHCONTRAST>() };
+        return Native.HighContrast(get, info.Size, ref info, 0) && (info.Flags & on) != 0;
+    }
+
+    /// <returns>Whether it is different now.</returns>
+    public static bool Look()
+    {
+        var before = On;
+        return (On = Read()) != before;
     }
 }
 

@@ -160,6 +160,7 @@ internal sealed partial class Kitty
     private void PreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => Later(() =>
     {
         tray?.Recolor();
+        if (Contrast.Look()) Walls.Moved();
         wallDue = default;
         settle.Start();
     });

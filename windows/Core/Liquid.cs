@@ -20,6 +20,29 @@ public sealed record Scenery(byte[] Clear, byte[] Soft, int W, int H, double X, 
         while (value > 0 && (left -= counts[value]) > 0) value--;
         return value / 255.0;
     }
+
+    /// <summary>
+    /// The brightest place of an area in pixels of the screen, from 0 to 1. A place is about <paramref name="size"/>
+    /// pixels wide, so that a single bright pixel does not count.
+    /// </summary>
+    public double Peak(double x, double y, double w, double h, double size)
+    {
+        int left = Math.Clamp((int)((x - X) * K), 0, W - 1), right = Math.Clamp((int)((x + w - X) * K), left + 1, W);
+        int top = Math.Clamp((int)((y - Y) * K), 0, H - 1), bottom = Math.Clamp((int)((y + h - Y) * K), top + 1, H);
+        int across = Math.Max(1, (int)Math.Round((right - left) / (size * K))), down = Math.Max(1, (int)Math.Round((bottom - top) / (size * K)));
+        double peak = 0;
+        for (var j = 0; j < down; j++)
+            for (var i = 0; i < across; i++)
+            {
+                int x0 = left + (right - left) * i / across, x1 = Math.Max(x0 + 1, left + (right - left) * (i + 1) / across);
+                int y0 = top + (bottom - top) * j / down, y1 = Math.Max(y0 + 1, top + (bottom - top) * (j + 1) / down);
+                long sum = 0;
+                for (var row = y0; row < y1; row++)
+                    for (var o = (row * W + x0) * 4; o < (row * W + x1) * 4; o += 4) sum += 114 * Soft[o] + 587 * Soft[o + 1] + 299 * Soft[o + 2];
+                peak = Math.Max(peak, sum / (255000.0 * (x1 - x0) * (y1 - y0)));
+            }
+        return peak;
+    }
 }
 
 /// <param name="Edge">How far from the edge the glass is curved, in units.</param>
@@ -54,6 +77,16 @@ public sealed record GlassLook(double Edge, double Bend, double White, double Co
     public static GlassLook Panel(double light) =>
         new(11, 44, Math.Clamp((light - 0.6) / Math.Max(0.01, light - Dusk / 255), 0.41, 0.6), 1.5, 0.05, 0.76, 0, 0, Dusk, 0, 0.5, 0.36);
     private const double Dusk = 83;
+
+    /// <summary>
+    /// White text reaches a contrast of 4.5 : 1 on glass that is not brighter than this. It counts for those who
+    /// have switched on a contrast theme of Windows.
+    /// </summary>
+    public const double Firm = 0.46;
+    /// <summary>How much black clear glass needs for that where the brightest place behind it is <paramref name="peak"/>.</summary>
+    public static double FirmCover(double peak) => Math.Max(0, 1 - Firm / Math.Max(0.01, peak));
+    /// <summary>The same glass for windows with enough of its gray for that.</summary>
+    public GlassLook Firmer(double peak) => peak <= Firm ? this : this with { White = Math.Max(White, (peak - Firm) / (peak - Tone / 255)) };
 
     /// <summary>
     /// For the widgets, like the clear glass of macOS: nothing is blurred, the edge bends a little and has a fine
