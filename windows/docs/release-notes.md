@@ -1,6 +1,12 @@
-DeskKitty를 Windows에서 쓰는 서른여덟 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 서른아홉 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
+
+**∧를 눌러도 최대화한 창이 움직이지 않습니다.** Windows 11에서 상단 바의 **∧**를 누를 때마다 최대화한 창의 아래쪽이 잠깐 줄었다가 돌아오던 문제를 고쳤습니다.
+
+- Windows를 켠 직후에는 **∧**를 처음 누를 때 한 번 움직일 수 있습니다. 그다음부터는 움직이지 않습니다.
+
+## 미리보기 38에서 바뀐 점
 
 **창을 최대화하면 Dock이 내려갑니다.** 전에는 최대화한 창이 Dock 바로 위에서 끝났습니다. 이제 화면 맨 아래까지 차고, 포인터를 맨 아래에 대면 Dock이 올라옵니다. 업데이트하면 저절로 켜집니다.
 
