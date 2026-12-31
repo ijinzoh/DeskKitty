@@ -1,4 +1,4 @@
-DeskKitty를 Windows에서 쓰는 서른아홉 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
+DeskKitty를 Windows에서 쓰는 마흔 번째 미리보기 버전입니다. **Windows 11, 64비트**용입니다. 맥 버전은 [최신 릴리스](https://github.com/ijinzoh/DeskKitty/releases/latest)에 있습니다.
 
 ## 바뀐 점
 

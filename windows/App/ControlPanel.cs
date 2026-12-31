@@ -134,7 +134,7 @@ internal sealed class ControlPanel : Tile
             window.SetVisible(true);
             window.Raise();
             Move(true);
-            Clicked(); // The click that opened it.
+            Pressed(); // The click that opened it.
             watch.Start();
         }
         if (known.IsCompleted) return;
@@ -294,7 +294,7 @@ internal sealed class ControlPanel : Tile
             tip.PlacementRectangle = cards[hover].Area;
             tip.IsOpen = true;
         }
-        var clicked = Clicked();
+        var clicked = Pressed();
         // A click beside it or another window in front closes it. The bar itself decides about its own clicks.
         if (Native.GetForegroundWindow() is not 0 and var now && now != front) { Close(); return; }
         if (!clicked || held is not null) return;
@@ -305,7 +305,7 @@ internal sealed class ControlPanel : Tile
     private int clicks;
 
     /// <summary>Whether a button of the mouse was pressed since the last time.</summary>
-    private bool Clicked()
+    private bool Pressed()
     {
         Native.Pressing(1);
         Native.Pressing(2);
