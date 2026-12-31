@@ -77,20 +77,21 @@ final class Wallpaper {
     }
 
     /// From 0 to 1, or nil when the picture is not known.
-    static func light(_ area: R) -> CGFloat? {
+    static func light(_ area: R, peak: Bool = false) -> CGFloat? {
         #if DESKKITTY_TESTS
-            if let shown { return light(shown.copy, area, on: shown.place) }
+            if let shown { return light(shown.copy, area, on: shown.place, peak: peak) }
         #endif
         let middle = P(x: area.midX, y: area.midY)
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(middle) }),
             let id = number(screen),
             let copy = copies[id]?.copy
         else { return nil }
-        return light(copy, area, on: screen.frame)
+        return light(copy, area, on: screen.frame, peak: peak)
     }
 
     /// The brighter part of an area counts, because the text can be anywhere on it. The picture fills the screen.
-    static func light(_ copy: Copy, _ area: R, on screen: R) -> CGFloat? {
+    /// - Parameter peak: Take the brightest spot instead.
+    static func light(_ copy: Copy, _ area: R, on screen: R, peak: Bool = false) -> CGFloat? {
         let (w, h) = (CGFloat(copy.width), CGFloat(copy.height))
         let k = max(screen.width / w, screen.height / h)
         let left = (area.minX - screen.midX) / k + w / 2
@@ -101,7 +102,7 @@ final class Wallpaper {
         for y in rows { for x in columns { all.append(copy.gray[y * copy.width + x]) } }
         guard !all.isEmpty else { return nil }
         all.sort()
-        return CGFloat(all[all.count * 4 / 5]) / 255
+        return CGFloat(all[peak ? all.count - 1 : all.count * 4 / 5]) / 255
     }
 
     /// At least one cell, and none outside the picture.

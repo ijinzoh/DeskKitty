@@ -223,6 +223,27 @@ extension DeskApp {
     }
 }
 
+/// A card follows the setting at once and goes back to what it was.
+private func checkContrast() {
+    defer { CardGlass.askedContrast = nil }
+    let window = NSWindow(
+        contentRect: R(x: 0, y: 0, width: 200, height: 100), styleMask: .borderless, backing: .buffered,
+        defer: true)
+    window.isReleasedWhenClosed = false
+    let card = CardGlass()
+    CardGlass.askedContrast = false
+    window.contentView!.addSubview(card)
+    card.shape(R(x: 0, y: 0, width: 200, height: 100))
+    let usual = card.density
+    for (asked, firm) in [(true, true), (false, false)] {
+        CardGlass.askedContrast = asked
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: NSWorkspace.shared)
+        precondition(firm ? card.density > usual : card.density == usual)
+    }
+    print("PASS increased contrast", usual)
+}
+
 /// The account in the title of the graph never runs into the count beside it.
 func testGardenHead() {
     precondition(GardenHead("", caption: "12 contributions", short: "12 today", width: 268).name == "GitHub")
@@ -259,5 +280,15 @@ func testWallpaperLight() {
     precondition(Wallpaper.light(copy, R(x: 5000, y: -5000, width: 0, height: 0), on: screen) == 1)
     precondition(CardGlass.cover(0.3, 0.57) == 0.08 && CardGlass.cover(1, 0.57) > 0.33)
     precondition(CardGlass.cover(nil, 0.57) == 0.2 && CardGlass.cover(1, 1) <= 0.75)
+    // A small bright spot only counts for those who asked macOS for more contrast.
+    let spot = R(x: 420, y: 20, width: 170, height: 100)
+    precondition(Wallpaper.light(copy, spot, on: screen) == 0)
+    precondition(Wallpaper.light(copy, spot, on: screen, peak: true) == 1)
+    for light in stride(from: 0.1, through: 1.0, by: 0.1) {
+        let left = pow((light * (1 - CardGlass.firmCover(light)) + 0.055) / 1.055, 2.4)
+        precondition(1.05 / (left + 0.05) >= 4.5)
+    }
+    precondition(CardGlass.firmCover(nil) == CardGlass.firmCover(1) && CardGlass.firmCover(0.3) == 0)
+    checkContrast()
     print("PASS brightness of the wallpaper")
 }

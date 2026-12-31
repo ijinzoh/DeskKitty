@@ -42,10 +42,7 @@ final class CardGlass: NSView {
 
     /// The shade keeps white text readable on a bright wallpaper.
     var strength: CGFloat = 0.57 {
-        didSet {
-            blur?.alphaValue = strength
-            tint()
-        }
+        didSet { tint() }
     }
     /// Whether the card lies on the wallpaper, and not on other windows.
     var grounded = true
@@ -56,12 +53,33 @@ final class CardGlass: NSView {
         return min(0.75, need * strength / 0.57)
     }
 
+    #if DESKKITTY_TESTS
+        /// Stands in for the setting of the Mac, which the checks must not change.
+        static var askedContrast: Bool?
+        var density: CGFloat { blur?.alphaValue ?? shade.layer?.backgroundColor?.alpha ?? 0 }
+    #endif
+    /// Whether "Increase contrast" is on in the accessibility settings of macOS.
+    static var contrast: Bool {
+        #if DESKKITTY_TESTS
+            if let askedContrast { return askedContrast }
+        #endif
+        return NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    }
+
+    /// With increased contrast, white text reaches 4.5 : 1 even on the brightest spot of the card. A wallpaper
+    /// that is not known counts as white.
+    static func firmCover(_ peak: CGFloat?) -> CGFloat { max(0, 1 - 0.46 / max(0.01, peak ?? 1)) }
+
     private func tint() {
         var alpha = strength * 0.5
+        let area = window.map { $0.convertToScreen(convert(clip.frame, to: nil)) }
         if Self.sharp {
-            let area = window.map { $0.convertToScreen(convert(clip.frame, to: nil)) }
-            alpha = grounded ? Self.cover(area.flatMap(Wallpaper.light), strength) : 0.17
+            alpha = grounded ? Self.cover(area.flatMap { Wallpaper.light($0) }, strength) : 0.17
         }
+        if Self.contrast, grounded {
+            alpha = max(alpha, Self.firmCover(area.flatMap { Wallpaper.light($0, peak: true) }))
+        }
+        blur?.alphaValue = Self.contrast ? 1 : strength
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         shade.layer?.backgroundColor = color(0x000000, alpha).cgColor
@@ -72,6 +90,13 @@ final class CardGlass: NSView {
         super.viewDidMoveToWindow()
         let center = NotificationCenter.default
         center.removeObserver(self)
+        let system = NSWorkspace.shared.notificationCenter
+        system.removeObserver(self)
+        if window != nil {
+            system.addObserver(
+                self, selector: #selector(moved),
+                name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        }
         guard Self.sharp, grounded, let window else { return }
         center.addObserver(
             self, selector: #selector(moved), name: NSWindow.didMoveNotification, object: window)

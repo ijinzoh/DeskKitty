@@ -297,6 +297,13 @@ https://github.com/ijinzoh/DeskKitty/blob/main/docs/EASY-INSTALL.md
 </details>
 
 <details>
+<summary><strong>배경이 밝아서 글자가 잘 보이지 않습니다 (Mac)</strong></summary>
+
+**시스템 설정 → 손쉬운 사용 → 디스플레이**에서 **대비 증가**를 켭니다. 배경이 밝은 곳의 위젯만 더 어두워져 흰 글자가 또렷해집니다. 켜거나 끄면 바로 반영되며, 다른 앱의 화면에도 함께 적용되는 macOS 설정입니다.
+
+</details>
+
+<details>
 <summary><strong>바탕화면의 폴더 아이콘이 사라졌습니다 (Mac)</strong></summary>
 
 앱을 다시 열면 마지막으로 숨긴 폴더를 확인하고 현재 보관함 설정을 다시 적용합니다. 폴더를 다시 보이게 하려면 **위젯 관리 → 보관함 관리 → 원본 폴더 아이콘 복구**를 누르세요. 자동 숨김도 함께 꺼집니다.
