@@ -9,7 +9,7 @@ Windows 화면이고 내용은 예시입니다. Mac에서도 같은 위젯을 �
 | 내 컴퓨터 | 받기 | 필요한 환경 |
 | --- | --- | --- |
 | Mac | [**Mac용 받기**](https://github.com/ijinzoh/DeskKitty/releases/latest/download/DeskKitty.zip) | Apple Silicon(M1 이후), macOS 14 이상 |
-| Windows | [**Windows용 받기**](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.36/DeskKitty-Windows-Setup.exe) (미리보기) | Windows 11, 64비트 권장. 프로그램 크기 1MB 미만 |
+| Windows | [**Windows용 받기**](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.37/DeskKitty-Windows-Setup.exe) (미리보기) | Windows 11, 64비트 권장. 프로그램 크기 1MB 미만 |
 
 **GitHub가 처음이라면 [쉬운 설치 가이드](docs/EASY-INSTALL.md)를 보세요.** 어디를 눌러야 하는지 하나씩 알려 드립니다. 터미널은 몰라도 괜찮습니다.
 
@@ -125,7 +125,7 @@ shasum -a 256 "$HOME/Downloads/DeskKitty.zip"
 
 ### Windows (미리보기)
 
-1. [DeskKitty-Windows-Setup.exe](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.36/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
+1. [DeskKitty-Windows-Setup.exe](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.37/DeskKitty-Windows-Setup.exe) 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
 2. 바탕 화면에 위젯이, 화면 아래에 Dock이, 맨 위에 상단 바가 나타나면 성공입니다. **위젯을 우클릭**하면 메뉴가 열립니다.
 
 Dock과 상단 바는 작업 표시줄 대신 나옵니다. 작업 표시줄이 더 편하면 처음에 나오는 창에서 **작업 표시줄로 되돌리기**를 누르세요. 나중에는 <strong>위젯 관리 → Dock (작업 표시줄 대신)</strong>에서 바꿉니다.
@@ -150,7 +150,7 @@ Dock과 상단 바는 작업 표시줄 대신 나옵니다. 작업 표시줄이 
 <details>
 <summary><strong>설치하지 않고 쓰는 방법</strong></summary>
 
-[DeskKitty-Windows.zip](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.36/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
+[DeskKitty-Windows.zip](https://github.com/ijinzoh/DeskKitty/releases/download/v1.4.0-windows.37/DeskKitty-Windows.zip)의 압축을 풀고 `DeskKitty.exe`를 실행합니다.
 
 </details>
 
