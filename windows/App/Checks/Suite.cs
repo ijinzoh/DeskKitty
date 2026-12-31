@@ -1826,7 +1826,7 @@ internal static class Suite
         var d = Displays.Primary;
         Say($"  taskbar {before.State} -> {Taskbar.State}, work {before.Work} -> {d.Work}, dock {dock.Window.Frame}");
         Check(!TaskbarShown && Taskbar.Away && File.Exists(Store.At("taskbar.json")), "the taskbar is away and its state is noted");
-        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - MainDock.Drop * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "maximized windows end above the Dock");
+        Check(dock.Visible && Math.Abs(d.Work.Bottom - (d.Frame.Bottom - MainDock.Drop * dock.Scale)) <= 1 && Math.Abs(dock.Window.Frame.Bottom - d.Frame.Bottom) <= 1, "the widgets end above the Dock");
         Wait(5, () => !binShown || Icons == icons - 1);
         Check(DesktopBin.Hidden && Icons == (binShown ? icons - 1 : icons), $"the Recycle Bin is only in the Dock, {Icons} icons");
         var bin = names.Except(IconNames()).ToList();
@@ -2887,7 +2887,7 @@ internal static class Suite
             finally { other.KillAll(); }
             Wait(1);
         }
-        Shown("a maximized window", "$f.WindowState = 'Maximized'; ", false);
+        OverMaximized(dock);
         Shown("a game with the style of a title bar", "$f.Add_Shown({ $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds }); ", true);
         Shown("a game that is a pixel smaller", "$f.FormBorderStyle = 'None'; $f.Height -= 1; ", true);
 
@@ -2909,6 +2909,98 @@ internal static class Suite
         Screen("52-dock-store-full");
         if (ClassOf(store) == "ApplicationFrameWindow") Native.PostMessageW(store, 0x10, 0, 0);
         Wait(2);
+    }
+
+    /// <summary>A maximized window gets the whole height below the top bar, and the Dock comes when the pointer is at the bottom.</summary>
+    private static void OverMaximized(MainDock dock)
+    {
+        var topped = dock.TopBar.Window.IsVisible;
+        var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
+        void Rest() => SetCursorPos(x + w / 2, y + h / 2);
+        Rest();
+        using var other = Film("$f.FormBorderStyle = 'Sizable'; $f.Bounds = New-Object Drawing.Rectangle 200, 150, 700, 400; ");
+        try
+        {
+            var window = FilmWindow();
+            Native.SetForegroundWindow(window);
+            Wait(2);
+            if (Native.GetForegroundWindow() != window) { Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} is in front"); return; }
+            Check(dock.Visible, "the Dock stays with a small window");
+
+            Native.ShowWindow(window, 3);
+            Wait(3, () => !dock.Window.IsVisible);
+            Wait(0.5);
+            Native.GetWindowRect(window, out var r);
+            Say($"  maximized: {r.Left},{r.Top}-{r.Right},{r.Bottom} on {w} x {h}, widgets in {Displays.Primary.Work}");
+            Check(!dock.Window.IsVisible && dock.TopBar.Window.IsVisible == topped, "the Dock goes away for a maximized window and the top bar stays");
+            Check(r.Bottom >= y + h - 2, $"a maximized window reaches the lower edge, {r.Bottom}");
+            Check(!topped || r.Top >= y + 16, $"it begins below the top bar, {r.Top}");
+            Check(Displays.Primary.Work.Bottom < Displays.Primary.Frame.Bottom - 40, "the widgets still leave the place of the Dock free");
+            Screen("53-dock-maximized");
+
+            SetCursorPos(x + w / 2, y + h - 1);
+            Wait(1.2);
+            Check(dock.Visible, "the pointer at the lower edge brings it");
+            Screen("54-dock-over-maximized");
+            Native.GetWindowRect(window, out var under);
+            Check(under.Equals(r), "the window does not move for it");
+            Rest();
+            Wait(2, () => !dock.Window.IsVisible);
+            Check(!dock.Window.IsVisible, "it goes away again");
+
+            // The hidden icons need the taskbar for a moment.
+            var least = r.Bottom;
+            Taskbar.Lend(true, _ =>
+            {
+                Wait(0.6, () => { Native.GetWindowRect(window, out var now); least = Math.Min(least, now.Bottom); return false; });
+                return 0;
+            });
+            Wait(1);
+            Native.GetWindowRect(window, out var after);
+            Say($"  with the taskbar unfolded the window ended at {least} instead of {r.Bottom}, afterwards at {after.Bottom}");
+            Check(after.Equals(r), "the window is as large as before after the taskbar was used");
+
+            Native.SetForegroundWindow(window);
+            Native.Press(0x5B, 0x44); // Windows + D
+            Wait(3, () => dock.Visible);
+            Check(dock.Visible, "the Dock is there while the desktop is shown");
+            Native.Press(0x5B, 0x44);
+            Wait(3, () => !dock.Window.IsVisible);
+            Check(!dock.Window.IsVisible, "and away when the window is back");
+
+            Native.ShowWindow(window, 9);
+            Wait(3, () => dock.Visible);
+            Check(dock.Visible, "the Dock is back beside a window of the usual size");
+
+            Native.SetForegroundWindow(window);
+            Native.Press(0x5B, 0x25); // Windows + Left
+            Wait(1.5);
+            Native.GetWindowRect(window, out r);
+            Say($"  at the left side {Native.IsWindowArranged(window)}: {r.Left},{r.Top}-{r.Right},{r.Bottom}, Dock {dock.Window.IsVisible}");
+            if (Native.IsWindowArranged(window))
+            {
+                Wait(2, () => !dock.Window.IsVisible);
+                Check(!dock.Window.IsVisible, "the Dock goes away for a window in one half of the screen");
+            }
+            Key(0x1B); // The choice for the other half.
+
+            // As up to preview 37.
+            Settings.Now.DockYield = false;
+            dock.Apply();
+            Native.ShowWindow(window, 3);
+            Wait(3, () => dock.Visible);
+            Wait(1);
+            Native.GetWindowRect(window, out r);
+            Check(dock.Visible && r.Bottom < y + h - 40, $"without the option the Dock stays and the window ends above it, {r.Bottom}");
+        }
+        finally
+        {
+            other.KillAll();
+            Settings.Now.DockYield = true;
+            dock.Apply();
+        }
+        Wait(1);
+        Check(dock.Visible, "the Dock is there without the window");
     }
 
     /// <summary>The Dock at twice its size, also where a setup page covers the desktop.</summary>

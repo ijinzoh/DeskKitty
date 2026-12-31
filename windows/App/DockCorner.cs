@@ -46,16 +46,26 @@ internal sealed class DockCorner : Tile
     /// <summary>What the Dock leaves free for it.</summary>
     public double Room => Edge + Clock + Icons * Each + 18;
 
-    /// <summary><paramref name="center"/> is the middle of the Dock and <paramref name="floor"/> the lowest line. Over windows it needs a plate.</summary>
-    public void Place(DisplayInfo on, double floor, double center, bool overWindows)
+    /// <summary><paramref name="center"/> is the middle of the Dock and <paramref name="floor"/> the lowest line.</summary>
+    public void Place(DisplayInfo on, double floor, double center)
     {
         display = on;
         var all = on.Frame;
         window.Place(new(all.Right - Wide, floor - High, Wide, High));
         screen = new(all.X - all.Right + Wide, all.Y - floor + High, all.W, all.H);
         middle = High - (floor - center);
-        plate = overWindows;
         Update();
+    }
+
+    /// <summary>It has a background of its own while it can be over a window.</summary>
+    public bool OverWindows
+    {
+        set
+        {
+            if (plate == value) return;
+            plate = value;
+            Update();
+        }
     }
 
     /// <summary>The Dock comes and goes with <paramref name="open"/> from 0 to 1.</summary>

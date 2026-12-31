@@ -114,6 +114,8 @@ internal static partial class Native
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
     [DllImport("user32.dll")] public static extern bool IsZoomed(nint hwnd);
+    /// <summary>Whether Windows put the window at a side or in a corner of the screen. Not in the first versions of Windows 10.</summary>
+    [DllImport("user32.dll")] public static extern bool IsWindowArranged(nint hwnd);
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
 
     // Dock

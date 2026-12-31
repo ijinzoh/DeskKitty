@@ -12,6 +12,12 @@ internal static class Displays
     public static List<DisplayInfo> All { get; private set; } = [];
     public static DisplayInfo Primary => All[0];
 
+    /// <summary>
+    /// The height at the bottom of the main monitor that DeskKitty itself leaves to the Dock. Windows does not know
+    /// about it, so that a maximized window can use it while the widgets and menus still stay above the Dock.
+    /// </summary>
+    public static double Kept { get; set; }
+
     /// <summary>Returns true when a monitor, resolution, scale or taskbar area changed.</summary>
     public static bool Refresh()
     {
@@ -58,8 +64,14 @@ internal static class Displays
             var id = Native.EnumDisplayDevicesW(info.szDevice, 0, ref device, 1) && device.DeviceID.Length > 0
                 ? device.DeviceID : info.szDevice;
             var inside = panels.Contains(info.szDevice);
-            list.Add(((info.dwFlags & 1) != 0,
-                new(inside ? "internal" : id, Convert(info.rcMonitor), Convert(info.rcWork), scale, inside)));
+            var main = (info.dwFlags & 1) != 0;
+            var (frame, work) = (Convert(info.rcMonitor), Convert(info.rcWork));
+            if (main && Kept > 0)
+            {
+                var bottom = Math.Min(work.Bottom, frame.Bottom - Box.Round(Kept * scale) / scale);
+                work = new(work.X, work.Y, work.W, bottom - work.Y);
+            }
+            list.Add((main, new(inside ? "internal" : id, frame, work, scale, inside)));
             return true;
         }, 0);
         return DisplayInfo.Distinct([.. list.OrderByDescending(d => d.Primary).Select(d => d.Info)]);

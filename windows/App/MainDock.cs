@@ -201,6 +201,7 @@ internal sealed class MainDock
             window.SetVisible(false);
             corner.Show(0);
             strip.Release();
+            Displays.Kept = 0;
         }
         if (!bar)
         {
@@ -327,7 +328,8 @@ internal sealed class MainDock
 
     private double Reserve()
     {
-        if (!S.DockAutoHide) return strip.Hold(screen, Drop * scale);
+        Displays.Kept = Yields ? Drop * scale : 0;
+        if (!S.DockAutoHide && !Yields) return strip.Hold(screen, Drop * scale);
         strip.Release();
         return Taskbar.Away ? screen.Frame.Bottom : screen.Work.Bottom;
     }
@@ -347,7 +349,7 @@ internal sealed class MainDock
         window.Place(new(middle - w / 2, floor - h, w, h));
         var bar = new Rect(middle - total * scale / 2, floor - (Below + Tall) * scale, total * scale, Tall * scale);
         bright = DockArt.Bright(bar, new(screen.Frame.X, screen.Frame.Y, screen.Frame.W, screen.Frame.H));
-        corner.Place(screen, floor, floor - (Below + Tall / 2) * scale, S.DockAutoHide);
+        corner.Place(screen, floor, floor - (Below + Tall / 2) * scale);
         face.InvalidateVisual();
     }
 
@@ -359,7 +361,7 @@ internal sealed class MainDock
         if (animating) return;
         var now = DateTime.UtcNow;
         Native.GetCursorPos(out var p);
-        var still = p.X == seen.X && p.Y == seen.Y && open == (wanted ? 1 : 0) && swell == 0 && !touching && !(S.DockAutoHide && wanted)
+        var still = p.X == seen.X && p.Y == seen.Y && open == (wanted ? 1 : 0) && swell == 0 && !touching && !((S.DockAutoHide || Aside) && wanted)
             && !list.Open && !Asking && dragged is null && entered is null;
         // Nothing happens most of the time. Another application can still fill the screen.
         if (still && (now - judged).TotalSeconds < 0.25) return;
@@ -441,6 +443,7 @@ internal sealed class MainDock
         face.Hover = hover >= 0 && items[hover].Kind != Kind.Rule ? hover : -1;
         Aim(hover, now);
         if (open == 0 && !wanted) window.SetVisible(false);
+        corner.OverWindows = S.DockAutoHide || Aside;
         corner.Show(Clock ? open : 0);
         touching = over;
         if (at != followed) (followed, stirred) = (at, now);
@@ -543,7 +546,7 @@ internal sealed class MainDock
     {
         if (!running || Paused()) return false;
         if (busy && wanted) return true;
-        if (!S.DockAutoHide && !Covered) return true;
+        if (!S.DockAutoHide && !Aside && !Covered) return true;
         var full = Covered;
         if (full && !S.DockFullScreen) { entered = null; return false; }
         if (wanted)
@@ -563,6 +566,50 @@ internal sealed class MainDock
     }
 
     private bool Covered => Desk.Fills(Native.GetForegroundWindow(), screen);
+
+    /// <summary>The Dock keeps no place of its own and goes away for a window that needs it. With the taskbar both keep their places.</summary>
+    private static bool Yields => S.DockYield && !S.DockAutoHide && Replaces && Taskbar.Away;
+
+    private bool aside;
+    private DateTime weighed;
+
+    /// <summary>A maximized window, or one at a side of the screen, reaches down to the Dock.</summary>
+    private bool Aside
+    {
+        get
+        {
+            if (!Yields) return false;
+            if (DateTime.UtcNow is var now && (now - weighed).TotalSeconds >= 0.25) (weighed, aside) = (now, Reached());
+            return aside;
+        }
+    }
+
+    private bool Reached()
+    {
+        if (Reaches(Native.GetForegroundWindow())) return true;
+        // Also behind a smaller window, so that the Dock does not come and go with every dialog.
+        var low = items.SelectMany(i => i.Windows).Where(Reaches).ToList();
+        if (low.Count == 0) return false;
+        // "Show desktop" does not put them away, but raises the desktop above them.
+        var order = Desk.Order();
+        var desktop = order.IndexOf(Desk.Host);
+        return low.Exists(h => order.IndexOf(h) is >= 0 and var i && (desktop < 0 || i < desktop));
+    }
+
+    private bool Reaches(nint h)
+    {
+        if (h == 0 || !Native.IsWindowVisible(h) || Native.IsIconic(h) || !(Native.IsZoomed(h) || Arranged(h)) || !Native.GetWindowRect(h, out var r)) return false;
+        var half = (Total / 2 + Pad) * scale;
+        var (x, y, w, tall) = screen.ToPixels(new(window.Frame.MidX - half, floor - Drop * scale, 2 * half, Drop * scale));
+        // A window on a monitor below begins at the edge, one on a monitor beside it only touches this one.
+        return r.Left < x + w && r.Right > x && r.Top < y && r.Bottom >= y + tall - 2 && !Apps.Cloaked(h);
+    }
+
+    private static bool Arranged(nint h)
+    {
+        try { return Native.IsWindowArranged(h); }
+        catch (EntryPointNotFoundException) { return false; }
+    }
 
     /// <summary>The item at a horizontal position, with half of the gap on both sides.</summary>
     public int Hit(double x) => Array.FindIndex(Slots, s => x >= s.X - DockLayout.Gap / 2 && x < s.X + s.W + DockLayout.Gap / 2);
@@ -704,6 +751,7 @@ internal sealed class MainDock
         yield return Menus.Item("앱 구성을 처음으로 되돌리기", () => { standard = null; Keep(null); }, enabled: S.DockItems is not null);
         yield return Menus.Line();
         yield return Menus.Item("Dock 자동으로 숨기기", () => Set(() => S.DockAutoHide = !S.DockAutoHide), S.DockAutoHide);
+        yield return Menus.Item("창을 최대화하면 Dock 숨기기", () => Set(() => S.DockYield = !S.DockYield), S.DockYield, enabled: !S.DockAutoHide && !S.DockTaskbar);
         yield return Menus.Item("전체 화면에서도 Dock 열기", () => Set(() => S.DockFullScreen = !S.DockFullScreen), S.DockFullScreen);
         yield return Menus.Item("아이콘 확대 효과", () => Set(() => S.DockGrow = !S.DockGrow), S.DockGrow);
         yield return Menus.Item("다운로드 폴더 보이기", () => Set(() => S.DockDownloads = !S.DockDownloads), S.DockDownloads);
