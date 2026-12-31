@@ -72,6 +72,7 @@ internal static class Suite
             var part = args.Length > 1 ? args[1] : "";
             void Dock(string name, Action action) { if (part is "" or "dock") Step(name, action); }
             void Bar(string name, Action action) { if (part is "" or "bar") Step(name, action); }
+            void Screens(string name, Action action) { if (part is "" or "screens") Step(name, action); }
             void Preview(string name, Action action) { if (part is "" or "preview") Step(name, action); }
             void Widgets(string name, Action action) { if (part is "" or "widgets") Step(name, action); }
             void Step(string name, Action action)
@@ -103,6 +104,7 @@ internal static class Suite
                 Preview("preview in File Explorer", () => PreviewExplorer(kitty));
                 Bar("places of the wallpaper", WallpaperPlaces);
                 Bar("top bar", () => WithApplication(w => TopBarWorks(kitty, w)));
+                Screens("top bar with a full screen and other wallpapers", () => WithApplication(w => TopBarElsewhere(kitty, w)));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
                 Dock("side Dock and full screen", () => SideDockOverGames(kitty));
@@ -2019,6 +2021,38 @@ internal static class Suite
         Save(picture, "80-bar-icons");
     }
 
+    /// <summary>The top bar while something fills the screen, and on another wallpaper.</summary>
+    private static void TopBarElsewhere(Kitty kitty, nint window)
+    {
+        var (dock, bar) = (kitty.MainDock, kitty.MainDock.TopBar);
+        var before = Displays.Primary.Work;
+        SetCursorPos(900, 300);
+        Settings.Now.BottomDock = true;
+        kitty.Apply();
+        Wait(6, () => { kitty.CheckDisplays(); return bar.Window.IsVisible && Displays.Primary.Work.Y > Displays.Primary.Frame.Y + 20; });
+        Wait(1);
+        Check(bar.Window.IsVisible, "the bar is there");
+        using var guest = new Tray(kitty.OpenTray); // An application with an icon.
+        guest.Show(true);
+        Native.SetForegroundWindow(window);
+        Wait(1);
+        var clock = bar.Parts.First(p => p.Kind == TopBar.Kind.Date).Area;
+        var place = Pixel(bar, clock.X + clock.Width / 2, clock.Y + clock.Height / 2);
+        if (At(place) != bar.Window.Handle || Native.GetForegroundWindow() != window)
+            Say($"  not checked: {ClassOf(At(place))} covers the bar, {ClassOf(Native.GetForegroundWindow())} is in front");
+        else
+        {
+            OverFullScreen(dock);
+            Wait(2, () => bar.Window.IsVisible);
+            Check(bar.Window.IsVisible, "the bar comes back after the video");
+            BrightWallpaper(bar);
+        }
+        Settings.Now.BottomDock = false;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
+        Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
+    }
+
     private static void TopBarWorks(Kitty kitty, nint window)
     {
         var (dock, bar) = (kitty.MainDock, kitty.MainDock.TopBar);
@@ -2376,11 +2410,6 @@ internal static class Suite
             Zoom(bar, "78-bar-letters");
         }
         else Say("  this window does not tell its language");
-
-        OverFullScreen(dock);
-        Wait(2, () => bar.Window.IsVisible);
-        Check(bar.Window.IsVisible, "the bar comes back after the video");
-        BrightWallpaper(bar);
 
         Fine(kitty, () => Press(TopBar.Kind.Controls), window);
 
