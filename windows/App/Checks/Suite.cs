@@ -275,7 +275,7 @@ internal static class Suite
         Wallpaper("white-wallpaper", g => g.DrawRectangle(Brushes.White, null, new(0, 0, 1600, 900)));
         foreach (var key in keys) Check(Brightness(GlassOf(kitty, key).Picture!) < 0.67, $"white text on {key} over white: {Brightness(GlassOf(kitty, key).Picture!):0.00}");
         Screen("02-glass-white");
-        WithContrast(keys.Select(k => GlassOf(kitty, k)).ToList(), Rest);
+        CardsWithContrast(keys.Select(k => GlassOf(kitty, k)).ToList(), Rest);
         Wallpaper("colorful-wallpaper", g =>
         {
             g.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x17, 0x3a, 0x5e), Color.FromRgb(0xd9, 0x8f, 0x6a), 35), null, new(0, 0, 1600, 900));
@@ -315,32 +315,104 @@ internal static class Suite
     }
 
     /// <summary>The real switch of Windows, without the colors of a theme, which would also take the wallpaper away.</summary>
-    private static void WithContrast(List<Ground> cards, Action rest)
+    private static void WithContrast(Action work)
     {
         const uint get = 0x42, set = 0x43, tell = 3; // Windows only tells about it when it is also saved.
         const int on = 1, onlySwitch = 0x1000;
         var info = new Native.HIGHCONTRAST { Size = Marshal.SizeOf<Native.HIGHCONTRAST>() };
         Check(Native.HighContrast(get, info.Size, ref info, 0) && (info.Flags & on) == 0 && !Contrast.On, "no contrast theme at first");
         var first = info.Flags;
-        var usual = cards.Select(c => Brightness(c.Picture!)).ToList();
         void Switch(bool to)
         {
             info.Flags = (to ? first | on : first & ~on) | onlySwitch;
-            Check(Native.HighContrast(set, info.Size, ref info, tell), $"the contrast setting can be changed, error {Marshal.GetLastWin32Error()}");
+            Check(Native.HighContrast(set, info.Size, ref info, tell), "the contrast setting can be changed");
             Wait(8, () => Contrast.On == to);
             Check(Contrast.On == to, $"the contrast setting is noticed: {to}");
-            rest();
         }
         try
         {
             Switch(true);
-            var firm = cards.Select(c => Brightness(c.Picture!)).ToList();
+            work();
+        }
+        finally { Switch(false); }
+    }
+
+    private static void CardsWithContrast(List<Ground> cards, Action rest)
+    {
+        List<double> Seen() => cards.Select(c => Brightness(c.Picture!)).ToList();
+        var usual = Seen();
+        WithContrast(() =>
+        {
+            rest();
+            var firm = Seen();
             Say($"  white behind the cards: {usual.Max():0.00} as usual, {firm.Max():0.00} with a contrast theme");
             Check(firm.All(v => v <= 0.465), "white text is easy to read with a contrast theme");
             Screen("02-glass-contrast");
+        });
+        rest();
+        Check(Seen().SequenceEqual(usual), "the glass is as before without it");
+    }
+
+    /// <summary>How bright most of a part of the screen is, which is the glass and not what is written on it.</summary>
+    private static double Mostly(Native.POINT from, Native.POINT to)
+    {
+        if (Shot.Read(from.X, from.Y, to.X - from.X, to.Y - from.Y) is not { } bits) return double.NaN;
+        var all = Enumerable.Range(0, bits.Length / 4).Select(i => 114 * bits[i * 4] + 587 * bits[i * 4 + 1] + 299 * bits[i * 4 + 2]).ToList();
+        all.Sort();
+        return all[all.Count / 2] / 255000.0;
+    }
+
+    /// <summary>The windows of the top bar over a light wallpaper.</summary>
+    private static void BarWithContrast(TopBar bar)
+    {
+        var panel = bar.Panel;
+        List<(string Name, double Light)> Open(TopBar.Kind kind, string picture)
+        {
+            var area = bar.Parts.First(p => p.Kind == kind).Area;
+            Click(Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2));
+            Wait(3, () => panel.Window.IsVisible);
+            Wait(0.8);
+            Check(panel.Open, $"{kind} opens");
+            Screen(picture);
+            var seen = panel.Cards.Select(c => ($"{c.Card}", Mostly(Pixel(panel, c.Area.X + 8, c.Area.Y + 8), Pixel(panel, c.Area.Right - 8, c.Area.Bottom - 8)))).ToList();
+            panel.Close();
+            Wait(2, () => !panel.Window.IsVisible);
+            Wait(0.6);
+            return seen;
         }
-        finally { Switch(false); }
-        Check(cards.Select(c => Brightness(c.Picture!)).SequenceEqual(usual), "the glass is as before without it");
+        string All(List<(string Name, double Light)> seen) => string.Join(", ", seen.Select(s => $"{s.Name} {s.Light:0.00}"));
+        SystemStatus.Laptop = true;
+        Music.Example = new("고양이의 낮잠", "창가의 밴드", true, true, true, Cover());
+        Wait(8, () => bar.Parts.Any(p => p.Kind == TopBar.Kind.Battery));
+        Say($"  as usual: {All(Open(TopBar.Kind.Controls, "79-bar-light-controls"))}");
+        WithContrast(() =>
+        {
+            Wait(1);
+            foreach (var (kind, picture) in new[] { (TopBar.Kind.Controls, "79-bar-contrast-controls"), (TopBar.Kind.Date, "79-bar-contrast-month"), (TopBar.Kind.Sound, "79-bar-contrast-sound"), (TopBar.Kind.Battery, "79-bar-contrast-battery") })
+            {
+                var seen = Open(kind, picture);
+                Say($"  with contrast, white {panel.Look.White:0.00}: {All(seen)}");
+                Check(seen.All(s => s.Light <= 0.47), $"white text is easy to read on {kind}");
+            }
+            if (bar.Parts.FirstOrDefault(p => p.Kind == TopBar.Kind.Hidden) is not { } hidden) return;
+            Click(Pixel(bar, hidden.Area.X + hidden.Area.Width / 2, 16));
+            Wait(6, () => HiddenIcons.Open && HiddenIcons.Glass is { On: true, Icons: not null });
+            Wait(1.2);
+            Screen("79-bar-contrast-hidden");
+            if (HiddenIcons.Glass is { On: true } glass)
+            {
+                var (x, y, w, h) = Displays.Primary.ToPixels(glass.Window.Frame.Inset(Bubble.Shade + 4));
+                var light = Mostly(new() { X = x, Y = y }, new() { X = x + w, Y = y + h });
+                Say($"  hidden icons, white {glass.Look.White:0.00}: {light:0.00}");
+                Check(light <= 0.47, "white icons are easy to see");
+            }
+            else Check(false, "the hidden icons open with a contrast theme");
+            Click(Pixel(bar, hidden.Area.X + hidden.Area.Width / 2, 16));
+            Wait(3, () => !HiddenIcons.Open);
+            Wait(0.5);
+        });
+        SystemStatus.Laptop = false;
+        Music.Example = null;
     }
 
     // Order
@@ -2663,6 +2735,8 @@ internal static class Suite
         Wait(1);
         Screen("79-bar-light");
         bar.Panel.Close();
+        Wait(1);
+        BarWithContrast(bar);
         SystemParametersInfoW(20, 0, before, 3);
         Wait(8, () => bar.Ink == was);
         Check(bar.Ink == was, "as before with the first wallpaper");
