@@ -86,6 +86,7 @@ internal sealed class MainDock
     /// <summary>When the list of downloads opened, and the window that was in front then.</summary>
     private DateTime filesAt;
     private nint filesFront;
+    private int clicks;
     private bool reading;
 
     /// <summary>The widget editor needs the whole screen.</summary>
@@ -396,7 +397,7 @@ internal sealed class MainDock
     {
         Native.GetCursorPos(out var p);
         Vec? at = Displays.At(p.X, p.Y) is { } d && d.Id == screen.Id ? screen.ToLayout(p.X, p.Y) : null;
-        Track(at, now, (Native.GetAsyncKeyState(1) & 0x8000) != 0);
+        Track(at, now, Native.Pressing(1));
     }
 
     /// <summary>One frame. <paramref name="at"/> is null while the pointer is on another monitor.</summary>
@@ -495,10 +496,13 @@ internal sealed class MainDock
     /// <summary>Something else was clicked or came to the front, which closes the list of downloads.</summary>
     private bool Elsewhere(Vec? at, bool pressed)
     {
+        Native.Pressing(2);
+        var clicked = pressed || Native.Clicks != clicks;
+        clicks = Native.Clicks;
         if (!files.Open || files.Dragging) return false;
         if (Paused() || !items.Exists(i => i.Kind == Kind.Downloads)) return true;
         if (Native.GetForegroundWindow() is not 0 and var front && front != filesFront) return true;
-        if (!pressed && (Native.GetAsyncKeyState(2) & 0x8000) == 0) return false;
+        if (!clicked) return false;
         if (at is { } over && PreviewWindow.Covers(over)) return false;
         // The Dock itself closes it when it gets the click, because another click on the folder must not open it again.
         return at is not { } p || !files.Covers(p, floor) && !(p.Y >= floor - (Below + Tall) * scale && p.X >= window.Frame.X && p.X <= window.Frame.Right);

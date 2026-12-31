@@ -2117,6 +2117,20 @@ internal static class Suite
         var (px, py, _, _) = d.ToPixels(new(d.Frame.MidX - 100, d.Frame.MidY, 1, 1));
         Click(new() { X = px, Y = py });
         Check(!panel.Open, "a click beside it closes it");
+        for (var i = 1; i <= 4; i++)
+        {
+            Native.SetForegroundWindow(window);
+            Wait(0.3);
+            Press(TopBar.Kind.Controls);
+            Check(panel.Open, $"it opens before tap {i}");
+            SetCursorPos(px, py);
+            Wait(0.15 + i * 0.01);
+            // Down and up at once, as from a touchpad.
+            mouse_event(2, 0, 0, 0, 0);
+            mouse_event(4, 0, 0, 0, 0);
+            Wait(0.6);
+            Check(!panel.Open, $"tap {i} beside it closes it");
+        }
         Native.SetForegroundWindow(window);
         Wait(0.5);
 

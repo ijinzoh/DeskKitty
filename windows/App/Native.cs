@@ -111,6 +111,19 @@ internal static partial class Native
         }
     }
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
+
+    /// <summary>
+    /// Different when a button of the mouse was pressed since the last look. A tap on a touchpad can be over between two looks.
+    /// </summary>
+    public static int Clicks { get; private set; }
+
+    /// <summary>Whether a button of the mouse is down, 1 for the left and 2 for the right one. Windows tells only once that it was pressed before, so everybody has to ask here.</summary>
+    public static bool Pressing(int button)
+    {
+        var state = GetAsyncKeyState(button);
+        if ((state & 0x8001) != 0) Clicks++;
+        return (state & 0x8000) != 0;
+    }
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
     [DllImport("user32.dll")] public static extern bool IsZoomed(nint hwnd);

@@ -172,7 +172,7 @@ internal sealed class SideDock
         {
             var edge = p.X >= s.X && p.X < s.X + 3 && p.Y > s.Y + 32 && p.Y < s.Bottom - 28;
             // Dragging a window or selecting text to the edge must not open it.
-            if (!edge || (Native.GetAsyncKeyState(1) & 0x8000) != 0) { entered = null; return; }
+            if (!edge || Native.Pressing(1)) { entered = null; return; }
             entered ??= now;
             if ((now - entered.Value).TotalSeconds < 0.14) return;
             if (Closed(screen, p)) return;
