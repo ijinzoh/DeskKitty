@@ -163,7 +163,9 @@ internal sealed class HiddenGlass : Tile
         var (left, above, _, _) = screen.ToPixels(window.Frame);
         var scale = screen.Scale;
         var body = Rect.Inflate(new Rect(0, 0, window.Frame.W, window.Frame.H), -Shade, -Shade);
-        pane.Draw(g, behind, new(left, above), scale, body, Round, null, look, new(0, 0, window.Frame.W, window.Frame.H));
+        // A contrast theme draws a dark frame around the box of Windows, whose corners would look out from behind rounder ones.
+        var round = Contrast.On ? Math.Min(Round, 9) : Round;
+        pane.Draw(g, behind, new(left, above), scale, body, round, null, look, new(0, 0, window.Frame.W, window.Frame.H));
         double bx = (x + icons.X - left) / scale, by = (y + icons.Y - above) / scale;
         if (hover is var (column, row))
         {
