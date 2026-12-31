@@ -798,7 +798,7 @@ internal static class Program
         Require(GlassLook.FirmCover(0.3) == 0 && GlassLook.Panel(0.3).Firmer(0.3) == GlassLook.Panel(0.3));
         var spots = new byte[w * h * 4];
         foreach (var (x, y, side) in new[] { (40, 40, 1), (200, 100, 30) })
-            for (var i = 0; i < side * side; i++) spots.AsSpan(((y + i / side) * w + x + i % side) * 4, 3).Fill(255);
+            for (var i = 0; i < side * side * 4; i++) spots[((y + i / 4 / side) * w + x + i / 4 % side) * 4 + i % 4] = 255;
         var night = new Scenery(spots, spots, w, h, 100, 0, 1);
         Require(night.Peak(100, 0, 300, 200, 12) > 0.99 && night.Peak(100, 0, 150, 90, 12) < 0.01 && night.Peak(5000, 5000, 10, 10, 12) == 0);
         var card = Liquid.Draw(new(green, green, w, h, 0, 0, 1), w, h, 0, 0, 1, new(50, 40, 200, 100), 20, null, 9, GlassLook.Card);

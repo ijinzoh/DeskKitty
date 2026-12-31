@@ -317,7 +317,7 @@ internal static class Suite
     /// <summary>The real switch of Windows, without the colors of a theme, which would also take the wallpaper away.</summary>
     private static void WithContrast(List<Ground> cards, Action rest)
     {
-        const uint get = 0x42, set = 0x43, tell = 2;
+        const uint get = 0x42, set = 0x43, tell = 3; // Windows only tells about it when it is also saved.
         const int on = 1, onlySwitch = 0x1000;
         var info = new Native.HIGHCONTRAST { Size = Marshal.SizeOf<Native.HIGHCONTRAST>() };
         Check(Native.HighContrast(get, info.Size, ref info, 0) && (info.Flags & on) == 0 && !Contrast.On, "no contrast theme at first");
