@@ -448,6 +448,33 @@ internal static class Suite
         Wait(0.5);
     }
 
+    /// <summary>Watches a window every millisecond, because it can jump for less than a tenth of a second. Ends with the call of the result.</summary>
+    private static Func<string> Steady(nint window)
+    {
+        var seen = new List<string>();
+        var clock = Stopwatch.StartNew();
+        Native.GetWindowRect(window, out var last);
+        var stop = false;
+        var watch = System.Threading.Tasks.Task.Run(() =>
+        {
+            while (!System.Threading.Volatile.Read(ref stop))
+            {
+                if (Native.GetWindowRect(window, out var r) && !r.Equals(last))
+                {
+                    last = r;
+                    seen.Add($"{clock.ElapsedMilliseconds} ms: {r.Top}-{r.Bottom}");
+                }
+                System.Threading.Thread.Sleep(1);
+            }
+        });
+        return () =>
+        {
+            System.Threading.Volatile.Write(ref stop, true);
+            watch.Wait();
+            return string.Join(", ", seen);
+        };
+    }
+
     private static void WinD()
     {
         foreach (var (key, up) in new[] { (0x5B, 0), (0x44, 0), (0x44, 2), (0x5B, 2) }) keybd_event((byte)key, 0, (uint)up, 0);
@@ -2229,6 +2256,9 @@ internal static class Suite
             Native.GetWindowRect(window, out var large);
             var (free, place, moved) = (Displays.Primary.Work, dock.Window.Frame, "");
             var clock = Stopwatch.StartNew();
+            var learned = HiddenIcons.Learned || ClassOf(HiddenIcons.Window) == "NotifyIconOverflowWindow";
+            Say($"  the arrow was found before the first click {learned}");
+            var steady = Steady(window);
             Press(TopBar.Kind.Hidden);
             bool Becomes(double seconds, bool shown)
             {
@@ -2264,9 +2294,13 @@ internal static class Suite
             }
             else Check(false, "there is glass over the hidden icons");
             Check(!TaskbarShown && (Taskbar.State & 1) != 0, "the taskbar is still away");
+            var jumps = steady();
+            if (learned) Check(jumps == "", $"a maximized window stays as it is with the first click, {jumps}");
+            else Say($"  the first click has to find the arrow: {jumps}");
             Check(moved == "", $"nothing moves meanwhile, {free} {place} {large.Top}-{large.Bottom}, then {moved}");
             if (opened && Part(TopBar.Kind.Hidden) is not null)
             {
+                steady = Steady(window);
                 Press(TopBar.Kind.Hidden);
                 Check(Becomes(3, false), "another click closes them");
                 Wait(1, () => !HiddenIcons.Glass!.Window.IsVisible);
@@ -2275,6 +2309,8 @@ internal static class Suite
                 Press(TopBar.Kind.Hidden);
                 Check(Becomes(6, true), "they open again");
                 Wait(0.6);
+                jumps = steady();
+                Check(jumps == "", $"a maximized window stays as it is when they close and open, {jumps}");
                 Say($"  another window in front {Native.SetForegroundWindow(window)}, {ClassOf(Native.GetForegroundWindow())}");
                 Check(Becomes(3, false), $"another window in front closes them, {ClassOf(Native.GetForegroundWindow())}");
                 Wait(0.5);

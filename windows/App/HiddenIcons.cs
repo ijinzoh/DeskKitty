@@ -21,6 +21,11 @@ internal static class HiddenIcons
     private static DateTime empty;
     private static nint before;
     private static HiddenGlass? glass;
+    /// <summary>
+    /// The arrow of Windows 11, an AutomationElement. Once it was found it can be pushed while the taskbar is away.
+    /// Without it the taskbar has to unfold, and every maximized window becomes smaller for a moment.
+    /// </summary>
+    private static object? known;
 
     /// <summary>It opened or closed.</summary>
     public static Action Changed { get; set; } = () => { };
@@ -28,6 +33,7 @@ internal static class HiddenIcons
     public static bool Shown => glass is { On: true };
 #if DESKKITTY_TESTS
     public static HiddenGlass? Glass => glass;
+    public static bool Learned => known is not null;
 #endif
 
     /// <summary>In Windows 11 it only exists after it was opened once. The second name is from Windows 10.</summary>
@@ -50,7 +56,15 @@ internal static class HiddenIcons
     }
 
     /// <summary>Explorer started again.</summary>
-    public static void Forget() => empty = default;
+    public static void Forget() => (empty, known) = (default, null);
+
+    /// <summary>Finds the arrow of Windows 11 while the taskbar is still shown.</summary>
+    public static void Learn()
+    {
+        if (Arrow != 0 || known is not null || Taskbar.Bar is not (not 0 and var bar)) return;
+        // Explorer may be busy, for example after signing in. Then the first click finds it.
+        Task.Run(() => Safely(() => Find(bar, 0))).Wait(500);
+    }
 
     private static bool Seen(nint h) => Native.IsWindowVisible(h) && !Apps.Cloaked(h);
 
@@ -103,23 +117,20 @@ internal static class HiddenIcons
         await Task.Delay(200);
         if (!Open) return;
         var front = Native.GetForegroundWindow();
-        await Task.Run(() => Taskbar.Lend(Arrow == 0, Push));
+        await Task.Run(() => Push(false));
         if (front != 0 && front != Window && Native.GetForegroundWindow() != front) Native.SetForegroundWindow(front);
     }
 
     /// <summary>Opens it out of sight and reads its icons. Without them it is shown as Windows draws it.</summary>
     private static (bool Found, TrayIcons? Icons) Show(int right, int top, int least, double scale)
     {
-        var found = Taskbar.Lend(Arrow == 0, bar =>
+        var found = true;
+        // The arrow also closes the window, and it can still believe that the window is open. At last it is searched again.
+        for (var i = 0; i < 3 && found && !Open; i++)
         {
-            // The arrow also closes the window, and it can still believe that the window is open.
-            for (var i = 0; i < 2; i++)
-            {
-                if (!Push(bar)) return false;
-                if (Until(900, () => Open)) return true;
-            }
-            return true;
-        });
+            found = Push(i == 2);
+            if (found) Until(900, () => Open);
+        }
         if (!found || !Open)
         {
             if (before != 0) Native.SetForegroundWindow(before);
@@ -176,22 +187,42 @@ internal static class HiddenIcons
         return wide is > 0 and < 4000 && high is > 0 and < 4000 ? Shot.Read(h, wide, high) : null;
     }
 
-    private static bool Push(nint bar)
+    /// <returns>False when there is no arrow.</returns>
+    private static bool Push(bool search)
     {
         const uint click = 0xF5;
-        if (Arrow is not 0 and var arrow) return Native.PostMessageW(arrow, click, 0, 0);
-        try { return Automation(bar); }
-        catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or COMException or TimeoutException) { return true; } // It may work the next time.
+        if (Arrow is not 0 and var arrow) return Taskbar.Lend(false, _ => Native.PostMessageW(arrow, click, 0, 0));
+        if (!search && known is not null && Safely(Invoke) == true) return true;
+        known = null;
+        if (Taskbar.Lend(true, bar => Safely(() => Find(bar, 1500))) == false) return false;
+        Safely(Invoke);
+        return true;
     }
 
-    /// <summary>Apart from the rest, so that its library is not loaded before the first click.</summary>
+    /// <summary>Null when Explorer did not answer or the arrow has just gone. It may work the next time.</summary>
+    private static bool? Safely(Func<bool> act)
+    {
+        try { return act(); }
+        catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or COMException or TimeoutException) { return null; }
+    }
+
+    // Apart from the rest, so that the library is not loaded in Windows 10 or without the top bar.
+
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool Automation(nint bar)
+    private static bool Find(nint bar, int milliseconds)
     {
         AutomationElement? arrow = null;
         var which = new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "SystemTrayIcon"), new PropertyCondition(AutomationElement.ClassNameProperty, "SystemTray.NormalButton"));
-        Until(3000, () => (arrow = AutomationElement.FromHandle(bar).FindFirst(TreeScope.Descendants, which)) is not null);
-        if (arrow is null) return false;
+        bool Look() => (arrow = AutomationElement.FromHandle(bar).FindFirst(TreeScope.Descendants, which)) is not null;
+        if (!Look()) Until(milliseconds, Look);
+        known = arrow;
+        return arrow is not null;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool Invoke()
+    {
+        if (known is not AutomationElement arrow) return false;
         ((InvokePattern)arrow.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         return true;
     }

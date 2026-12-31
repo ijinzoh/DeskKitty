@@ -53,6 +53,7 @@ internal static class Taskbar
         if (!Away)
         {
             if (Bar == 0) return;
+            if (Settings.Now.TopBar) HiddenIcons.Learn();
             var state = State;
             // A note left by a crash describes the original state better than what is there now.
             if (!File.Exists(Note) && !Store.Save("taskbar.json", new Before { AutoHide = (state & AutoHide) != 0 })) return;
@@ -74,8 +75,8 @@ internal static class Taskbar
     /// which also lets every click through.
     /// </summary>
     /// <param name="unfolded">
-    /// In Windows 11 it has no buttons at all while it is folded away at the edge. Unfolding does not move
-    /// any window, because the strip of the Dock is higher than the taskbar.
+    /// In Windows 11 it has no buttons at all while it is folded away at the edge. Unfolding makes
+    /// maximized windows smaller for a moment, so it is only for what cannot be done in another way.
     /// </param>
     public static T Lend<T>(bool unfolded, Func<nint, T> use)
     {
