@@ -248,21 +248,22 @@ internal static class DockArt
             if (key?.GetValue("WallPaper") is not string { Length: > 0 } original) return null;
             if (!File.Exists(copy)) return File.Exists(original) ? original : null;
             var written = File.GetLastWriteTimeUtc(copy);
-            if (original != named)
+            if (written != old) (since, instead) = (null, null); // A new copy.
+            else if (original != named)
             {
-                if (named is not null) since = DateTime.UtcNow; // At the start nobody knows which one is older.
-                (named, old, instead) = (original, written, null);
+                instead = null;
+                if (named is not null) since = DateTime.UtcNow;
             }
-            if (written != old) (since, instead) = (null, null);
             else if (DateTime.UtcNow - since > TimeSpan.FromSeconds(3))
             {
                 since = null;
                 if (File.Exists(original)) instead = original;
             }
+            (named, old) = (original, written);
             return instead ?? copy;
         }
     }
-    /// <summary>The wallpaper in the settings of Windows, when it was chosen, and the time of the copy until then.</summary>
+    /// <summary>The wallpaper in the settings of Windows and the time of its copy, both from the last look, and since when a new one has no copy.</summary>
     private static string? named;
     private static DateTime? since;
     private static DateTime old;
