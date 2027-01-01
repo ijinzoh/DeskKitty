@@ -92,7 +92,7 @@ internal static class Walls
         string files;
         try { files = string.Join("|", Directory.GetFiles(Folder, "Transcoded*").Select(f => f + File.GetLastWriteTimeUtc(f).Ticks)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { files = ""; }
-        return string.Join("|", desktop?.GetValue("WallPaper"), desktop?.GetValue("WallpaperStyle"), desktop?.GetValue("TileWallpaper"), colors?.GetValue("Background"), files);
+        return string.Join("|", DockArt.Wallpaper, desktop?.GetValue("WallPaper"), desktop?.GetValue("WallpaperStyle"), desktop?.GetValue("TileWallpaper"), colors?.GetValue("Background"), files);
     }
 
     /// <summary>What is behind the widgets of a monitor, or null until it is read.</summary>

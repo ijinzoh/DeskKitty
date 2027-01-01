@@ -451,6 +451,13 @@ internal static class Suite
         Wait(0.5);
     }
 
+    /// <summary>Where a window is and what is in front, for a check that fails.</summary>
+    private static string Around(nint window)
+    {
+        Native.GetWindowRect(window, out var r);
+        return $"{r.Left},{r.Top}-{r.Right},{r.Bottom}, maximized {Native.IsZoomed(window)}, minimized {Native.IsIconic(window)}, in front {ClassOf(Native.GetForegroundWindow())}";
+    }
+
     /// <summary>Watches a window every millisecond, because it can jump for less than a tenth of a second. Ends with the call of the result.</summary>
     private static Func<string> Steady(nint window)
     {
@@ -3107,6 +3114,7 @@ internal static class Suite
                 {
                     SetCursorPos(x + w / 2, y);
                     Wait(1.5);
+                    var learned = HiddenIcons.Learned || ClassOf(HiddenIcons.Window) == "NotifyIconOverflowWindow";
                     var steady = Steady(window);
                     var area = bar.Parts.First(p => p.Kind == TopBar.Kind.Hidden).Area;
                     Click(Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2));
@@ -3118,7 +3126,9 @@ internal static class Suite
                     Wait(4, () => !HiddenIcons.Open && !bar.Window.IsVisible);
                     Check(!HiddenIcons.Open && !bar.Window.IsVisible, "both go away after that");
                     var jumps = steady();
-                    Check(jumps == "", $"the maximized window stays as it is, {jumps}");
+                    // When Explorer was too busy to tell about the arrow, the taskbar has to unfold for the first click.
+                    if (learned) Check(jumps == "", $"the maximized window stays as it is, {jumps}");
+                    else Say($"  not checked: the arrow was not found before the first click, {jumps}");
                 }
             }
 
@@ -3141,8 +3151,8 @@ internal static class Suite
             Wait(1, () => dock.TopBar.Window.IsVisible == topped);
             Check(dock.TopBar.Window.IsVisible == topped, "and the top bar");
             Native.Press(0x5B, 0x44);
-            Wait(3, () => !dock.Window.IsVisible);
-            Check(!dock.Window.IsVisible, "and away when the window is back");
+            Wait(8, () => !dock.Window.IsVisible); // Explorer can take its time to bring the windows back.
+            Check(!dock.Window.IsVisible, $"and away when the window is back, {Around(window)}");
 
             Native.ShowWindow(window, 9);
             Wait(3, () => dock.Visible);
@@ -3150,7 +3160,8 @@ internal static class Suite
 
             Native.SetForegroundWindow(window);
             Native.Press(0x5B, 0x25); // Windows + Left
-            Wait(1.5);
+            Wait(6, () => Native.IsWindowArranged(window) && Native.GetWindowRect(window, out r) && r.Bottom >= y + h);
+            Wait(0.5);
             Native.GetWindowRect(window, out r);
             Say($"  at the left side {Native.IsWindowArranged(window)}: {r.Left},{r.Top}-{r.Right},{r.Bottom}, Dock {dock.Window.IsVisible}");
             if (Native.IsWindowArranged(window))
@@ -3519,6 +3530,21 @@ internal static class Suite
             SystemParametersInfoW(20, 0, before, 3);
             Wait(8, () => dock.Bright == was);
             Check(dock.Bright == was, $"as before with the first wallpaper, time {i}");
+        }
+        // Sometimes Windows makes no copy of the new wallpaper, for example while another application reads the last one.
+        if (DockArt.Wallpaper is { } copy && copy.EndsWith("TranscodedWallpaper", StringComparison.Ordinal))
+        {
+            var written = File.GetLastWriteTimeUtc(copy);
+            using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper.png")), 3);
+                Wait(8, () => dock.Bright);
+                Say($"  without a copy: bright {dock.Bright}, another copy {File.GetLastWriteTimeUtc(copy) != written}, read {Path.GetFileName(DockArt.Wallpaper)}");
+                Check(dock.Bright, "dark marks when Windows made no copy");
+            }
+            SystemParametersInfoW(20, 0, before, 3);
+            Wait(8, () => dock.Bright == was);
+            Check(dock.Bright == was, "as before after that");
         }
     }
 

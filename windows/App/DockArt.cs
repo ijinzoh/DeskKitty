@@ -231,8 +231,6 @@ internal static class DockArt
     private static (string Path, DateTime Written, DisplayInfo? Screen) shown;
     private static int tries;
     private static bool again;
-    /// <summary>When a new wallpaper is read once more. Windows can still have been writing it, and the time of the file does not always tell.</summary>
-    private static DateTime? later;
     /// <summary>The wallpaper behind the Dock.</summary>
     public static Scenery? Behind { get; private set; }
     /// <summary>The wallpaper behind the top bar.</summary>
@@ -248,9 +246,28 @@ internal static class DockArt
             var copy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes\TranscodedWallpaper");
             using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
             if (key?.GetValue("WallPaper") is not string { Length: > 0 } original) return null;
-            return File.Exists(copy) ? copy : File.Exists(original) ? original : null;
+            if (!File.Exists(copy)) return File.Exists(original) ? original : null;
+            var written = File.GetLastWriteTimeUtc(copy);
+            if (original != named)
+            {
+                if (named is not null) since = DateTime.UtcNow; // At the start nobody knows which one is older.
+                (named, old, instead) = (original, written, null);
+            }
+            if (written != old) (since, instead) = (null, null);
+            else if (DateTime.UtcNow - since > TimeSpan.FromSeconds(3))
+            {
+                since = null;
+                if (File.Exists(original)) instead = original;
+            }
+            return instead ?? copy;
         }
     }
+    /// <summary>The wallpaper in the settings of Windows, when it was chosen, and the time of the copy until then.</summary>
+    private static string? named;
+    private static DateTime? since;
+    private static DateTime old;
+    /// <summary>Now and then Windows shows another wallpaper without making a copy. Then this is the picture itself.</summary>
+    private static string? instead;
 
     /// <summary>
     /// The file in memory. While a picture is decoded from the file itself, Windows can not put another wallpaper in
@@ -281,15 +298,9 @@ internal static class DockArt
         var screen = display.Frame;
         var path = Wallpaper ?? "";
         var next = (path, path.Length > 0 ? File.GetLastWriteTimeUtc(path) : default, (DisplayInfo?)display);
-        var due = later is { } at && DateTime.UtcNow >= at;
-        if (next == shown && !again && !due) return false;
+        if (next == shown && !again) return false;
         again = false;
-        if (due) later = null;
-        if (next.Item1 != shown.Path || next.Item2 != shown.Written)
-        {
-            tries = 0;
-            if (shown.Path is not null) later = DateTime.UtcNow.AddSeconds(1.5);
-        }
+        if (next.Item1 != shown.Path || next.Item2 != shown.Written) tries = 0;
         shown = next;
         Glass = null;
         (Behind, Above) = (Part(display, null, false), Part(display, null, true));
