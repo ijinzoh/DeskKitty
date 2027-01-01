@@ -104,6 +104,7 @@ internal static class Suite
                 Preview("preview in File Explorer", () => PreviewExplorer(kitty));
                 Bar("places of the wallpaper", WallpaperPlaces);
                 Bar("top bar", () => WithApplication(w => TopBarWorks(kitty, w)));
+                Screens("Dock with a full screen", () => WithApplication(w => DockElsewhere(kitty, w)));
                 Screens("top bar with a full screen and other wallpapers", () => WithApplication(w => TopBarElsewhere(kitty, w)));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
@@ -1761,7 +1762,8 @@ internal static class Suite
 
             // Writing a name.
             Key(0x71);
-            Wait(0.5);
+            Wait(4, () => kitty.PreviewKeys.Held == "");
+            Wait(0.3);
             Check(kitty.PreviewKeys.Held == "", $"no key is held while a name is written, {kitty.PreviewKeys.Held}");
             Key(0x23);
             Key(0x20);
@@ -1892,7 +1894,6 @@ internal static class Suite
             SeveralWindows(dock, window);
         }
         finally { program.Kill(); }
-        OverFullScreen(dock);
         DesktopShortcuts(kitty, dock);
 
         var picker = AppPicker.Open(new("Dock", dock.Holds, i => dock.Add(i), dock.Remove), d);
@@ -2024,6 +2025,25 @@ internal static class Suite
         var picture = new RenderTargetBitmap(1500, 340, 96, 96, PixelFormats.Pbgra32);
         picture.Render(v);
         Save(picture, "80-bar-icons");
+    }
+
+    /// <summary>The Dock without the top bar while something fills the screen.</summary>
+    private static void DockElsewhere(Kitty kitty, nint window)
+    {
+        var dock = kitty.MainDock;
+        var before = Displays.Primary.Work;
+        SetCursorPos(900, 300);
+        (Settings.Now.TopBar, Settings.Now.BottomDock) = (false, true);
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return dock.Visible; });
+        Check(dock.Visible && !dock.TopBar.Window.IsVisible, "only the Dock");
+        Native.SetForegroundWindow(window);
+        Wait(1);
+        OverFullScreen(dock);
+        (Settings.Now.TopBar, Settings.Now.BottomDock) = (true, false);
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
+        Check(!dock.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
     }
 
     /// <summary>The top bar while something fills the screen, and on another wallpaper.</summary>

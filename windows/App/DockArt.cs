@@ -231,6 +231,8 @@ internal static class DockArt
     private static (string Path, DateTime Written, DisplayInfo? Screen) shown;
     private static int tries;
     private static bool again;
+    /// <summary>When a new wallpaper is read once more. Windows can still have been writing it, and the time of the file does not always tell.</summary>
+    private static DateTime? later;
     /// <summary>The wallpaper behind the Dock.</summary>
     public static Scenery? Behind { get; private set; }
     /// <summary>The wallpaper behind the top bar.</summary>
@@ -266,9 +268,15 @@ internal static class DockArt
         var screen = display.Frame;
         var path = Wallpaper ?? "";
         var next = (path, path.Length > 0 ? File.GetLastWriteTimeUtc(path) : default, (DisplayInfo?)display);
-        if (next == shown && !again) return false;
+        var due = later is { } at && DateTime.UtcNow >= at;
+        if (next == shown && !again && !due) return false;
         again = false;
-        if (next.Item1 != shown.Path || next.Item2 != shown.Written) tries = 0;
+        if (due) later = null;
+        if (next.Item1 != shown.Path || next.Item2 != shown.Written)
+        {
+            tries = 0;
+            if (shown.Path is not null) later = DateTime.UtcNow.AddSeconds(1.5);
+        }
         shown = next;
         Glass = null;
         (Behind, Above) = (Part(display, null, false), Part(display, null, true));
