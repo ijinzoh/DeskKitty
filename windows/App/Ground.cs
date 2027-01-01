@@ -90,9 +90,10 @@ internal static class Walls
         using var desktop = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
         using var colors = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors");
         string files;
-        try { files = string.Join("|", Directory.GetFiles(Folder, "Transcoded*").Select(f => f + File.GetLastWriteTimeUtc(f).Ticks)); }
+        try { files = string.Join("|", Directory.GetFiles(Folder, "Transcoded*").Select(f => f + DockArt.Stamp(f))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { files = ""; }
-        return string.Join("|", DockArt.Wallpaper, desktop?.GetValue("WallPaper"), desktop?.GetValue("WallpaperStyle"), desktop?.GetValue("TileWallpaper"), colors?.GetValue("Background"), files);
+        // Not the name of the wallpaper: it changes first, and reading the copy then would be in the way of Windows.
+        return string.Join("|", DockArt.Wallpaper, desktop?.GetValue("WallpaperStyle"), desktop?.GetValue("TileWallpaper"), colors?.GetValue("Background"), files);
     }
 
     /// <summary>What is behind the widgets of a monitor, or null until it is read.</summary>

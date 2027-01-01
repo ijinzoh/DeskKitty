@@ -3531,16 +3531,17 @@ internal static class Suite
             Wait(8, () => dock.Bright == was);
             Check(dock.Bright == was, $"as before with the first wallpaper, time {i}");
         }
-        // Sometimes Windows makes no copy of the new wallpaper, for example while another application reads the last one.
+        // While another application reads the last copy, Windows can not make a new one and shows only a color.
         if (DockArt.Wallpaper is { } copy && copy.EndsWith("TranscodedWallpaper", StringComparison.Ordinal))
         {
-            var written = File.GetLastWriteTimeUtc(copy);
+            var last = DockArt.Stamp(copy);
             using (new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 SystemParametersInfoW(20, 0, Path.GetFullPath(Path.Combine(output, "light-wallpaper.png")), 3);
-                Wait(8, () => dock.Bright);
-                Say($"  without a copy: bright {dock.Bright}, another copy {File.GetLastWriteTimeUtc(copy) != written}, read {Path.GetFileName(DockArt.Wallpaper)}");
-                Check(dock.Bright, "dark marks when Windows made no copy");
+                Wait(8, () => DockArt.Wallpaper is null && DockArt.Glass is null);
+                Wait(1);
+                Say($"  without a copy: bright {dock.Bright}, color {SystemColors.DesktopColor}, another copy {DockArt.Stamp(copy) != last}");
+                Check(DockArt.Stamp(copy) == last && DockArt.Glass is null && !dock.Bright, "white marks on the black desktop when Windows made no copy");
             }
             SystemParametersInfoW(20, 0, before, 3);
             Wait(8, () => dock.Bright == was);

@@ -228,7 +228,7 @@ internal static class DockArt
 
     // Glass
 
-    private static (string Path, DateTime Written, DisplayInfo? Screen) shown;
+    private static (string Path, (DateTime, long) Stamp, DisplayInfo? Screen) shown;
     private static int tries;
     private static bool again;
     /// <summary>The wallpaper behind the Dock.</summary>
@@ -238,41 +238,49 @@ internal static class DockArt
     /// <summary>The whole wallpaper, small and blurred, or null when it is a plain color.</summary>
     public static ImageSource? Glass { get; private set; }
 
-    /// <summary>The picture Windows shows now, which is a copy when the wallpaper changes by itself.</summary>
+    /// <summary>The picture Windows shows now, which is a copy when the wallpaper changes by itself. Null for a plain color.</summary>
     public static string? Wallpaper
     {
         get
         {
-            var copy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes\TranscodedWallpaper");
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes");
+            var copy = Path.Combine(folder, "TranscodedWallpaper");
             using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
             if (key?.GetValue("WallPaper") is not string { Length: > 0 } original) return null;
-            if (!File.Exists(copy)) return File.Exists(original) ? original : null;
-            var written = File.GetLastWriteTimeUtc(copy);
-            if (written != old) (since, instead) = (null, null); // A new copy.
+            var now = Stamp(copy);
+            if (now == default) return File.Exists(original) ? original : null;
+            if (now != copied) (since, failed) = (null, false);
             else if (original != named)
             {
-                instead = null;
+                failed = false;
                 if (named is not null) since = DateTime.UtcNow;
             }
             else if (DateTime.UtcNow - since > TimeSpan.FromSeconds(3))
             {
                 since = null;
-                if (File.Exists(original)) instead = original;
+                // Not when it is the same picture with another name, or when every monitor has its own.
+                failed = Stamp(original) != now && Directory.GetFiles(folder, "Transcoded_*").Length == 0;
             }
-            (named, old) = (original, written);
-            return instead ?? copy;
+            (named, copied) = (original, now);
+            return failed ? null : copy;
         }
     }
-    /// <summary>The wallpaper in the settings of Windows and the time of its copy, both from the last look, and since when a new one has no copy.</summary>
+    /// <summary>The wallpaper in the settings of Windows and its copy, both from the last look, and since when a new one has no copy.</summary>
     private static string? named;
+    private static (DateTime, long) copied;
     private static DateTime? since;
-    private static DateTime old;
-    /// <summary>Now and then Windows shows another wallpaper without making a copy. Then this is the picture itself.</summary>
-    private static string? instead;
+    /// <summary>
+    /// Windows could not write the copy because another application was reading the last one. Then it shows
+    /// only the color of the desktop, until another wallpaper is chosen.
+    /// </summary>
+    private static bool failed;
+
+    /// <summary>Tells two pictures apart. Windows can keep the time of the original, which several pictures can have in common.</summary>
+    public static (DateTime Written, long Length) Stamp(string path) => new FileInfo(path) is { Exists: true } file ? (file.LastWriteTimeUtc, file.Length) : default;
 
     /// <summary>
-    /// The file in memory. While a picture is decoded from the file itself, Windows can not put another wallpaper in
-    /// its place, and the old one stays there.
+    /// The file in memory, so that it is open as short as possible. While it is open, Windows can not put another
+    /// wallpaper in its place and makes the desktop black instead.
     /// </summary>
     public static MemoryStream Open(string path)
     {
@@ -298,10 +306,10 @@ internal static class DockArt
     {
         var screen = display.Frame;
         var path = Wallpaper ?? "";
-        var next = (path, path.Length > 0 ? File.GetLastWriteTimeUtc(path) : default, (DisplayInfo?)display);
+        var next = (path, path.Length > 0 ? Stamp(path) : default, (DisplayInfo?)display);
         if (next == shown && !again) return false;
         again = false;
-        if (next.Item1 != shown.Path || next.Item2 != shown.Written) tries = 0;
+        if (next.Item1 != shown.Path || next.Item2 != shown.Stamp) tries = 0;
         shown = next;
         Glass = null;
         (Behind, Above) = (Part(display, null, false), Part(display, null, true));
