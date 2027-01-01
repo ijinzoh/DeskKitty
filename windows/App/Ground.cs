@@ -192,12 +192,10 @@ internal static class Walls
 
     private static void Paste(string path, int fit, DisplayInfo display, List<(int X, int Y, int W, int H)> all, byte[] bits, int wide, int tall, double k)
     {
-        double w, h;
-        using (var file = File.OpenRead(path))
-        {
-            var frame = BitmapDecoder.Create(file, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
-            (w, h) = (frame.PixelWidth, frame.PixelHeight);
-        }
+        using var file = DockArt.Open(path);
+        var frame = BitmapDecoder.Create(file, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+        double w = frame.PixelWidth, h = frame.PixelHeight;
+        file.Position = 0;
         var (x, y, sw, sh) = display.ToPixels(display.Frame);
         Rect at;
         if (fit == 5) // One picture across all monitors.
@@ -211,10 +209,10 @@ internal static class Walls
         var picture = new BitmapImage();
         picture.BeginInit();
         picture.CacheOption = BitmapCacheOption.OnLoad;
-        picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile | BitmapCreateOptions.IgnoreImageCache;
+        picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
         picture.DecodePixelWidth = Math.Max(1, (int)Math.Round(at.Width * k));
         picture.DecodePixelHeight = Math.Max(1, (int)Math.Round(at.Height * k));
-        picture.UriSource = new(path);
+        picture.StreamSource = file;
         picture.EndInit();
         picture.Freeze();
         var plain = new FormatConvertedBitmap(picture, PixelFormats.Bgr32, null, 0);

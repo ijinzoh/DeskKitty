@@ -253,6 +253,19 @@ internal static class DockArt
     }
 
     /// <summary>
+    /// The file in memory. While a picture is decoded from the file itself, Windows can not put another wallpaper in
+    /// its place, and the old one stays there.
+    /// </summary>
+    public static MemoryStream Open(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var all = new MemoryStream((int)file.Length);
+        file.CopyTo(all);
+        all.Position = 0;
+        return all;
+    }
+
+    /// <summary>
     /// How Windows fills a monitor with a picture by default: no empty edges, cut on two sides. Of a tall picture
     /// it cuts a third above and the rest below, because the upper part is usually the more important one.
     /// </summary>
@@ -283,13 +296,13 @@ internal static class DockArt
         if (path.Length == 0) return true;
         try
         {
+            using var file = Open(path);
             var picture = new BitmapImage();
             picture.BeginInit();
             picture.CacheOption = BitmapCacheOption.OnLoad;
-            picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile
-                | BitmapCreateOptions.IgnoreImageCache; // The file always has the same name, also when the picture is another one.
+            picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
             picture.DecodePixelWidth = (int)Math.Max(480, screen.W * display.Scale / 2);
-            picture.UriSource = new(path);
+            picture.StreamSource = file;
             picture.EndInit();
             const int wide = 320;
             var tall = (int)Math.Round(wide * screen.H / screen.W);
