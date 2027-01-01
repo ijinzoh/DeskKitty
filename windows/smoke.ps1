@@ -16,6 +16,11 @@ function Assert-Bar([bool]$shown, [string]$when) {
     if ($shown -and (Test-Path "$env:LOCALAPPDATA\DeskKitty\taskbar.json")) { throw "the taskbar was not fully restored $when" }
     Write-Host "taskbar shown: $shown $when"
 }
+function Assert-Folder([bool]$hidden, [string]$when) {
+    for ($i = 0; $i -lt 40 -and ((Get-Item $folder -Force).Attributes.HasFlag([IO.FileAttributes]::Hidden)) -ne $hidden; $i++) { Start-Sleep -Milliseconds 250 }
+    if ((Get-Item $folder -Force).Attributes.HasFlag([IO.FileAttributes]::Hidden) -ne $hidden) { throw "the folder on the desktop hidden is not $hidden $when" }
+    Write-Host "folder on the desktop hidden: $hidden $when"
+}
 $app = Start-Process $exe -PassThru
 Start-Sleep 12
 Assert-Bar $false 'right after installing'
@@ -42,14 +47,23 @@ if (Test-Path $setup) {
     Assert-Bar $true 'after the first update'
     $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
     $settings | Add-Member BottomDock $true -Force
+    # A folder of the desktop that is in the widget and hidden there.
+    $folder = Join-Path ([Environment]::GetFolderPath('Desktop')) 'DeskKitty check'
+    New-Item $folder -ItemType Directory -Force | Out-Null
+    $settings | Add-Member Folders @(@{ Path = $folder }) -Force
+    $settings | Add-Member HideOriginals $true -Force
+    $settings | Add-Member AskedOriginals $true -Force
     $settings | ConvertTo-Json -Depth 20 | Set-Content "$data\settings.json"
     $app = Start-Process $exe -PassThru
     Assert-Bar $false 'with the Dock'
+    Assert-Folder $true 'with the widget'
     Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
     if (-not $app.WaitForExit(5000)) { throw 'update did not close the app with the Dock' }
     Assert-Bar $true 'after an update'
+    Assert-Folder $false 'while DeskKitty is closed for an update'
     $app = Start-Process $exe -PassThru
     Assert-Bar $false 'after the update, with the Dock'
+    Assert-Folder $true 'after the update'
     Start-Sleep 2
     Stop-Process -Id $app.Id -Force
     Assert-Bar $true 'after a crash'
@@ -61,6 +75,8 @@ if (Test-Path $setup) {
     if (-not $app.HasExited) { throw 'uninstall did not close the app' }
     if (Test-Path $exe) { throw 'uninstall left the app' }
     Assert-Bar $true 'after uninstalling'
+    Assert-Folder $false 'after uninstalling'
+    Remove-Item $folder
     $bin = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -ErrorAction SilentlyContinue).'{645FF040-5081-101B-9F08-00AA002F954E}'
     if ($bin -or (Test-Path "$data\bin.json")) { throw 'the Recycle Bin did not return to the desktop' }
     if (Test-Path "$data\error.log") { Get-Content "$data\error.log"; throw 'the app logged an error' }

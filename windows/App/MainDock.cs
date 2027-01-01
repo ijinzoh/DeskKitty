@@ -165,6 +165,7 @@ internal sealed class MainDock
     /// <summary>The top bar with the taskbar of Windows. It needs much less than the Dock.</summary>
     private void Alone()
     {
+        if (!alone) foreach (var (h, _) in Apps.Open()) if (Large(h)) large.Add(h);
         alone = true;
         screen = Displays.Primary;
         DockArt.Refresh(screen);
@@ -176,7 +177,7 @@ internal sealed class MainDock
 
     private void Calm()
     {
-        top.Look(Paused() || Covered, Named);
+        top.Look(Paused() || Covered, Topped, Named);
         if (calls++ % 3 != 0) return;
         DockArt.Refresh(screen);
         status.Refresh(DateTime.UtcNow, () => { if (alone) top.Update(); });
@@ -369,7 +370,7 @@ internal sealed class MainDock
         if ((now - looked).TotalSeconds >= 0.25)
         {
             looked = now;
-            top.Look(Paused() || Covered, Named);
+            top.Look(Paused() || Covered, Topped, Named);
         }
         (seen, judged) = (p, now);
         Step(now);
@@ -553,6 +554,7 @@ internal sealed class MainDock
         if (!S.DockAutoHide && !Aside && !Covered) return true;
         var full = Covered;
         if (full && !S.DockFullScreen) { entered = null; return false; }
+        full |= Desk.Bare(Native.GetForegroundWindow());
         if (wanted)
         {
             if (at is { } p && p.Y > floor - 135 * scale) until = now.AddSeconds(0.35);
@@ -574,8 +576,28 @@ internal sealed class MainDock
     /// <summary>The Dock keeps no place of its own and goes away for a window that needs it. With the taskbar both keep their places.</summary>
     private static bool Yields => S.DockYield && !S.DockAutoHide && Replaces && Taskbar.Away;
 
-    private bool aside;
+    /// <summary>The same for the top bar.</summary>
+    private static bool TopYields => S.TopBarYield && Bar;
+
+    /// <summary>Whether a window needs the place of the Dock and of the top bar.</summary>
+    private (bool Low, bool High) aside;
     private DateTime weighed;
+    /// <summary>Without the Dock nobody lists the windows, so the large ones are remembered when they are in front.</summary>
+    private readonly HashSet<nint> large = [];
+
+    private void Weigh()
+    {
+        var now = DateTime.UtcNow;
+        if ((now - weighed).TotalSeconds < 0.25) return;
+        weighed = now;
+        var front = Native.GetForegroundWindow();
+        if (alone)
+        {
+            large.RemoveWhere(h => !Native.IsWindow(h));
+            if (Large(front)) large.Add(front);
+        }
+        aside = (Yields && Reached(front, false), TopYields && Reached(front, true));
+    }
 
     /// <summary>A maximized window, or one at a side of the screen, reaches down to the Dock.</summary>
     private bool Aside
@@ -583,26 +605,45 @@ internal sealed class MainDock
         get
         {
             if (!Yields) return false;
-            if (DateTime.UtcNow is var now && (now - weighed).TotalSeconds >= 0.25) (weighed, aside) = (now, Reached());
-            return aside;
+            Weigh();
+            return aside.Low;
         }
     }
 
-    private bool Reached()
+    /// <summary>One reaches up to the top bar.</summary>
+    private bool Topped
     {
-        if (Reaches(Native.GetForegroundWindow())) return true;
+        get
+        {
+            if (!TopYields) return false;
+            Weigh();
+            return aside.High;
+        }
+    }
+
+    private bool Reached(nint front, bool top)
+    {
+        if (Reaches(front, top)) return true;
         // Also behind a smaller window, so that the Dock does not come and go with every dialog.
-        var low = items.SelectMany(i => i.Windows).Where(Reaches).ToList();
-        if (low.Count == 0) return false;
+        var found = (alone ? large : items.SelectMany(i => i.Windows)).Where(h => Reaches(h, top)).ToList();
+        if (found.Count == 0) return false;
         // "Show desktop" does not put them away, but raises the desktop above them.
         var order = Desk.Order();
         var desktop = order.IndexOf(Desk.Host);
-        return low.Exists(h => order.IndexOf(h) is >= 0 and var i && (desktop < 0 || i < desktop));
+        return found.Exists(h => order.IndexOf(h) is >= 0 and var i && (desktop < 0 || i < desktop));
     }
 
-    private bool Reaches(nint h)
+    private static bool Large(nint h) => h != 0 && (Native.IsZoomed(h) || Arranged(h));
+
+    private bool Reaches(nint h, bool top)
     {
-        if (h == 0 || !Native.IsWindowVisible(h) || Native.IsIconic(h) || !(Native.IsZoomed(h) || Arranged(h)) || !Native.GetWindowRect(h, out var r)) return false;
+        if (!Large(h) || !Native.IsWindowVisible(h) || Native.IsIconic(h) || !Native.GetWindowRect(h, out var r)) return false;
+        if (top)
+        {
+            var (left, edge, wide, _) = screen.ToPixels(screen.Frame);
+            edge = screen.ToPixels(this.top.Window.Frame).Y;
+            return r.Left < left + wide - 16 && r.Right > left + 16 && r.Top <= edge + 2 && r.Bottom > edge + 100 && !Apps.Cloaked(h);
+        }
         var half = (Total / 2 + Pad) * scale;
         var (x, y, w, tall) = screen.ToPixels(new(window.Frame.MidX - half, floor - Drop * scale, 2 * half, Drop * scale));
         // A window on a monitor below begins at the edge, one on a monitor beside it only touches this one.
@@ -746,6 +787,7 @@ internal sealed class MainDock
         yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
         yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
         yield return Menus.Line();
+        yield return Menus.Item("창을 최대화하면 상단 바 숨기기", () => Set(() => S.TopBarYield = !S.TopBarYield), S.TopBarYield);
         yield return Menus.Item("상단 바 끄기", () => Set(() => BarOn = false));
     }
 

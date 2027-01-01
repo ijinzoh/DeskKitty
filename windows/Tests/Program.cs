@@ -669,6 +669,24 @@ internal static class Program
             next.Sync([Path.Combine(root, "nested", "renamed")], root);
             Require(next.Saved.Count == 0);
 
+            // Another program keeps the file while a folder is shown again, as when a virus scanner looks at an update.
+            next.Sync([At("renamed")], root);
+            Require(next.Saved.Count == 1 && disk.Map[At("renamed")].Hidden);
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read)) next.Sync([], root);
+            Require(!disk.Map[At("renamed")].Hidden);
+            var updated = new IconJournal(file, disk);
+            Require(updated.Saved.Count == 1);
+            updated.Sync([At("renamed")], root);
+            Require(disk.Map[At("renamed")].Hidden && !updated.Failed);
+            updated.Sync([], root);
+            Require(!disk.Map[At("renamed")].Hidden && updated.Saved.Count == 0);
+            // It could not be written down, so nothing is hidden, but the next time works.
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read)) updated.Sync([At("renamed")], root);
+            Require(!disk.Map[At("renamed")].Hidden && !updated.Failed);
+            updated.Sync([At("renamed")], root);
+            Require(disk.Map[At("renamed")].Hidden);
+            updated.Sync([], root);
+
             File.WriteAllText(file, "bad JSON");
             var broken = new IconJournal(file, disk);
             broken.Sync([At("renamed")], root);

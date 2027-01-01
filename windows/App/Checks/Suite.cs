@@ -939,6 +939,11 @@ internal static class Suite
             Check(asked == 1 && Settings.Now is { HideOriginals: true, AskedOriginals: true }, "a folder from the desktop offers once to hide the original");
             Check(access.IsHidden(original) && File.Exists(Store.At("icons.json")));
 
+            // Something shows it again.
+            File.SetAttributes(original, FileAttributes.Directory);
+            Wait(12, () => access.IsHidden(original));
+            Check(access.IsHidden(original), "a folder that appears again is hidden again");
+
             // A new journal represents a restart after a crash. The folder was renamed meanwhile.
             Directory.Move(original, renamed);
             Directory.CreateDirectory(original);
@@ -2046,6 +2051,24 @@ internal static class Suite
             Wait(2, () => bar.Window.IsVisible);
             Check(bar.Window.IsVisible, "the bar comes back after the video");
             BrightWallpaper(bar);
+
+            // The same with the taskbar.
+            Settings.Now.BottomDock = false;
+            Settings.Now.TopBarAlone = true;
+            kitty.Apply();
+            Wait(5, () => { kitty.CheckDisplays(); return bar.Window.IsVisible && TaskbarShown && Displays.Primary.Work.Y == before.Y + TopBar.High; });
+            Check(bar.Window.IsVisible && TaskbarShown, "the bar alone");
+            SetCursorPos(900, 500);
+            Native.SetForegroundWindow(window);
+            Native.ShowWindow(window, 3);
+            Wait(3, () => !bar.Window.IsVisible);
+            Wait(0.5);
+            Native.GetWindowRect(window, out var r);
+            Check(!bar.Window.IsVisible && TaskbarShown && r.Top <= 2, $"the bar alone goes away for a maximized window too, {r.Top}-{r.Bottom}");
+            Native.ShowWindow(window, 9);
+            Wait(3, () => bar.Window.IsVisible);
+            Check(bar.Window.IsVisible, "it comes back");
+            Settings.Now.TopBarAlone = false;
         }
         Settings.Now.BottomDock = false;
         kitty.Apply();
@@ -2059,6 +2082,7 @@ internal static class Suite
         var before = Displays.Primary.Work;
         Check(!bar.Window.IsVisible, "no top bar without the Dock");
         SetCursorPos(900, 300);
+        Settings.Now.TopBarYield = false; // Here it has to stay. The other way has its own checks.
         Settings.Now.BottomDock = true;
         kitty.Apply();
         Wait(6, () => { kitty.CheckDisplays(); return bar.Window.IsVisible && Displays.Primary.Work.Y > Displays.Primary.Frame.Y + 20; });
@@ -2425,6 +2449,7 @@ internal static class Suite
         Check(!bar.Window.IsVisible && Displays.Primary.Work == before, $"everything is as before without the Dock, {Displays.Primary.Work}");
         Check(kitty.Tray.There, "without the bar the cat is in the taskbar");
         Alone(kitty, bar, before, () => Press(TopBar.Kind.Controls), window);
+        Settings.Now.TopBarYield = true;
     }
 
     /// <summary>The top bar with the taskbar of Windows.</summary>
@@ -3011,9 +3036,10 @@ internal static class Suite
             Wait(0.5);
             Native.GetWindowRect(window, out var r);
             Say($"  maximized: {r.Left},{r.Top}-{r.Right},{r.Bottom} on {w} x {h}, widgets in {Displays.Primary.Work}");
-            Check(!dock.Window.IsVisible && dock.TopBar.Window.IsVisible == topped, "the Dock goes away for a maximized window and the top bar stays");
+            Check(!dock.Window.IsVisible && !dock.TopBar.Window.IsVisible, "the Dock and the top bar go away for a maximized window");
             Check(r.Bottom >= y + h - 2, $"a maximized window reaches the lower edge, {r.Bottom}");
-            Check(!topped || r.Top >= y + 16, $"it begins below the top bar, {r.Top}");
+            Check(r.Top <= y + 2, $"it begins at the upper edge, {r.Top}");
+            Check(!topped || Displays.Primary.Work.Y >= Displays.Primary.Frame.Y + TopBar.High - 1, "the widgets still begin below the top bar");
             Check(Displays.Primary.Work.Bottom < Displays.Primary.Frame.Bottom - 40, "the widgets still leave the place of the Dock free");
             Screen("53-dock-maximized");
 
@@ -3026,6 +3052,55 @@ internal static class Suite
             Rest();
             Wait(2, () => !dock.Window.IsVisible);
             Check(!dock.Window.IsVisible, "it goes away again");
+
+            if (topped)
+            {
+                var bar = dock.TopBar;
+                SetCursorPos(x + w / 2, y);
+                Wait(0.3);
+                var early = bar.Window.IsVisible;
+                Rest();
+                Wait(0.8);
+                Check(!early && !bar.Window.IsVisible, "a pointer that only touches the upper edge does not bring the top bar");
+                Click(new() { X = x + w / 2, Y = y });
+                Wait(1.2);
+                Check(!bar.Window.IsVisible, "not after a click at the edge, as on a tab or the button that closes a window");
+                Rest();
+                Wait(0.6);
+                SetCursorPos(x + w / 2, y);
+                Wait(1.5);
+                Check(bar.Window.IsVisible, "the pointer that stays at the upper edge brings it");
+                Screen("55-bar-over-maximized");
+                Native.SetForegroundWindow(window);
+                var controls = bar.Parts.First(p => p.Kind == TopBar.Kind.Controls).Area;
+                Click(Pixel(bar, controls.X + controls.Width / 2, controls.Y + controls.Height / 2));
+                Rest();
+                SetCursorPos(x + w - 120, y + 200);
+                Wait(1.5);
+                Check(bar.Panel.Open && bar.Window.IsVisible, "it stays while the control center is open");
+                Screen("56-controls-over-maximized");
+                Rest();
+                Click(new() { X = x + w / 2, Y = y + h / 2 });
+                Wait(1.5);
+                Check(!bar.Panel.Open && !bar.Window.IsVisible, "it goes away after that");
+                if (bar.Parts.FirstOrDefault(p => p.Kind == TopBar.Kind.Hidden) is not null)
+                {
+                    SetCursorPos(x + w / 2, y);
+                    Wait(1.5);
+                    var steady = Steady(window);
+                    var area = bar.Parts.First(p => p.Kind == TopBar.Kind.Hidden).Area;
+                    Click(Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2));
+                    Wait(5, () => HiddenIcons.Open);
+                    Rest();
+                    Wait(1.5);
+                    Check(HiddenIcons.Open && bar.Window.IsVisible, "it stays while the hidden icons are open");
+                    Native.SetForegroundWindow(window);
+                    Wait(4, () => !HiddenIcons.Open && !bar.Window.IsVisible);
+                    Check(!HiddenIcons.Open && !bar.Window.IsVisible, "both go away after that");
+                    var jumps = steady();
+                    Check(jumps == "", $"the maximized window stays as it is, {jumps}");
+                }
+            }
 
             // The hidden icons need the taskbar for a moment.
             var least = r.Bottom;
@@ -3043,6 +3118,8 @@ internal static class Suite
             Native.Press(0x5B, 0x44); // Windows + D
             Wait(3, () => dock.Visible);
             Check(dock.Visible, "the Dock is there while the desktop is shown");
+            Wait(1, () => dock.TopBar.Window.IsVisible == topped);
+            Check(dock.TopBar.Window.IsVisible == topped, "and the top bar");
             Native.Press(0x5B, 0x44);
             Wait(3, () => !dock.Window.IsVisible);
             Check(!dock.Window.IsVisible, "and away when the window is back");
@@ -3064,18 +3141,19 @@ internal static class Suite
             Key(0x1B); // The choice for the other half.
 
             // As up to preview 37.
-            Settings.Now.DockYield = false;
+            Settings.Now.DockYield = Settings.Now.TopBarYield = false;
             dock.Apply();
             Native.ShowWindow(window, 3);
             Wait(3, () => dock.Visible);
             Wait(1);
             Native.GetWindowRect(window, out r);
             Check(dock.Visible && r.Bottom < y + h - 40, $"without the option the Dock stays and the window ends above it, {r.Bottom}");
+            Check(dock.TopBar.Window.IsVisible == topped && (!topped || r.Top >= y + 16), $"the top bar stays too and the window begins below it, {r.Top}");
         }
         finally
         {
             other.KillAll();
-            Settings.Now.DockYield = true;
+            Settings.Now.DockYield = Settings.Now.TopBarYield = true;
             dock.Apply();
         }
         Wait(1);

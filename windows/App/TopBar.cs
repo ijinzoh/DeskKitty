@@ -90,6 +90,7 @@ internal sealed class TopBar : Tile
             panel.Close();
             window.SetVisible(false);
             strip.Release();
+            Displays.KeptTop = 0;
             return;
         }
         Place();
@@ -108,7 +109,10 @@ internal sealed class TopBar : Tile
     public void Place()
     {
         if (!on) return;
-        var next = new Box(screen.Frame.X, strip.Hold(screen, High), screen.Frame.W, High);
+        var yields = Settings.Now.TopBarYield;
+        Displays.KeptTop = yields ? High : 0;
+        if (yields) strip.Release();
+        var next = new Box(screen.Frame.X, yields ? Displays.Ceiling(screen) : strip.Hold(screen, High), screen.Frame.W, High);
         if (next == window.Frame) return;
         window.Place(next);
         Judge();
@@ -116,16 +120,18 @@ internal sealed class TopBar : Tile
 
     /// <summary>Called several times a second.</summary>
     /// <param name="name">The application a window belongs to, or null when it is not a normal window.</param>
-    public void Look(bool covered, Func<nint, string?> name)
+    /// <param name="aside">A maximized window needs the place. Then the bar only comes for the pointer.</param>
+    public void Look(bool covered, bool aside, Func<nint, string?> name)
     {
         if (!on) return;
-        if (covered) panel.Close();
-        if (window.IsVisible == covered)
+        var shown = !covered && (!aside || Called());
+        if (!shown) panel.Close();
+        if (window.IsVisible != shown)
         {
-            window.SetVisible(!covered);
-            if (!covered) window.Raise();
+            window.SetVisible(shown);
+            if (shown) window.Raise();
         }
-        if (covered) return;
+        if (!shown) return;
         var now = Native.GetForegroundWindow();
         var other = now != front && now != 0;
         if (other)
@@ -144,6 +150,39 @@ internal sealed class TopBar : Tile
         }
         Judge();
         Update();
+    }
+
+    private DateTime? entered;
+    private DateTime until;
+    private int clicks;
+    /// <summary>Something at the upper edge was clicked, such as the button that closes a maximized window.</summary>
+    private bool taken;
+    private ContextMenu? options;
+
+    /// <summary>The pointer stays at the upper edge, or the bar is in use.</summary>
+    private bool Called()
+    {
+        var now = DateTime.UtcNow;
+        var pressed = Native.Pressing(1) | Native.Pressing(2);
+        var clicked = pressed || Native.Clicks != clicks;
+        clicks = Native.Clicks;
+        Native.GetCursorPos(out var p);
+        double? y = Displays.At(p.X, p.Y) is { } d && d.Id == screen.Id ? screen.ToLayout(p.X, p.Y).Y : null;
+        if (window.IsVisible)
+        {
+            entered = null;
+            if (y < window.Frame.Bottom + 4 || panel.Open || menu?.IsOpen == true || options?.IsOpen == true || HiddenIcons.Open) until = now.AddSeconds(0.3);
+            return now < until;
+        }
+        if (!(y < window.Frame.Y + 2)) { (entered, taken) = (null, false); return false; }
+        taken |= clicked;
+        if (taken) { entered = null; return false; }
+        entered ??= now;
+        if ((now - entered.Value).TotalSeconds < 0.5) return false;
+        // A game or a presentation.
+        if (Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4 || Desk.Bare(Native.GetForegroundWindow()) && Native.PointerTaken) return false;
+        until = now.AddSeconds(0.6);
+        return true;
     }
 
     /// <summary>한, A or the language of another keyboard. Null when the window does not tell.</summary>
@@ -334,7 +373,7 @@ internal sealed class TopBar : Tile
             InvalidateVisual();
             return;
         }
-        Menus.OpenGlass(Options());
+        options = Menus.OpenGlass(Options());
     }
 
     protected override void OnRender(DrawingContext g)

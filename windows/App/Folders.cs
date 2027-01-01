@@ -49,7 +49,15 @@ internal sealed partial class Kitty
         var before = Shelf.Entries;
         LoadFolders();
         if (force || !before.Select(e => e.Path).SequenceEqual(Shelf.Entries.Select(e => e.Path))) Apply();
+        // One that should be hidden can be seen when it could not be hidden before, or another program shows it.
+        else if (S.Shelf && S.HideOriginals && Shelf.Entries.Any(e => Shell.Desktop.Equals(Path.GetDirectoryName(e.Path), StringComparison.OrdinalIgnoreCase) && !FolderAccess.Shared.IsHidden(e.Path)))
+        {
+            if (attempts++ < 5) SyncIcons();
+        }
+        else attempts = 0;
     }
+
+    private int attempts;
 
     private void SyncIcons() => journal.Sync(
         S.Shelf && S.HideOriginals ? Shelf.Entries.Select(e => e.Path) : [], Shell.Desktop);

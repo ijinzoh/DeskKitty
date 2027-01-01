@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace DeskKitty.Core;
 
@@ -54,8 +55,7 @@ public sealed class IconJournal
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Failed = true;
-            return false;
+            return false; // Another program had the file. The next time can work.
         }
     }
 
@@ -68,8 +68,9 @@ public sealed class IconJournal
 
     private void Conceal(string path)
     {
-        if (Failed || access.Identity(path) is not { } id || Saved.ContainsKey(id) || access.IsHidden(path)) return;
-        if (!Commit(new(Saved) { [id] = Path.GetFileName(path) })) return;
+        if (Failed || access.Identity(path) is not { } id || access.IsHidden(path)) return;
+        // A record of a folder that can be seen is left when it was shown again, but that could not be written down.
+        if (!Saved.ContainsKey(id) && !Commit(new(Saved) { [id] = Path.GetFileName(path) })) return;
         if (!access.SetHidden(path, id, true)) Forget(id);
     }
 
@@ -100,7 +101,16 @@ public static class AtomicFile
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var draft = path + ".new";
-        File.WriteAllText(draft, text);
-        File.Move(draft, path, true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(draft, text);
+                File.Move(draft, path, true);
+                return;
+            }
+            // Virus scanners open a new file for a moment.
+            catch (Exception e) when (attempt < 5 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(15 * attempt); }
+        }
     }
 }

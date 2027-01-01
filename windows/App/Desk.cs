@@ -48,16 +48,15 @@ internal static class Desk
 
     /// <summary>
     /// A game, a video or a browser fills the whole monitor. Some games keep the style of a title bar meanwhile.
-    /// A maximized window has it too, but it leaves the place of the Dock, the top bar or the taskbar free.
+    /// A maximized window leaves the place of the taskbar or a bar free, or there is none and it is not meant to fill the screen.
     /// </summary>
     public static bool Fills(nint h, DisplayInfo screen)
     {
-        const long caption = 0xC00000;
         const int slack = 2; // Some games stay a pixel smaller, so that Windows does not treat them in a special way.
         if (h == 0 || !Native.GetWindowRect(h, out var r)) return false;
         var (x, y, w, t) = screen.ToPixels(screen.Frame);
         if (r.Left > x + slack || r.Top > y + slack || r.Right < x + w - slack || r.Bottom < y + t - slack) return false;
-        if (((long)Native.GetWindowLongPtr(h, -16) & caption) == caption && Native.IsZoomed(h) && !Displays.Reserved(h)) return false;
+        if (Native.IsZoomed(h) && !Displays.Reserved(h)) return false;
         Native.GetWindowThreadProcessId(h, out var process);
         if (process == Environment.ProcessId) return false;
         // The desktop, the Start menu and the task switcher also fill the monitor.
@@ -68,6 +67,9 @@ internal static class Desk
             _ => true,
         };
     }
+
+    /// <summary>A maximized window without a title bar can also be a game.</summary>
+    public static bool Bare(nint h) => h != 0 && Native.IsZoomed(h) && ((long)Native.GetWindowLongPtr(h, -16) & 0xC00000) != 0xC00000;
 
     public static void Add(nint hwnd) => Members.Add(hwnd);
     public static void Remove(nint hwnd) => Members.Remove(hwnd);
