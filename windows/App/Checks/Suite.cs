@@ -3615,6 +3615,28 @@ internal static class Suite
         Wait(3, () => !Marked());
         Check(!Marked(), "the red dot is gone without a click on the icon");
 
+        // What Windows tells for each way to blink and to stop.
+        void Listen(string name, double seconds, Action action)
+        {
+            dock.Heard.Clear();
+            var from = DateTime.UtcNow;
+            action();
+            Wait(seconds);
+            Say($"  heard, {name}: {string.Join(" ", dock.Heard.Where(h => h.Which == window).Select(h => $"{h.What:x}@{(h.At - from).TotalSeconds:0.00}"))}; red {Marked()}");
+        }
+        foreach (var (flags, count) in new[] { (3, 3), (2, 1), (2, 5), (14, 0), (15, 0), (6, 0) })
+        {
+            Apps.Show(window);
+            Wait(0.7);
+            if (!Behind()) break;
+            Listen($"blink {flags} {count}", 5, () => Blink(window, flags, count));
+            Listen($"title after {flags} {count}", 1.5, () => SetWindowTextW(window, $"Title {flags} {count}"));
+            Listen($"stop after {flags} {count}", 2.5, () => Blink(window, 0, 0));
+        }
+        Listen("title without blinking", 1, () => SetWindowTextW(window, "Title"));
+        Apps.Show(window);
+        Wait(0.7);
+
         using var second = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
         Wait(20, () => { second.Refresh(); return second.MainWindowHandle != IntPtr.Zero; });
         Wait(4, () => dock.Items[App()].Windows.Count == 2);

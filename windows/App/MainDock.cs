@@ -255,6 +255,9 @@ internal sealed class MainDock
     private void Told(int what, nint which)
     {
         const int front = 4, blinks = 0x8006, high = 0x8000;
+#if DESKKITTY_TESTS
+        Heard.Add((DateTime.UtcNow, what, which));
+#endif
         var changed = what switch
         {
             blinks => Root(which) is not 0 and var h && h != Root(Native.GetForegroundWindow()) && asking.TryAdd(h, Arrival()),
@@ -1113,6 +1116,7 @@ internal sealed class MainDock
     }
 
 #if DESKKITTY_TESTS
+    public List<(DateTime At, int What, nint Which)> Heard { get; } = [];
     public bool Marked(int i) => Asks(items[i]) is not null;
 
     /// <summary>The middle of the dot below an item on the screen in pixels.</summary>
