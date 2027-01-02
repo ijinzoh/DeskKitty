@@ -2,6 +2,9 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
+// The libraries of Windows only come from Windows. A file with the same name beside the program, for example among the downloads, is not loaded.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace DeskKitty;
 
 /// <summary>Win32 declarations. Behaviour lives next to the feature that uses it.</summary>

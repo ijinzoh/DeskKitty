@@ -99,7 +99,7 @@ public static class Compat
     public static void KillAll(this Process program)
     {
         if (program.HasExited) return;
-        using var end = Process.Start(new ProcessStartInfo("taskkill.exe", $"/PID {program.Id} /T /F") { UseShellExecute = false, CreateNoWindow = true });
+        using var end = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), $"/PID {program.Id} /T /F") { UseShellExecute = false, CreateNoWindow = true });
     }
 }
 #endif

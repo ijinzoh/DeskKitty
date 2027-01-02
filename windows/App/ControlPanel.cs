@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -818,7 +819,7 @@ internal sealed class ControlPanel : Tile
         if (card == Card.Bluetooth && p.X < Circle(area).Right + 4) { Switch(); return; }
         Close();
         if (card == Card.Quick) Native.Press(0x5B, 0x41);
-        else if (card == Card.Calculator) Shell.Open("calc.exe");
+        else if (card == Card.Calculator) Shell.Open(Path.Combine(Environment.SystemDirectory, "calc.exe"));
         else Shell.Open(card switch
         {
             Card.Networks => "ms-availablenetworks:",
