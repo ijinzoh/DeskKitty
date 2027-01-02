@@ -57,7 +57,7 @@ internal sealed class MainDock
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated"), shellTells = Native.RegisterWindowMessageW("SHELLHOOK");
     /// <summary>Windows that asked for attention, such as a chat with a new message, and were not in front since.</summary>
-    private readonly HashSet<nint> asking = [];
+    private readonly Dictionary<nint, ScaleTransform> asking = [];
     private readonly List<string> visitors = [];
     private List<string>? standard;
     private List<Item> items = [];
@@ -250,27 +250,53 @@ internal sealed class MainDock
 
     private static nint Root(nint h) => Native.GetAncestor(h, 3);
 
-    /// <summary>What Windows also tells the taskbar. A window that blinks there gets a red dot here until it is in front.</summary>
+    /// <summary>What Windows also tells the taskbar. A window that blinks there gets a red dot below its icon until it is in front.</summary>
     private void Told(int what, nint which)
     {
         const int front = 4, blinks = 0x8006, high = 0x8000;
         var changed = what switch
         {
-            blinks => Root(which) is not 0 and var h && h != Root(Native.GetForegroundWindow()) && asking.Add(h),
+            blinks => Root(which) is not 0 and var h && h != Root(Native.GetForegroundWindow()) && asking.TryAdd(h, Arrival()),
             front or front | high => asking.Remove(Root(which)),
             _ => false,
         };
         if (changed) face.InvalidateVisual();
     }
 
-    private bool Asks(Item item) => asking.Count > 0 && item.Windows.Exists(h => asking.Contains(Root(h)));
+    /// <summary>The dot swells once when it comes, so that it is noticed without anything that keeps moving.</summary>
+    private static ScaleTransform Arrival()
+    {
+        var size = new ScaleTransform(1, 1);
+        if (!SystemParameters.ClientAreaAnimation) return size;
+        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+        var grow = new DoubleAnimationUsingKeyFrames
+        {
+            KeyFrames =
+            {
+                new DiscreteDoubleKeyFrame(0.6, KeyTime.FromTimeSpan(TimeSpan.Zero)),
+                new EasingDoubleKeyFrame(1.5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180)), ease),
+                new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(480)), ease),
+            },
+        };
+        size.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        size.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        return size;
+    }
+
+    private ScaleTransform? Asks(Item item)
+    {
+        if (asking.Count > 0)
+            foreach (var h in item.Windows)
+                if (asking.TryGetValue(Root(h), out var size)) return size;
+        return null;
+    }
 
     private void Rebuild()
     {
         if (asking.Count > 0)
         {
             var front = Root(Native.GetForegroundWindow());
-            asking.RemoveWhere(h => h == front || !Native.IsWindow(h));
+            foreach (var h in asking.Keys.Where(h => h == front || !Native.IsWindow(h)).ToList()) asking.Remove(h);
         }
         List<(nint Window, DockTarget App)> windows = Apps.Open();
         var next = new List<Item>
@@ -311,7 +337,7 @@ internal sealed class MainDock
             binFull = full;
         }
         items = next;
-        var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}{Asks(i)}"))
+        var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}{Asks(i) is not null}"))
             + $"{DateTime.Now:yyyyMMddHHmm}{binFull}{status.Network}{status.Muted}{status.Battery}{status.Charging}";
         if (look == drawn) return;
         drawn = look;
@@ -1008,8 +1034,31 @@ internal sealed class MainDock
             foreach (var file in Programs(e)) dock.Add(file, at);
         }
 
-        /// <summary>The upper right corner of an icon, where a Mac has the number of new messages.</summary>
-        public static Point Dot(Rect icon) => new(icon.Right - icon.Width * 0.06, icon.Y + icon.Width * 0.06);
+        private static readonly Brush Glow = Glowing();
+
+        private static Brush Glowing()
+        {
+            static Color Red(byte a) => Color.FromArgb(a, 0xff, 0x3b, 0x30);
+            var glow = new RadialGradientBrush { GradientStops = { new(Red(190), 0.3), new(Red(70), 0.6), new(Red(0), 1) } };
+            glow.Freeze();
+            return glow;
+        }
+
+        /// <summary>Below an open application. It is red and glows while a window asks for attention.</summary>
+        private static void Dot(DrawingContext g, Point at, int ink, ScaleTransform? asks)
+        {
+            if (asks is null)
+            {
+                g.DrawEllipse(Paint.Brush(ink), null, at, 2, 2);
+                return;
+            }
+            g.PushTransform(new TranslateTransform(at.X, at.Y));
+            g.PushTransform(asks);
+            g.DrawEllipse(Glow, null, new(), 8, 8);
+            g.DrawEllipse(Paint.Brush(0xff3b30), null, new(), 3.2, 3.2);
+            g.Pop();
+            g.Pop();
+        }
 
         /// <summary>It is pressed or its menu is open, so it is darker.</summary>
         private bool Down(int i, Item item) => Alike(dock.asked, item) || (held && !moved && hover == i && Alike(pressed, item));
@@ -1044,7 +1093,7 @@ internal sealed class MainDock
                             g.Pill(r, w * DockArt.Corner, Paint.Brush(Paint.White, 0.2));
                             g.Label(item.Name[..1], x + w / 2, r.Y + r.Height / 2, w * 0.4, FontWeights.Bold, align: TextAlignment.Center);
                         }
-                        if (item.Windows.Count > 0) g.DrawEllipse(Paint.Brush(ink), null, new(x + w / 2, bottom - 6), 2, 2);
+                        if (item.Windows.Count > 0) Dot(g, new(x + w / 2, bottom - 6), ink, dock.Asks(item));
                         break;
                 }
                 if (item.Kind != Kind.Start && Down(i, item))
@@ -1054,7 +1103,6 @@ internal sealed class MainDock
                     g.DrawRectangle(Paint.Brush(0x000000, 0.42), null, r);
                     if (icon is not null) g.Pop();
                 }
-                if (dock.Asks(item)) g.DrawEllipse(Paint.Brush(0xff3b30), null, Dot(r), w * 0.125, w * 0.125);
             }
             if (hover >= 0 && hover < slots.Length && !dock.list.Open) Bubble.Label(g, name, dock.behind, origin, scale, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2,
                 bottom - (dock.items[hover].Kind == Kind.Start ? Tall : Lift + slots[hover].W) - 3);
@@ -1064,14 +1112,13 @@ internal sealed class MainDock
     }
 
 #if DESKKITTY_TESTS
-    public bool Marked(int i) => Asks(items[i]);
+    public bool Marked(int i) => Asks(items[i]) is not null;
 
-    /// <summary>The middle of the red dot of an item on the screen in pixels.</summary>
+    /// <summary>The middle of the dot below an item on the screen in pixels.</summary>
     public Native.POINT Dot(int i)
     {
         var (x, w) = Slots[i];
-        var dot = Face.Dot(new(x, High - Below - Lift - w, w, w));
-        var p = face.PointToScreen(new(dot.X * scale, dot.Y * scale));
+        var p = face.PointToScreen(new((x + w / 2) * scale, (High - Below - 6) * scale));
         return new() { X = (int)p.X, Y = (int)p.Y };
     }
 

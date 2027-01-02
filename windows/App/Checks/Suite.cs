@@ -3553,7 +3553,7 @@ internal static class Suite
         FlashWindowEx(ref info);
     }
 
-    /// <summary>A window that asks for attention has a red dot at its icon until it is in front.</summary>
+    /// <summary>A window that asks for attention has a red dot below its icon until it is in front.</summary>
     private static void RedDot(MainDock dock, nint window)
     {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
@@ -3585,15 +3585,15 @@ internal static class Suite
         Wait(3, Marked);
         Say($"  red dot after {took.Elapsed.TotalSeconds:0.00} s");
         Check(Marked(), "a window that asks for attention has a red dot");
-        Wait(0.5);
-        Check(Red(), "the red dot is at the corner of the icon");
+        Wait(0.9);
+        Check(Red(), "the red dot is below the icon");
         Screen("59-dock-dot");
         Wait(4);
         Check(Marked() && Red(), "the red dot stays after the blinking");
         var at = dock.Middle(App());
         SetCursorPos(at.X, at.Y);
         Wait(0.8);
-        Check(Red(), "the red dot grows with the icon");
+        Check(Red(), "the red dot stays below the grown icon");
         Screen("59-dock-dot-large");
         Click(dock.Middle(App()));
         Wait(3, () => !Marked());
