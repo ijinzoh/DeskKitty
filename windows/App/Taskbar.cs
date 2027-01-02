@@ -190,12 +190,14 @@ internal sealed class Strip(nint window, bool above = false)
         return screen.ToLayout(0, above ? held.Top : held.Bottom).Y;
     }
 
-    public void Release()
+    /// <summary>Returns true when there was something to give back.</summary>
+    public bool Release()
     {
-        if (!added) return;
+        if (!added) return false;
         var data = new Native.APPBARDATA { cbSize = Marshal.SizeOf<Native.APPBARDATA>(), hWnd = window };
         Native.SHAppBarMessage(Remove, ref data);
         added = false;
+        return true;
     }
 
     /// <summary>

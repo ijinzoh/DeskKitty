@@ -640,8 +640,9 @@ internal sealed class MainDock
         if (!Large(h) || !Native.IsWindowVisible(h) || Native.IsIconic(h) || !Native.GetWindowRect(h, out var r)) return false;
         if (top)
         {
-            var (left, edge, wide, _) = screen.ToPixels(screen.Frame);
-            edge = screen.ToPixels(this.top.Window.Frame).Y;
+            var (left, _, wide, _) = screen.ToPixels(screen.Frame);
+            var (_, edge, _, high) = screen.ToPixels(this.top.Window.Frame);
+            edge += high; // It begins there while it makes room for the bar.
             return r.Left < left + wide - 16 && r.Right > left + 16 && r.Top <= edge + 2 && r.Bottom > edge + 100 && !Apps.Cloaked(h);
         }
         var half = (Total / 2 + Pad) * scale;

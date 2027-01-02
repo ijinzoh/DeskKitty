@@ -2092,6 +2092,15 @@ internal static class Suite
             Wait(0.5);
             Native.GetWindowRect(window, out var r);
             Check(!bar.Window.IsVisible && TaskbarShown && r.Top <= 2, $"the bar alone goes away for a maximized window too, {r.Top}-{r.Bottom}");
+            SetCursorPos(900, 0);
+            Wait(1.5);
+            Native.GetWindowRect(window, out var below);
+            Check(bar.Window.IsVisible && below.Top >= 16 && below.Bottom == r.Bottom, $"with the pointer at the edge it comes above the window, {below.Top}-{below.Bottom}");
+            SetCursorPos(900, 500);
+            Wait(3, () => !bar.Window.IsVisible);
+            Wait(0.5);
+            Native.GetWindowRect(window, out below);
+            Check(!bar.Window.IsVisible && below.Equals(r), $"and the window has the whole place again, {below.Top}-{below.Bottom}");
             Native.ShowWindow(window, 9);
             Wait(3, () => bar.Window.IsVisible);
             Check(bar.Window.IsVisible, "it comes back");
@@ -3049,7 +3058,7 @@ internal static class Suite
         var (x, y, w, h) = Displays.Primary.ToPixels(Displays.Primary.Frame);
         void Rest() => SetCursorPos(x + w / 2, y + h / 2);
         Rest();
-        using var other = Film("$f.FormBorderStyle = 'Sizable'; $f.Bounds = New-Object Drawing.Rectangle 200, 150, 700, 400; ");
+        using var other = Film("$f.FormBorderStyle = 'Sizable'; $f.BackColor = 'White'; $f.Bounds = New-Object Drawing.Rectangle 200, 150, 700, 400; ");
         try
         {
             var window = FilmWindow();
@@ -3094,10 +3103,25 @@ internal static class Suite
                 Check(!bar.Window.IsVisible, "not after a click at the edge, as on a tab or the button that closes a window");
                 Rest();
                 Wait(0.6);
+                SetCursorPos(x + w - 20, y);
+                Wait(1.5);
+                Check(!bar.Window.IsVisible, "not where the window has the button that closes it");
+                Rest();
+                Wait(0.6);
+                var (free, line) = (Displays.Primary.Work, y + (int)(TopBar.High * Displays.Primary.Scale));
                 SetCursorPos(x + w / 2, y);
                 Wait(1.5);
                 Check(bar.Window.IsVisible, "the pointer that stays at the upper edge brings it");
+                Native.GetWindowRect(window, out var below);
+                Check(below.Top >= line - 16 && below.Top <= line && below.Bottom == r.Bottom && Native.IsZoomed(window), $"the window begins below the bar meanwhile, {below.Top}-{below.Bottom}");
+                Check(At(new() { X = x + w - 20, Y = line + 10 }) == window, "the button that closes it is free");
+                Displays.Refresh();
+                Check(Displays.Primary.Work == free, $"no widget moves for it, {Displays.Primary.Work}");
                 Screen("55-bar-over-maximized");
+                SetCursorPos(x + w - 20, line + 10);
+                Wait(1);
+                Native.GetWindowRect(window, out var still);
+                Check(bar.Window.IsVisible && still.Equals(below), $"the window stays there while the pointer is at its buttons, {still.Top}");
                 Native.SetForegroundWindow(window);
                 var controls = bar.Parts.First(p => p.Kind == TopBar.Kind.Controls).Area;
                 Click(Pixel(bar, controls.X + controls.Width / 2, controls.Y + controls.Height / 2));
@@ -3110,6 +3134,10 @@ internal static class Suite
                 Click(new() { X = x + w / 2, Y = y + h / 2 });
                 Wait(1.5);
                 Check(!bar.Panel.Open && !bar.Window.IsVisible, "it goes away after that");
+                Native.GetWindowRect(window, out var whole);
+                Check(whole.Equals(r), $"the window has the whole screen again, {whole.Top}-{whole.Bottom}");
+                Displays.Refresh();
+                Check(Displays.Primary.Work == free && bar.Window.Frame.Y == Displays.Primary.Frame.Y, $"and everything has its place, {Displays.Primary.Work}");
                 if (bar.Parts.FirstOrDefault(p => p.Kind == TopBar.Kind.Hidden) is not null)
                 {
                     SetCursorPos(x + w / 2, y);
@@ -3122,10 +3150,10 @@ internal static class Suite
                     Rest();
                     Wait(1.5);
                     Check(HiddenIcons.Open && bar.Window.IsVisible, "it stays while the hidden icons are open");
+                    var jumps = steady(); // When the bar goes away the window gets its place.
                     Native.SetForegroundWindow(window);
                     Wait(4, () => !HiddenIcons.Open && !bar.Window.IsVisible);
                     Check(!HiddenIcons.Open && !bar.Window.IsVisible, "both go away after that");
-                    var jumps = steady();
                     // When Explorer was too busy to tell about the arrow, the taskbar has to unfold for the first click.
                     if (learned) Check(jumps == "", $"the maximized window stays as it is, {jumps}");
                     else Say($"  not checked: the arrow was not found before the first click, {jumps}");
@@ -3170,6 +3198,23 @@ internal static class Suite
                 Check(!dock.Window.IsVisible, "the Dock goes away for a window in one half of the screen");
             }
             Key(0x1B); // The choice for the other half.
+            if (topped && Native.IsWindowArranged(window))
+            {
+                var bar = dock.TopBar;
+                Native.SetForegroundWindow(window);
+                Wait(1);
+                SetCursorPos(x + w / 4, y);
+                Wait(1.5);
+                Native.GetWindowRect(window, out var half);
+                Say($"  with the bar: {half.Left},{half.Top}-{half.Right},{half.Bottom}, bar {bar.Window.IsVisible}");
+                Screen("57-bar-over-half");
+                Check(bar.Window.IsVisible && half.Top >= y + 16, $"a window in one half makes room for the bar, {half.Top}");
+                Rest();
+                Wait(2, () => !bar.Window.IsVisible);
+                Wait(0.5);
+                Native.GetWindowRect(window, out half);
+                Check(!bar.Window.IsVisible && half.Equals(r), $"and has its place again, {half.Top}-{half.Bottom}");
+            }
 
             // As up to preview 37.
             Settings.Now.DockYield = Settings.Now.TopBarYield = false;

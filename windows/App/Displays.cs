@@ -17,8 +17,11 @@ internal static class Displays
     /// about it, so that a maximized window can use it while the widgets and menus still stay above the Dock.
     /// </summary>
     public static double Kept { get; set; }
-    /// <summary>The same for the top bar.</summary>
-    public static double KeptTop { get; set; }
+    /// <summary>
+    /// The lower line of the top bar while it gives its place to maximized windows, or null. It stays the same while
+    /// such a window makes room for the bar, so that no widget moves then.
+    /// </summary>
+    public static double? Under { get; set; }
 
     /// <summary>Where the free part of the main monitor begins for Windows, now.</summary>
     public static double Ceiling(DisplayInfo screen)
@@ -75,9 +78,9 @@ internal static class Displays
             var inside = panels.Contains(info.szDevice);
             var main = (info.dwFlags & 1) != 0;
             var (frame, work) = (Convert(info.rcMonitor), Convert(info.rcWork));
-            if (main && (Kept > 0 || KeptTop > 0))
+            if (main && (Kept > 0 || Under is not null))
             {
-                var top = work.Y + Box.Round(KeptTop * scale) / scale;
+                var top = Under ?? work.Y;
                 var bottom = Kept > 0 ? Math.Min(work.Bottom, frame.Bottom - Box.Round(Kept * scale) / scale) : work.Bottom;
                 work = new(work.X, top, work.W, bottom - top);
             }
