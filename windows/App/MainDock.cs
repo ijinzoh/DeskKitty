@@ -58,9 +58,9 @@ internal sealed class MainDock
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated"), shellTells = Native.RegisterWindowMessageW("SHELLHOOK");
     /// <summary>Windows that asked for attention, such as a chat with a new message, and were not in front since.</summary>
-    private readonly Dictionary<nint, Asking> asking = [];
+    private readonly Dictionary<nint, Alert> asking = [];
 
-    private sealed class Asking(nint window)
+    private sealed class Alert(nint window)
     {
         public nint Window => window;
         public ScaleTransform Size { get; } = Arrival();
