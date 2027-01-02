@@ -17,18 +17,6 @@ internal static class Displays
     /// about it, so that a maximized window can use it while the widgets and menus still stay above the Dock.
     /// </summary>
     public static double Kept { get; set; }
-    /// <summary>
-    /// The lower line of the top bar while it gives its place to maximized windows, or null. It stays the same while
-    /// such a window makes room for the bar, so that no widget moves then.
-    /// </summary>
-    public static double? Under { get; set; }
-
-    /// <summary>Where the free part of the main monitor begins for Windows, now.</summary>
-    public static double Ceiling(DisplayInfo screen)
-    {
-        var info = new Native.MONITORINFOEX { cbSize = Marshal.SizeOf<Native.MONITORINFOEX>() };
-        return Native.GetMonitorInfoW(Native.MonitorFromWindow(0, 1), ref info) ? screen.ToLayout(0, info.rcWork.Top).Y : screen.Frame.Y;
-    }
 
     /// <summary>Returns true when a monitor, resolution, scale or taskbar area changed.</summary>
     public static bool Refresh()
@@ -78,11 +66,10 @@ internal static class Displays
             var inside = panels.Contains(info.szDevice);
             var main = (info.dwFlags & 1) != 0;
             var (frame, work) = (Convert(info.rcMonitor), Convert(info.rcWork));
-            if (main && (Kept > 0 || Under is not null))
+            if (main && Kept > 0)
             {
-                var top = Under ?? work.Y;
-                var bottom = Kept > 0 ? Math.Min(work.Bottom, frame.Bottom - Box.Round(Kept * scale) / scale) : work.Bottom;
-                work = new(work.X, top, work.W, bottom - top);
+                var bottom = Math.Min(work.Bottom, frame.Bottom - Box.Round(Kept * scale) / scale);
+                work = new(work.X, work.Y, work.W, bottom - work.Y);
             }
             list.Add((main, new(inside ? "internal" : id, frame, work, scale, inside)));
             return true;

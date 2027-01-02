@@ -138,10 +138,24 @@ internal static class Capture
             while (clock.Elapsed.TotalMilliseconds is var now && now < time)
             {
                 Native.SetLayeredWindowAttributes(window, 0, (byte)(strong * (1 - now / time)), 2);
-                Slide.Next();
+                Next();
             }
         }
         finally { Native.DestroyWindow(window); }
+    }
+
+    /// <summary>Waits for the next picture of the screen.</summary>
+    private static void Next()
+    {
+        Answer();
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (Native.DwmFlush() != 0 || System.Diagnostics.Stopwatch.GetTimestamp() - from < System.Diagnostics.Stopwatch.Frequency / 1000) Thread.Sleep(4);
+    }
+
+    /// <summary>Other programs wait for the answer of every window.</summary>
+    private static void Answer()
+    {
+        while (Native.PeekMessageW(out var message, 0, 0, 0, 1)) Native.DispatchMessageW(ref message);
     }
 
     /// <summary>Windows does it, as with the Windows key and Print Screen.</summary>

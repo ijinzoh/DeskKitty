@@ -576,10 +576,10 @@ internal sealed class MainDock
     /// <summary>The Dock keeps no place of its own and goes away for a window that needs it. With the taskbar both keep their places.</summary>
     private static bool Yields => S.DockYield && !S.DockAutoHide && Replaces && Taskbar.Away;
 
-    /// <summary>The same for the top bar.</summary>
+    /// <summary>The top bar is an empty black strip above a maximized window.</summary>
     private static bool TopYields => S.TopBarYield && Bar;
 
-    /// <summary>Whether a window needs the place of the Dock and of the top bar.</summary>
+    /// <summary>Whether a window needs the place of the Dock, and whether a maximized one is below the top bar.</summary>
     private (bool Low, bool High) aside;
     private DateTime weighed;
     /// <summary>Without the Dock nobody lists the windows, so the large ones are remembered when they are in front.</summary>
@@ -610,7 +610,7 @@ internal sealed class MainDock
         }
     }
 
-    /// <summary>One reaches up to the top bar.</summary>
+    /// <summary>A maximized window is below the top bar.</summary>
     private bool Topped
     {
         get
@@ -633,16 +633,17 @@ internal sealed class MainDock
         return found.Exists(h => order.IndexOf(h) is >= 0 and var i && (desktop < 0 || i < desktop));
     }
 
-    public static bool Large(nint h) => h != 0 && (Native.IsZoomed(h) || Arranged(h));
+    private static bool Large(nint h) => h != 0 && (Native.IsZoomed(h) || Arranged(h));
 
     private bool Reaches(nint h, bool top)
     {
         if (!Large(h) || !Native.IsWindowVisible(h) || Native.IsIconic(h) || !Native.GetWindowRect(h, out var r)) return false;
         if (top)
         {
+            if (!Native.IsZoomed(h)) return false;
             var (left, _, wide, _) = screen.ToPixels(screen.Frame);
             var (_, edge, _, high) = screen.ToPixels(this.top.Window.Frame);
-            edge += high; // It begins there while it makes room for the bar.
+            edge += high;
             return r.Left < left + wide - 16 && r.Right > left + 16 && r.Top <= edge + 2 && r.Bottom > edge + 100 && !Apps.Cloaked(h);
         }
         var half = (Total / 2 + Pad) * scale;
@@ -788,7 +789,7 @@ internal sealed class MainDock
         yield return Menus.Item("Windows 설정", () => Shell.Open("ms-settings:"), icon: Icon.Gear);
         yield return Menus.Item("작업 관리자", () => Shell.Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")), icon: Icon.Pulse);
         yield return Menus.Line();
-        yield return Menus.Item("창을 최대화하면 상단 바 숨기기", () => Set(() => S.TopBarYield = !S.TopBarYield), S.TopBarYield);
+        yield return Menus.Item("창을 최대화하면 상단 바를 검은 줄로", () => Set(() => S.TopBarYield = !S.TopBarYield), S.TopBarYield);
         yield return Menus.Item("상단 바 끄기", () => Set(() => BarOn = false));
     }
 

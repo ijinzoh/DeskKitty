@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
+using System.Windows.Media.Animation;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -17,7 +16,8 @@ namespace DeskKitty;
 /// The bar at the top of the main monitor, with the Dock or alone: hidden icons, the language
 /// of the keyboard, sound, network, battery and the clock. Like the menu bar of a Mac it is only white text on the
 /// wallpaper, with the sizes and the order of the Mac, and every item opens its own window. Glass is under what was
-/// clicked, and under text that would be hard to read.
+/// clicked, and under text that would be hard to read. Windows always begin below it. Above a maximized one it is a
+/// black strip, as on a MacBook in full screen, and the items are only there while the pointer is on it.
 /// </summary>
 internal sealed class TopBar : Tile
 {
@@ -32,7 +32,7 @@ internal sealed class TopBar : Tile
     private readonly Strip strip;
     private readonly SystemStatus status;
     private readonly ControlPanel panel;
-    private readonly Pane back = new(), under = new(), wall = new();
+    private readonly Pane back = new(), under = new();
     private List<Part> parts = [];
     private DisplayInfo screen = Displays.Primary;
     private string? letters;
@@ -92,8 +92,6 @@ internal sealed class TopBar : Tile
             panel.Close();
             window.SetVisible(false);
             strip.Release();
-            raised = false;
-            Displays.Under = null;
             return;
         }
         Place();
@@ -112,18 +110,7 @@ internal sealed class TopBar : Tile
     public void Place()
     {
         if (!on) return;
-        var yields = Settings.Now.TopBarYield;
-        double top;
-        if (!yields || raised) top = strip.Hold(screen, High);
-        else
-        {
-            var now = DateTime.UtcNow;
-            if (strip.Release()) released = now;
-            // Explorer can need a moment until the place is free again for it, too.
-            top = (now - released).TotalSeconds < 2 ? window.Frame.Y : Displays.Ceiling(screen);
-        }
-        Displays.Under = yields ? top + Box.Round(High * screen.Scale) / screen.Scale : null;
-        var next = new Box(screen.Frame.X, top, screen.Frame.W, High);
+        var next = new Box(screen.Frame.X, strip.Hold(screen, High), screen.Frame.W, High);
         if (next == window.Frame) return;
         window.Place(next);
         Judge();
@@ -131,29 +118,29 @@ internal sealed class TopBar : Tile
 
     /// <summary>Called several times a second.</summary>
     /// <param name="name">The application a window belongs to, or null when it is not a normal window.</param>
-    /// <param name="aside">
-    /// A maximized window needs the place. Then the bar only comes for the pointer, and the window begins below it
-    /// meanwhile, as on a Mac. So the bar never covers the buttons of the window.
-    /// </param>
-    public void Look(bool covered, bool aside, Func<nint, string?> name)
+    /// <param name="full">There is a maximized window below it.</param>
+    public void Look(bool covered, bool full, Func<nint, string?> name)
     {
-        if (!on || sliding) return;
-        var called = !covered && aside && Called();
-        var shown = !covered && (!aside || called);
-        if (!shown) panel.Close();
-        if (raised != called)
+        if (!on) return;
+        if (covered) panel.Close();
+        if (window.IsVisible == covered)
         {
-            raised = called;
+            window.SetVisible(!covered);
+            if (!covered) window.Raise();
+        }
+        if (covered) return;
+        if (full != black.On)
+        {
+            black.Set(full);
+            items.Set(!full || Used);
+            Judge();
             InvalidateVisual();
-            if (aside && !covered && window.IsVisible != raised && Glide()) return;
-            Place();
         }
-        if (window.IsVisible != shown)
+        else if (full && items.On && !Used && (DateTime.UtcNow - used).TotalSeconds > 0.3)
         {
-            window.SetVisible(shown);
-            if (shown) window.Raise();
+            items.Set(false);
+            InvalidateVisual();
         }
-        if (!shown) return;
         var now = Native.GetForegroundWindow();
         var other = now != front && now != 0;
         if (other)
@@ -174,107 +161,48 @@ internal sealed class TopBar : Tile
         Update();
     }
 
-    /// <summary>The bar comes or goes while a picture of the windows glides to their new place. Returns false when that is not possible.</summary>
-    private bool Glide()
+    /// <summary>Something that comes and goes softly.</summary>
+    private sealed class Fade(bool on)
     {
-        if (!Animated) return false;
-        var (x, y, w, _) = screen.ToPixels(window.Frame);
-        var tall = (int)Box.Round(High * screen.Scale);
-        var (_, _, _, all) = screen.ToPixels(screen.Frame);
-        var desktop = Desk.Host;
-        var moved = Desk.Order().TakeWhile(h => h != desktop).Where(h => MainDock.Large(h) && Native.IsWindowVisible(h) && !Native.IsIconic(h)
-            && Native.GetWindowRect(h, out var r) && r.Left < x + w - 16 && r.Right > x + 16 && r.Top <= y + tall + 2 && r.Bottom > y + 4 * tall && !Apps.Cloaked(h)).ToList();
-        if (moved.Count == 0) return false;
-        Native.RECT area = new() { Left = x + w, Top = y, Right = x, Bottom = y };
-        foreach (var h in moved)
-        {
-            Native.GetWindowRect(h, out var r);
-            area.Left = Math.Min(area.Left, Math.Max(x, r.Left));
-            area.Right = Math.Max(area.Right, Math.Min(x + w, r.Right));
-            area.Bottom = Math.Max(area.Bottom, Math.Min(screen.ToPixels(screen.Frame).Y + all, r.Bottom));
-        }
-        if (Slide.Start(area, tall, raised, moved, Arrived) is not { } slide) return false;
-        sliding = true;
-        if (raised)
-        {
-            Update();
-            Judge();
-            window.SetVisible(true);
-            slide.Under(window.Handle);
-        }
-        // First the bar is drawn. Then Explorer is asked, which can take a moment.
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
-        {
-            slide.Go();
-            Place();
-        });
-        return true;
+        private AnimationClock? clock;
+        public bool On { get; private set; } = on;
 
-        void Arrived(Action done) => Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        public void Set(bool on)
         {
-            sliding = false;
-            if (!raised) window.SetVisible(false);
-            else if (window.IsVisible) window.Raise();
-            InvalidateVisual();
-            done();
-        });
+            if (On == on) return;
+            On = on;
+            clock = SystemParameters.ClientAreaAnimation ? new DoubleAnimation(on ? 0 : 1, on ? 1 : 0, TimeSpan.FromMilliseconds(140)).CreateClock() : null;
+        }
+
+        public void Push(DrawingContext g) => g.PushOpacity(On ? 1 : 0, clock);
     }
 
-    /// <summary>The windows are on their way to their new place.</summary>
-    private bool sliding;
+    /// <summary>The strip above a maximized window, and what is written in it.</summary>
+    private readonly Fade black = new(false), items = new(true);
 #if DESKKITTY_TESTS
-    public bool Sliding => sliding;
-    /// <summary>The machines for the checks have animations switched off.</summary>
-    public static bool Always { get; set; }
-    private static bool Animated => Always || SystemParameters.ClientAreaAnimation;
-#else
-    private static bool Animated => SystemParameters.ClientAreaAnimation;
+    public bool Black => black.On;
+    public bool Lit => items.On;
 #endif
-    /// <summary>It was called to a maximized window, which makes room for it.</summary>
-    private bool raised;
-    private DateTime released;
-    private DateTime? entered;
-    private DateTime until;
-    private int clicks;
-    /// <summary>Something at the upper edge was clicked, such as the button that closes a maximized window.</summary>
-    private bool taken;
+    private DateTime used;
     private ContextMenu? options;
 
-    /// <summary>The pointer stays at the upper edge, or the bar is in use.</summary>
-    private bool Called()
+    /// <summary>The pointer is on the bar, or something is open that belongs to it.</summary>
+    private bool Used
     {
-        var now = DateTime.UtcNow;
-        var pressed = Native.Pressing(1) | Native.Pressing(2);
-        var clicked = pressed || Native.Clicks != clicks;
-        clicks = Native.Clicks;
-        Native.GetCursorPos(out var p);
-        double? y = Displays.At(p.X, p.Y) is { } d && d.Id == screen.Id ? screen.ToLayout(p.X, p.Y).Y : null;
-        var used = panel.Open || menu?.IsOpen == true || options?.IsOpen == true || HiddenIcons.Open;
-        if (raised || used && window.IsVisible)
+        get
         {
-            entered = null;
-            // Not while the pointer is on its way to a button or tab of the window, which would move away from it.
-            const double title = 48;
-            if (used || pressed || y < window.Frame.Bottom + title) until = now.AddSeconds(0.3);
-            return now < until;
+            var now = IsMouseOver || panel.Open || menu?.IsOpen == true || options?.IsOpen == true || HiddenIcons.Open;
+            if (now) used = DateTime.UtcNow;
+            return now;
         }
-        if (!(y < window.Frame.Y + 2)) { (entered, taken) = (null, false); return false; }
-        taken |= clicked;
-        if (taken || Closing(p)) { entered = null; return false; }
-        entered ??= now;
-        if ((now - entered.Value).TotalSeconds < 0.5) return false;
-        // A game or a presentation.
-        if (Native.SHQueryUserNotificationState(out var state) == 0 && state is 3 or 4 || Desk.Bare(Native.GetForegroundWindow()) && Native.PointerTaken) return false;
-        until = now.AddSeconds(0.6);
-        return true;
     }
 
-    /// <summary>The pointer is where a window has the buttons that close it and make it smaller.</summary>
-    private bool Closing(Native.POINT p)
+    protected override void OnMouseEnter(MouseEventArgs e)
     {
-        const double buttons = 160;
-        var under = Native.GetAncestor(Native.WindowFromPoint(p), 2);
-        return Apps.Class(under) is not ("Progman" or "WorkerW") && Native.GetWindowRect(under, out var r) && p.X >= r.Right - buttons * screen.Scale;
+        used = DateTime.UtcNow;
+        if (items.On) return;
+        items.Set(true);
+        InvalidateVisual();
     }
 
     /// <summary>한, A or the language of another keyboard. Null when the window does not tell.</summary>
@@ -316,7 +244,7 @@ internal sealed class TopBar : Tile
         var area = Items;
         area.Offset(window.Frame.X, window.Frame.Y);
         if (known.Area != area || known.Picture != DockArt.Above) known = Read(area);
-        var next = (known.Dark, !known.Clear || !raised && Over(area));
+        var next = black.On ? (false, false) : (known.Dark, !known.Clear || Over(area));
         if (next == look) return;
         look = next;
         InvalidateVisual();
@@ -400,6 +328,7 @@ internal sealed class TopBar : Tile
     {
         if (hover == i) return;
         hover = i;
+        Cursor = i >= 0 ? Cursors.Hand : Cursors.Arrow;
         // Once one window is open, the pointer alone opens the others, as on the Mac.
         if (panel.Open && i >= 0 && Of(parts[i].Kind) is { } other && other != panel.Shown) Open(parts[i], other);
         InvalidateVisual();
@@ -474,22 +403,25 @@ internal sealed class TopBar : Tile
         var (x, y, _, _) = screen.ToPixels(window.Frame);
         void Glass(Pane pane, Rect area) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
             look.Dark ? GlassLook.Drop : GlassLook.Panel(known.Light) with { Edge = 8, Bend = 12 }, new(area.X - 8, 0, area.Width + 16, High));
-        // Between the windows and the edge there can be others. The wallpaper looks the same there as on the desktop.
-        if (raised || sliding) wall.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(-40, -40, window.Frame.W + 80, High + 80), 0, null, new(1, 0, 0, 1, 0, 0), new(0, 0, window.Frame.W, High));
+        black.Push(g);
+        g.DrawRectangle(Paint.Brush(0), null, new(0, 0, window.Frame.W, High));
+        g.Pop();
         if (look.Plate) Glass(back, Items);
         for (var i = 0; i < parts.Count; i++)
         {
             var area = parts[i].Area;
             g.DrawRectangle(Paint.Brush(Paint.White, 0.01), null, area); // Nothing at all could not be clicked.
-            if (parts[i].Kind == Kind.Hidden ? HiddenIcons.Shown : parts[i].Kind == Kind.Kitty ? menu?.IsOpen == true : panel.Open && Of(parts[i].Kind) == panel.Shown) Glass(under, area);
-            else if (i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(Ink, 0.16));
+            var open = parts[i].Kind == Kind.Hidden ? HiddenIcons.Shown : parts[i].Kind == Kind.Kitty ? menu?.IsOpen == true : panel.Open && Of(parts[i].Kind) == panel.Shown;
+            if (open && !black.On) Glass(under, area);
+            else if (open || i == hover) g.Pill(new(area.X, 3, area.Width, High - 6), 13, Paint.Brush(Ink, open ? 0.26 : 0.16));
         }
-        OnGlass(Write, !look.Dark);
+        OnGlass(Write, !look.Dark && !black.On);
     }
 
     protected override void Write(DrawingContext g)
     {
         var ink = Ink;
+        items.Push(g);
         foreach (var part in parts)
         {
             var area = part.Area;
@@ -514,5 +446,6 @@ internal sealed class TopBar : Tile
                 case Kind.Battery: g.Battery(at + 13, middle, 26, status.Battery ?? 0, status.Charging, ink); break;
             }
         }
+        g.Pop();
     }
 }

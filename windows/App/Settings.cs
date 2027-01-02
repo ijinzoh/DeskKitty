@@ -91,7 +91,7 @@ internal sealed class Settings
     public bool DockClock { get; set; }
     /// <summary>The bar at the top of the screen with the application in front, the status and the clock. For the Dock in the place of the taskbar.</summary>
     public bool TopBar { get; set; } = true;
-    /// <summary>A maximized window also gets the place of the top bar, which comes when the pointer stays at the upper edge.</summary>
+    /// <summary>Above a maximized window the top bar is a black strip, and its items come with the pointer.</summary>
     public bool TopBarYield { get; set; } = true;
     /// <summary>The same bar while the taskbar is shown. Off until the user turns it on, because the taskbar has most of it.</summary>
     public bool TopBarAlone { get; set; }

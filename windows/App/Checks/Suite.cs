@@ -459,51 +459,6 @@ internal static class Suite
     }
 
     /// <summary>Watches a window every millisecond, because it can jump for less than a tenth of a second. Ends with the call of the result.</summary>
-    /// <summary>
-    /// Follows the upper edge of a white window on the screen while the top bar comes or goes, in lines from
-    /// <paramref name="y"/>, and how many times its middle was not white.
-    /// </summary>
-    private static Func<(List<(long At, int Line)> Edge, int Dark)> Follow(int x, int y, int middle)
-    {
-        var (edge, dark, stop) = (new List<(long, int)>(), 0, false);
-        var clock = Stopwatch.StartNew();
-        var watch = System.Threading.Tasks.Task.Run(() =>
-        {
-            const int tall = 60;
-            while (!System.Threading.Volatile.Read(ref stop))
-            {
-                if (Shot.Read(x, y, 1, middle - y) is { } bits)
-                {
-                    var line = 0;
-                    while (line < tall && Math.Min(bits[line * 4], Math.Min(bits[line * 4 + 1], bits[line * 4 + 2])) < 232) line++;
-                    if (edge.Count == 0 || edge[^1].Item2 != line) edge.Add((clock.ElapsedMilliseconds, line));
-                    if (bits[^4] < 240) dark++;
-                }
-                System.Threading.Thread.Sleep(3);
-            }
-        });
-        return () =>
-        {
-            System.Threading.Volatile.Write(ref stop, true);
-            watch.Wait();
-            return (edge, dark);
-        };
-    }
-
-    private static void Glides(string what, (List<(long At, int Line)> Edge, int Dark) seen, int from, int to)
-    {
-        var lines = seen.Edge.ConvertAll(e => e.Line);
-        Say($"  {what}: {string.Join(" ", seen.Edge.Select(e => $"{e.Line}@{e.At}"))}, middle dark {seen.Dark}");
-        Say("    " + string.Join(" ", Slide.Log.Select(l => $"{l.What}@{l.At:0}")));
-        Check(lines.Count > 0 && Math.Abs(lines[0] - from) <= 1 && Math.Abs(lines[^1] - to) <= 1, $"{what}: from {from} to {to}");
-        Check(lines.Zip(lines.Skip(1), (a, b) => (b - a) * Math.Sign(to - from)).All(d => d > 0), $"{what}: never back");
-        Check(lines.Count >= 5, $"{what}: the way between is seen, {lines.Count}");
-        var steps = Slide.Log.Select(l => int.TryParse(l.What, out var at) ? at : -1).Where(at => at >= 0).Prepend(from).ToList();
-        var most = steps.Zip(steps.Skip(1), (a, b) => Math.Abs(b - a)).DefaultIfEmpty(99).Max();
-        Check(steps.Count > 10 && most <= 6 && steps[^1] == to, $"{what}: in small steps, {steps.Count} with at most {most}");
-        Check(seen.Dark == 0, $"{what}: the window is always seen");
-    }
-
     private static Func<string> Steady(nint window)
     {
         var seen = new List<string>();
@@ -2133,22 +2088,16 @@ internal static class Suite
             SetCursorPos(900, 500);
             Native.SetForegroundWindow(window);
             Native.ShowWindow(window, 3);
-            Wait(3, () => !bar.Window.IsVisible);
-            Wait(0.5);
+            Wait(3, () => bar.Black && !bar.Lit);
             Native.GetWindowRect(window, out var r);
-            Check(!bar.Window.IsVisible && TaskbarShown && r.Top <= 2, $"the bar alone goes away for a maximized window too, {r.Top}-{r.Bottom}");
+            Check(bar.Black && !bar.Lit && TaskbarShown && r.Top >= 16, $"the bar alone is a black strip above a maximized window too, {r.Top}-{r.Bottom}");
             SetCursorPos(900, 0);
-            Wait(1.5);
-            Native.GetWindowRect(window, out var below);
-            Check(bar.Window.IsVisible && below.Top >= 16 && below.Bottom == r.Bottom, $"with the pointer at the edge it comes above the window, {below.Top}-{below.Bottom}");
+            Wait(1, () => bar.Lit);
+            Check(bar.Lit, "with its items for the pointer");
             SetCursorPos(900, 500);
-            Wait(3, () => !bar.Window.IsVisible);
-            Wait(0.5);
-            Native.GetWindowRect(window, out below);
-            Check(!bar.Window.IsVisible && below.Equals(r), $"and the window has the whole place again, {below.Top}-{below.Bottom}");
             Native.ShowWindow(window, 9);
-            Wait(3, () => bar.Window.IsVisible);
-            Check(bar.Window.IsVisible, "it comes back");
+            Wait(3, () => !bar.Black);
+            Check(!bar.Black && bar.Lit, "it is clear again");
             Settings.Now.TopBarAlone = false;
         }
         Settings.Now.BottomDock = false;
@@ -3139,9 +3088,10 @@ internal static class Suite
             Wait(0.5);
             Native.GetWindowRect(window, out var r);
             Say($"  maximized: {r.Left},{r.Top}-{r.Right},{r.Bottom} on {w} x {h}, widgets in {Displays.Primary.Work}");
-            Check(!dock.Window.IsVisible && !dock.TopBar.Window.IsVisible, "the Dock and the top bar go away for a maximized window");
+            Check(!dock.Window.IsVisible, "the Dock goes away for a maximized window");
             Check(r.Bottom >= y + h - 2, $"a maximized window reaches the lower edge, {r.Bottom}");
-            Check(r.Top <= y + 2, $"it begins at the upper edge, {r.Top}");
+            var upper = y + (topped ? (int)(TopBar.High * Displays.Primary.Scale) : 0);
+            Check(r.Top <= upper && r.Top >= upper - 16, $"it begins below the top bar, {r.Top}");
             Check(!topped || Displays.Primary.Work.Y >= Displays.Primary.Frame.Y + TopBar.High - 1, "the widgets still begin below the top bar");
             Check(Displays.Primary.Work.Bottom < Displays.Primary.Frame.Bottom - 40, "the widgets still leave the place of the Dock free");
             Screen("53-dock-maximized");
@@ -3159,77 +3109,54 @@ internal static class Suite
             if (topped)
             {
                 var bar = dock.TopBar;
-                SetCursorPos(x + w / 2, y);
-                Wait(0.3);
-                var early = bar.Window.IsVisible;
-                Rest();
-                Wait(0.8);
-                Check(!early && !bar.Window.IsVisible, "a pointer that only touches the upper edge does not bring the top bar");
-                Click(new() { X = x + w / 2, Y = y });
-                Wait(1.2);
-                Check(!bar.Window.IsVisible, "not after a click at the edge, as on a tab or the button that closes a window");
-                Rest();
-                Wait(0.6);
-                SetCursorPos(x + w - 20, y);
-                Wait(1.5);
-                Check(!bar.Window.IsVisible, "not where the window has the button that closes it");
-                Rest();
-                Wait(0.6);
-                var (free, line) = (Displays.Primary.Work, y + (int)(TopBar.High * Displays.Primary.Scale));
-                TopBar.Always = true;
-                var glide = Follow(x + w / 4, y, y + h / 2);
-                SetCursorPos(x + w / 2, y);
-                Wait(2);
-                Glides("the window makes room", glide(), 0, line - y);
-                Check(bar.Window.IsVisible && !bar.Sliding, "the pointer that stays at the upper edge brings it");
-                Native.GetWindowRect(window, out var below);
-                Check(below.Top >= line - 16 && below.Top <= line && below.Bottom == r.Bottom && Native.IsZoomed(window), $"the window begins below the bar meanwhile, {below.Top}-{below.Bottom}");
-                Check(At(new() { X = x + w - 20, Y = line + 10 }) == window, "the button that closes it is free");
-                Displays.Refresh();
-                Check(Displays.Primary.Work == free, $"no widget moves for it, {Displays.Primary.Work}");
+                var steady = Steady(window);
+                var line = y + (int)(TopBar.High * Displays.Primary.Scale);
+                int Bright()
+                {
+                    var bits = Shot.Read(x, y, w, line - y);
+                    var count = 0;
+                    for (var i = 0; i < (bits?.Length ?? 0); i += 4) if (bits![i] > 60 || bits[i + 1] > 60 || bits[i + 2] > 60) count++;
+                    return bits is null ? -1 : count;
+                }
+                Check(bar.Black && !bar.Lit && Bright() == 0, $"the strip is black and empty, {Bright()}");
+                Check(At(new() { X = x + w - 20, Y = line + 10 }) == window, "the button that closes the window is below it");
+                SetCursorPos(x + w / 4, y);
+                var clock = Stopwatch.StartNew();
+                Wait(1, () => bar.Lit);
+                Say($"  the items come after {clock.ElapsedMilliseconds} ms");
+                Check(bar.Lit && clock.ElapsedMilliseconds < 200, $"the pointer brings the items at once, {clock.ElapsedMilliseconds} ms");
+                Wait(0.5);
+                Check(Bright() > 300, $"they are seen, {Bright()}");
                 Screen("55-bar-over-maximized");
                 SetCursorPos(x + w - 20, line + 10);
-                Wait(1);
-                Native.GetWindowRect(window, out var still);
-                Check(bar.Window.IsVisible && still.Equals(below), $"the window stays there while the pointer is at its buttons, {still.Top}");
+                Wait(1.2);
+                Check(!bar.Lit && Bright() == 0, $"they go away with the pointer, {Bright()}");
                 Native.SetForegroundWindow(window);
                 var controls = bar.Parts.First(p => p.Kind == TopBar.Kind.Controls).Area;
                 Click(Pixel(bar, controls.X + controls.Width / 2, controls.Y + controls.Height / 2));
-                Rest();
                 SetCursorPos(x + w - 120, y + 200);
                 Wait(1.5);
-                Check(bar.Panel.Open && bar.Window.IsVisible, "it stays while the control center is open");
+                Check(bar.Panel.Open && bar.Lit, "they stay while the control center is open");
                 Screen("56-controls-over-maximized");
                 Rest();
                 Click(new() { X = x + w / 2, Y = y + h / 2 });
                 Wait(1.5);
-                Check(!bar.Panel.Open && !bar.Window.IsVisible, "it goes away after that");
-                SetCursorPos(x + w / 2, y);
-                Wait(2);
-                glide = Follow(x + w / 4, y, y + h / 2);
-                Rest();
-                Wait(1.8);
-                Glides("the window gets its place back", glide(), line - y, 0);
-                Native.GetWindowRect(window, out var whole);
-                Check(whole.Equals(r), $"the window has the whole screen again, {whole.Top}-{whole.Bottom}");
-                Displays.Refresh();
-                Check(Displays.Primary.Work == free && bar.Window.Frame.Y == Displays.Primary.Frame.Y, $"and everything has its place, {Displays.Primary.Work}");
-                if (bar.Parts.FirstOrDefault(p => p.Kind == TopBar.Kind.Hidden) is not null)
+                Check(!bar.Panel.Open && !bar.Lit && bar.Black, "and go away after that");
+                var jumps = steady();
+                Check(jumps == "", $"the window never moves for the bar, {jumps}");
+                if (bar.Parts.FirstOrDefault(p => p.Kind == TopBar.Kind.Hidden) is { } arrow)
                 {
-                    SetCursorPos(x + w / 2, y);
-                    Wait(1.5);
                     var learned = HiddenIcons.Learned || ClassOf(HiddenIcons.Window) == "NotifyIconOverflowWindow";
-                    var steady = Steady(window);
-                    var area = bar.Parts.First(p => p.Kind == TopBar.Kind.Hidden).Area;
-                    Click(Pixel(bar, area.X + area.Width / 2, area.Y + area.Height / 2));
+                    steady = Steady(window);
+                    Click(Pixel(bar, arrow.Area.X + arrow.Area.Width / 2, arrow.Area.Y + arrow.Area.Height / 2));
                     Wait(5, () => HiddenIcons.Open);
                     Rest();
                     Wait(1.5);
-                    Check(HiddenIcons.Open && bar.Window.IsVisible, "it stays while the hidden icons are open");
-                    var jumps = steady(); // When the bar goes away the window gets its place.
+                    Check(HiddenIcons.Open && bar.Lit, "they stay while the hidden icons are open");
                     Native.SetForegroundWindow(window);
-                    Wait(4, () => !HiddenIcons.Open && !bar.Window.IsVisible);
-                    Check(!HiddenIcons.Open && !bar.Window.IsVisible, "both go away after that");
+                    Wait(4, () => !HiddenIcons.Open && !bar.Lit);
+                    Check(!HiddenIcons.Open && !bar.Lit, "both go away after that");
+                    jumps = steady();
                     // When Explorer was too busy to tell about the arrow, the taskbar has to unfold for the first click.
                     if (learned) Check(jumps == "", $"the maximized window stays as it is, {jumps}");
                     else Say($"  not checked: the arrow was not found before the first click, {jumps}");
@@ -3253,7 +3180,7 @@ internal static class Suite
             Wait(3, () => dock.Visible);
             Check(dock.Visible, "the Dock is there while the desktop is shown");
             Wait(1, () => dock.TopBar.Window.IsVisible == topped);
-            Check(dock.TopBar.Window.IsVisible == topped, "and the top bar");
+            Check(dock.TopBar.Window.IsVisible == topped && !dock.TopBar.Black, "and the top bar, which is clear");
             Native.Press(0x5B, 0x44);
             Wait(8, () => !dock.Window.IsVisible); // Explorer can take its time to bring the windows back.
             Check(!dock.Window.IsVisible, $"and away when the window is back, {Around(window)}");
@@ -3279,17 +3206,8 @@ internal static class Suite
                 var bar = dock.TopBar;
                 Native.SetForegroundWindow(window);
                 Wait(1);
-                SetCursorPos(x + w / 4, y);
-                Wait(1.5);
-                Native.GetWindowRect(window, out var half);
-                Say($"  with the bar: {half.Left},{half.Top}-{half.Right},{half.Bottom}, bar {bar.Window.IsVisible}");
+                Check(bar.Window.IsVisible && !bar.Black && bar.Lit && r.Top >= y + 16, $"the top bar stays clear above a window in one half, {r.Top}");
                 Screen("57-bar-over-half");
-                Check(bar.Window.IsVisible && half.Top >= y + 16, $"a window in one half makes room for the bar, {half.Top}");
-                Rest();
-                Wait(2, () => !bar.Window.IsVisible);
-                Wait(0.5);
-                Native.GetWindowRect(window, out half);
-                Check(!bar.Window.IsVisible && half.Equals(r), $"and has its place again, {half.Top}-{half.Bottom}");
             }
 
             // As up to preview 37.
@@ -3301,12 +3219,12 @@ internal static class Suite
             Native.GetWindowRect(window, out r);
             Check(dock.Visible && r.Bottom < y + h - 40, $"without the option the Dock stays and the window ends above it, {r.Bottom}");
             Check(dock.TopBar.Window.IsVisible == topped && (!topped || r.Top >= y + 16), $"the top bar stays too and the window begins below it, {r.Top}");
+            Check(!topped || !dock.TopBar.Black && dock.TopBar.Lit, "with its items");
         }
         finally
         {
             other.KillAll();
             Settings.Now.DockYield = Settings.Now.TopBarYield = true;
-            TopBar.Always = false;
             dock.Apply();
         }
         Wait(1);
