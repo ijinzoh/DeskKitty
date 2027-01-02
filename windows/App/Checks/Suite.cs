@@ -73,6 +73,7 @@ internal static class Suite
             void Dock(string name, Action action) { if (part is "" or "dock") Step(name, action); }
             void Bar(string name, Action action) { if (part is "" or "bar") Step(name, action); }
             void Screens(string name, Action action) { if (part is "" or "screens") Step(name, action); }
+            void Scales(string name, Action action) { if (part is "" or "scales") Step(name, action); }
             void Preview(string name, Action action) { if (part is "" or "preview") Step(name, action); }
             void Widgets(string name, Action action) { if (part is "" or "widgets") Step(name, action); }
             void Step(string name, Action action)
@@ -106,6 +107,7 @@ internal static class Suite
                 Bar("top bar", () => WithApplication(w => TopBarWorks(kitty, w)));
                 Screens("Dock with a full screen", () => WithApplication(w => DockElsewhere(kitty, w)));
                 Screens("top bar with a full screen and other wallpapers", () => WithApplication(w => TopBarElsewhere(kitty, w)));
+                Scales("black strip at every scale of the screen", () => StripOnScales(kitty));
                 Dock("logos of Store apps", StoreLogos);
                 Dock("side Dock", () => SideDockOpens(kitty));
                 Dock("side Dock and full screen", () => SideDockOverGames(kitty));
@@ -2609,6 +2611,91 @@ internal static class Suite
         Wait(10, () => { kitty.CheckDisplays(); return Displays.Primary.Scale < 1.1; });
         Wait(3);
         Native.SetForegroundWindow(window);
+    }
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] private static extern int SeenArea(nint hwnd, int attribute, out Native.RECT area, int size);
+
+    /// <summary>
+    /// The black strip and a maximized window meet on the same line of pixels at each scale of the screen. The window stays
+    /// maximized while the scale changes, as for somebody who changes it in the settings.
+    /// </summary>
+    private static void StripOnScales(Kitty kitty)
+    {
+        const uint magnification = 0x9F;
+        var bar = kitty.MainDock.TopBar;
+        var before = Displays.Primary.Work;
+        SetCursorPos(900, 500);
+        Settings.Now.BottomDock = true;
+        kitty.Apply();
+        Wait(6, () => { kitty.CheckDisplays(); return bar.Window.IsVisible && Displays.Primary.Work.Y > Displays.Primary.Frame.Y + 20; });
+        var white = new Window { Title = "DeskKitty-White", Background = Brushes.White, Width = 700, Height = 400, Left = 200, Top = 150 };
+        try
+        {
+            white.Show();
+            white.Activate();
+            var window = new System.Windows.Interop.WindowInteropHelper(white).Handle;
+            Native.SetForegroundWindow(window);
+            Wait(1);
+            white.WindowState = WindowState.Maximized;
+            Wait(1);
+            foreach (var step in new[] { 0, 1, 2, 3, 0 })
+            {
+                var scale = 1 + step / 4.0;
+                Magnify(magnification, step, 0, 1);
+                Wait(10, () => { kitty.CheckDisplays(); return Math.Abs(Displays.Primary.Scale - scale) < 0.01; });
+                Wait(2.5);
+                var d = Displays.Primary;
+                if (Math.Abs(d.Scale - scale) > 0.01) { Say($"  not checked: {scale:0%}, this machine has {d.Scale:0%}"); continue; }
+                var (x, y, w, h) = d.ToPixels(d.Frame);
+                SetCursorPos(x + w / 2, y + h / 2);
+                if (Native.GetForegroundWindow() != window) Native.SetForegroundWindow(window);
+                Wait(3, () => bar.Black && !bar.Lit);
+                Wait(0.6);
+                if (Native.GetForegroundWindow() != window || At(new() { X = x + w / 2, Y = y + h / 2 }) != window)
+                {
+                    Say($"  not checked: {scale:0%}, {ClassOf(Native.GetForegroundWindow())} is in front");
+                    continue;
+                }
+                var tall = (int)Box.Round(TopBar.High * scale);
+                Native.GetWindowRect(bar.Window.Handle, out var strip);
+                SeenArea(window, 9, out var seen, Marshal.SizeOf<Native.RECT>());
+                var lines = new[] { x + 2, x + w / 4, x + w / 2, x + w * 3 / 4, x + w - 3 }.Select(at =>
+                {
+                    if (Shot.Read(at, y, 1, tall + 12) is not { } bits) return -1;
+                    var line = 0;
+                    while (line < tall + 12 && Math.Max(bits[line * 4], Math.Max(bits[line * 4 + 1], bits[line * 4 + 2])) < 8) line++;
+                    return line;
+                }).ToList();
+                Say($"  {scale:0%}: strip {strip.Left},{strip.Top}-{strip.Right},{strip.Bottom}, window from {seen.Top} to {seen.Bottom} of {h}, black lines {string.Join(" ", lines)}, free from {d.Work.Y * scale:0.##}");
+                Check(bar.Black && !bar.Lit, $"{scale:0%}: the strip is empty");
+                Check(strip.Top == y && strip.Bottom == y + tall && strip.Left == x && strip.Right == x + w, $"{scale:0%}: the strip has the height of {tall} pixels and the width of the screen");
+                Check(seen.Top == strip.Bottom, $"{scale:0%}: the window begins where the strip ends, {seen.Top}");
+                Check(lines.All(line => line == tall), $"{scale:0%}: nothing is seen between them, {string.Join(" ", lines)}");
+                Screen($"58-strip-{100 * scale:0}-empty");
+                SetCursorPos(x + w / 4, y);
+                Wait(1, () => bar.Lit);
+                Wait(0.5);
+                Check(bar.Lit, $"{scale:0%}: the pointer brings the items");
+                var right = bar.Parts.Max(p => p.Area.Right) * scale;
+                Check(right <= w && right > w - 16 * scale, $"{scale:0%}: the clock is at the right end, {right:0}");
+                Screen($"58-strip-{100 * scale:0}");
+                SeenArea(window, 9, out var still, Marshal.SizeOf<Native.RECT>());
+                Check(still.Equals(seen), $"{scale:0%}: the window does not move");
+                SetCursorPos(x + w / 2, y + h / 2);
+                Wait(1, () => !bar.Lit);
+            }
+        }
+        finally
+        {
+            Magnify(magnification, 0, 0, 1);
+            white.Close();
+        }
+        Wait(10, () => { kitty.CheckDisplays(); return Displays.Primary.Scale < 1.1; });
+        Wait(1, () => !bar.Black);
+        Check(!bar.Black, "the bar is clear without the window");
+        Settings.Now.BottomDock = false;
+        kitty.Apply();
+        Wait(4, () => { kitty.CheckDisplays(); return Displays.Primary.Work == before; });
     }
 
     /// <summary>A picture for the example of a song.</summary>
