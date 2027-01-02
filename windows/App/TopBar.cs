@@ -199,7 +199,8 @@ internal sealed class TopBar : Tile
         {
             Update();
             Judge();
-            window.SetVisible(true); // Below the picture, which came later.
+            window.SetVisible(true);
+            slide.Under(window.Handle);
         }
         // First the bar is drawn. Then Explorer is asked, which can take a moment.
         Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>

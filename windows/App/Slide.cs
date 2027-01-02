@@ -22,7 +22,7 @@ internal sealed class Slide
     private readonly bool down;
     private readonly List<(nint Window, int Top)> windows;
     private readonly Action<Action> arrived;
-    private bool shown;
+    private nint cover;
 #if DESKKITTY_TESTS
     /// <summary>What the last one did, in milliseconds since the picture was asked for.</summary>
     public static List<(double At, string What)> Log { get; private set; } = [];
@@ -47,7 +47,7 @@ internal sealed class Slide
         var slide = new Slide(area, by, down, windows, arrived);
         new Thread(slide.Run) { IsBackground = true, Name = "slide" }.Start();
         slide.ready.Wait();
-        return slide.shown ? slide : null;
+        return slide.cover != 0 ? slide : null;
     }
 
     private Slide(Native.RECT area, int by, bool down, IEnumerable<nint> windows, Action<Action> arrived)
@@ -55,6 +55,10 @@ internal sealed class Slide
         (this.area, this.by, this.down, this.arrived) = (area, by, down, arrived);
         this.windows = [.. windows.Select(h => (h, Top(h)))];
     }
+
+    /// <summary>Puts a window right below the picture. Windows shows every window above the others at first.</summary>
+    public void Under(nint other) =>
+        Native.SetWindowPos(other, cover, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
 
     /// <summary>The bar is drawn below the picture, and the windows begin to move.</summary>
     public void Go() => go.Set();
@@ -86,7 +90,7 @@ internal sealed class Slide
             if (window == 0 || !Paint(255, from)) return;
             Native.ShowWindow(window, 8);
             Native.DwmFlush();
-            shown = true;
+            cover = window;
             Note("shown");
             ready.Set();
             for (var i = 0; i < 400 && !go.Wait(5); i++) Answer();

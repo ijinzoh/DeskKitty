@@ -497,7 +497,7 @@ internal static class Suite
         Say("    " + string.Join(" ", Slide.Log.Select(l => $"{l.What}@{l.At:0}")));
         Check(lines.Count > 0 && Math.Abs(lines[0] - from) <= 1 && Math.Abs(lines[^1] - to) <= 1, $"{what}: from {from} to {to}");
         Check(lines.Zip(lines.Skip(1), (a, b) => (b - a) * Math.Sign(to - from)).All(d => d > 0), $"{what}: never back");
-        Check(lines.Count >= 4, $"{what}: the way between is seen, {lines.Count}");
+        Check(lines.Count >= 5, $"{what}: the way between is seen, {lines.Count}");
         var steps = Slide.Log.Select(l => int.TryParse(l.What, out var at) ? at : -1).Where(at => at >= 0).Prepend(from).ToList();
         var most = steps.Zip(steps.Skip(1), (a, b) => Math.Abs(b - a)).DefaultIfEmpty(99).Max();
         Check(steps.Count > 10 && most <= 6 && steps[^1] == to, $"{what}: in small steps, {steps.Count} with at most {most}");
