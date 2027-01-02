@@ -472,13 +472,13 @@ internal static class Suite
             const int tall = 60;
             while (!System.Threading.Volatile.Read(ref stop))
             {
-                if (Shot.Read(x, y, 1, tall) is { } bits)
+                if (Shot.Read(x, y, 1, middle - y) is { } bits)
                 {
                     var line = 0;
                     while (line < tall && Math.Min(bits[line * 4], Math.Min(bits[line * 4 + 1], bits[line * 4 + 2])) < 232) line++;
                     if (edge.Count == 0 || edge[^1].Item2 != line) edge.Add((clock.ElapsedMilliseconds, line));
+                    if (bits[^4] < 240) dark++;
                 }
-                if (Shot.Read(x, middle, 1, 1) is { } one && one[0] < 240) dark++;
                 System.Threading.Thread.Sleep(3);
             }
         });
@@ -494,6 +494,7 @@ internal static class Suite
     {
         var lines = seen.Edge.ConvertAll(e => e.Line);
         Say($"  {what}: {string.Join(" ", seen.Edge.Select(e => $"{e.Line}@{e.At}"))}, middle dark {seen.Dark}");
+        Say("    " + string.Join(" ", Slide.Log.Select(l => $"{l.What}@{l.At:0}")));
         Check(lines.Count > 0 && Math.Abs(lines[0] - from) <= 1 && Math.Abs(lines[^1] - to) <= 1, $"{what}: from {from} to {to}");
         Check(lines.Zip(lines.Skip(1), (a, b) => (b - a) * Math.Sign(to - from)).All(d => d > 0), $"{what}: never back");
         Check(lines.Count >= 6, $"{what}: in small steps, {lines.Count}");

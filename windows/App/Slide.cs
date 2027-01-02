@@ -23,6 +23,18 @@ internal sealed class Slide
     private readonly List<(nint Window, int Top)> windows;
     private readonly Action<Action> arrived;
     private bool shown;
+#if DESKKITTY_TESTS
+    /// <summary>What the last one did, in milliseconds since the picture was asked for.</summary>
+    public static List<(double At, string What)> Log { get; private set; } = [];
+    private readonly Stopwatch whole = Stopwatch.StartNew();
+#endif
+    [Conditional("DESKKITTY_TESTS")]
+    private void Note(string what)
+    {
+#if DESKKITTY_TESTS
+        Log.Add((whole.Elapsed.TotalMilliseconds, what));
+#endif
+    }
 
     /// <summary>The picture is over the windows now and looks like them. Returns null when Windows does not allow one.</summary>
     /// <param name="area">The windows together, with the place of the bar, in pixels.</param>
@@ -54,6 +66,9 @@ internal sealed class Slide
         // The lowest lines are never in the picture, because there the windows end at the same place before and after.
         int w = area.Right - area.Left, h = area.Bottom - area.Top - by;
         int from = down ? area.Top : area.Top + by, to = down ? area.Top + by : area.Top;
+#if DESKKITTY_TESTS
+        Log = [];
+#endif
         nint screen = 0, memory = 0, picture = 0, before = 0, window = 0;
         try
         {
@@ -72,9 +87,11 @@ internal sealed class Slide
             Native.ShowWindow(window, 8);
             Native.DwmFlush();
             shown = true;
+            Note("shown");
             ready.Set();
             for (var i = 0; i < 400 && !go.Wait(5); i++) Answer();
 
+            Note("go");
             var clock = Stopwatch.StartNew();
             double last = 0;
             var tops = windows.ConvertAll(a => a.Top);
@@ -85,12 +102,19 @@ internal sealed class Slide
                 var rest = 1 - Math.Min(1, now / Time);
                 var next = to + (int)Math.Round((from - to) * rest * rest * rest);
                 if (next != at) Native.SetWindowPos(window, 0, area.Left, at = next, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+                Note($"{at - area.Top}");
                 var seen = windows.ConvertAll(a => Top(a.Window));
-                if (!seen.SequenceEqual(tops)) (tops, last) = (seen, now);
+                if (!seen.SequenceEqual(tops))
+                {
+                    (tops, last) = (seen, now);
+                    Note("windows moved");
+                }
                 // An application can need a moment until it has drawn itself in its new size.
                 if (now >= Time && (last > 0 && now - last >= Calm || now >= Most)) break;
             }
+            Note("there");
             Finish();
+            Note("fades");
             clock.Restart();
             while (clock.Elapsed.TotalMilliseconds is var now && now < Fade)
             {
@@ -100,6 +124,7 @@ internal sealed class Slide
         }
         finally
         {
+            Note("end");
             if (window != 0) Native.DestroyWindow(window);
             if (before != 0) Native.SelectObject(memory, before);
             if (picture != 0) Native.DeleteObject(picture);
