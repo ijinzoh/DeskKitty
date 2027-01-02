@@ -58,7 +58,16 @@ internal sealed class MainDock
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated"), shellTells = Native.RegisterWindowMessageW("SHELLHOOK");
     /// <summary>Windows that asked for attention, such as a chat with a new message, and were not in front since.</summary>
-    private readonly Dictionary<nint, ScaleTransform> asking = [];
+    private readonly Dictionary<nint, Asking> asking = [];
+
+    private sealed class Asking(nint window)
+    {
+        public nint Window => window;
+        public ScaleTransform Size { get; } = Arrival();
+        public string Title { get; set; } = Apps.Title(window);
+        /// <summary>Since when it looks as if the application itself has stopped asking.</summary>
+        public DateTime? Quiet { get; set; }
+    }
     private readonly List<string> visitors = [];
     private List<string>? standard;
     private List<Item> items = [];
@@ -254,15 +263,35 @@ internal sealed class MainDock
     /// <summary>What Windows also tells the taskbar. A window that blinks there gets a red dot below its icon until it is in front.</summary>
     private void Told(int what, nint which)
     {
-        const int front = 4, blinks = 0x8006, high = 0x8000;
-        var changed = what switch
+        const int front = 4, drawn = 6, high = 0x8000;
+        if (what is not (front or front | high or drawn or drawn | high) || what == drawn && asking.Count == 0) return;
+        var h = Root(which);
+        asking.TryGetValue(h, out var known);
+        switch (what)
         {
-            blinks => Root(which) is not 0 and var h && h != Root(Native.GetForegroundWindow()) && asking.TryAdd(h, Arrival()),
-            front or front | high => asking.Remove(Root(which)),
-            _ => false,
-        };
-        if (changed) face.InvalidateVisual();
+            case drawn | high:
+                if (known is not null) known.Quiet = null;
+                else if (h != 0 && h != Root(Native.GetForegroundWindow()))
+                {
+                    asking[h] = new(which);
+                    face.InvalidateVisual();
+                }
+                break;
+            case drawn:
+                // Between two blinks, when the application stops it, for example because the message was read on a phone, and for a new title.
+                if (known is null || known.Window != which) break;
+                var title = Apps.Title(which);
+                if (title == known.Title) known.Quiet ??= DateTime.UtcNow;
+                known.Title = title;
+                break;
+            default:
+                if (asking.Remove(h)) face.InvalidateVisual();
+                break;
+        }
     }
+
+    /// <summary>Longer than between two blinks, which are 0.5 s apart unless Windows is set to a slower cursor.</summary>
+    private static readonly TimeSpan Calmed = TimeSpan.FromSeconds(1.8);
 
     /// <summary>The dot swells once when it comes, so that it is noticed without anything that keeps moving.</summary>
     private static ScaleTransform Arrival()
@@ -288,7 +317,7 @@ internal sealed class MainDock
     {
         if (asking.Count > 0)
             foreach (var h in item.Windows)
-                if (asking.TryGetValue(Root(h), out var size)) return size;
+                if (asking.TryGetValue(Root(h), out var size)) return size.Size;
         return null;
     }
 
@@ -297,7 +326,8 @@ internal sealed class MainDock
         if (asking.Count > 0)
         {
             var front = Root(Native.GetForegroundWindow());
-            foreach (var h in asking.Keys.Where(h => h == front || !Native.IsWindow(h)).ToList()) asking.Remove(h);
+            var now = DateTime.UtcNow;
+            foreach (var h in asking.Where(a => a.Key == front || !Native.IsWindow(a.Key) || now - a.Value.Quiet > Calmed).Select(a => a.Key).ToList()) asking.Remove(h);
         }
         List<(nint Window, DockTarget App)> windows = Apps.Open();
         var next = new List<Item>

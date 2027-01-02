@@ -3545,6 +3545,7 @@ internal static class Suite
     private struct FLASHWINFO { public int Size; public nint Window; public int Flags, Count, Pause; }
 
     [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FLASHWINFO info);
+    [DllImport("user32.dll")] private static extern nint LoadIconW(nint module, nint name);
 
     /// <summary>What chat programs do for a new message.</summary>
     private static void Blink(nint window, int flags = 3, int count = 3)
@@ -3558,6 +3559,7 @@ internal static class Suite
     {
         int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
         bool Marked() => App() is >= 0 and var i && dock.Marked(i);
+        var all = Stopwatch.StartNew();
         bool Red()
         {
             var p = dock.Dot(App());
@@ -3615,6 +3617,33 @@ internal static class Suite
         Wait(3, () => !Marked());
         Check(!Marked(), "the red dot is gone without a click on the icon");
 
+        // A message that was read on a phone: the application stops it itself and its window stays behind.
+        if (!Behind()) return;
+        Blink(window, 14, 0);
+        Wait(2.6);
+        Check(Marked(), "the red dot stays while it blinks");
+        Blink(window, 0, 0);
+        took.Restart();
+        Wait(5, () => !Marked());
+        Say($"  the red dot is gone {took.Elapsed.TotalSeconds:0.0} s after the application stops it");
+        Check(!Marked() && Native.GetForegroundWindow() == other, "the red dot is gone when the application stops it");
+        // The number of messages in the title and another icon are no reason to forget them.
+        Blink(window);
+        Wait(4);
+        SetWindowTextW(window, "DeskKitty (1)");
+        Wait(0.3);
+        SetWindowTextW(window, "DeskKitty (2)");
+        Wait(3);
+        Check(Marked(), "the red dot stays for a new title");
+        SendMessageW(window, 0x80, 1, LoadIconW(0, 32515));
+        Wait(3);
+        Check(Marked(), "the red dot stays for a new icon");
+        Blink(window, 0, 0);
+        Wait(5, () => !Marked());
+        Check(!Marked(), "the red dot is gone when the application stops it after the blinking");
+        Apps.Show(window);
+        Wait(0.7);
+
         using var second = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
         Wait(20, () => { second.Refresh(); return second.MainWindowHandle != IntPtr.Zero; });
         Wait(4, () => dock.Items[App()].Windows.Count == 2);
@@ -3627,6 +3656,7 @@ internal static class Suite
         Check(!Marked(), "the red dot is gone with its window");
         Apps.Show(window);
         Wait(1);
+        Say($"  the checks of the red dot took {all.Elapsed.TotalSeconds:0} s");
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetWindowTextW(nint window, string text);
