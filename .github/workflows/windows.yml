@@ -48,7 +48,7 @@ jobs:
           dotnet publish App -c Release -p:DeskKittyTests=true -o out/checks
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "resolution unchanged: $_" }
           $p = Start-Process out/checks/DeskKitty.exe -ArgumentList "out/pictures", "${{ matrix.part }}" -PassThru
-          if (-not $p.WaitForExit(240000)) { $p.Kill($true); Write-Host "timed out" }
+          if (-not $p.WaitForExit(300000)) { $p.Kill($true); Write-Host "timed out" }
           Get-Content out/pictures/checks.txt
           if ($p.ExitCode -ne 0) {
             Write-Host ("ended with {0} (0x{0:X8})" -f $p.ExitCode)

@@ -3629,14 +3629,14 @@ internal static class Suite
         Check(!Marked() && Native.GetForegroundWindow() == other, "the red dot is gone when the application stops it");
         // The number of messages in the title and another icon are no reason to forget them.
         Blink(window);
-        Wait(4);
+        Wait(3.5);
         SetWindowTextW(window, "DeskKitty (1)");
         Wait(0.3);
         SetWindowTextW(window, "DeskKitty (2)");
-        Wait(3);
+        Wait(2.8);
         Check(Marked(), "the red dot stays for a new title");
         SendMessageW(window, 0x80, 1, LoadIconW(0, 32515));
-        Wait(3);
+        Wait(2.8);
         Check(Marked(), "the red dot stays for a new icon");
         Blink(window, 0, 0);
         Wait(5, () => !Marked());

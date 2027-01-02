@@ -64,7 +64,21 @@ internal sealed class MainDock
     {
         public nint Window => window;
         public ScaleTransform Size { get; } = Arrival();
-        public string Title { get; set; } = Apps.Title(window);
+        private (string Title, nint Large, nint Small) face = Face(window);
+
+        /// <summary>Whether it has another title or icon than the last time.</summary>
+        public bool Changed()
+        {
+            var last = face;
+            face = Face(window);
+            return face != last;
+        }
+
+        private static (string, nint, nint) Face(nint window) => (Apps.Title(window), Icon(window, 1), Icon(window, 0));
+
+        // A program that hangs is not waited for.
+        private static nint Icon(nint window, nint size) => Native.SendMessageTimeoutW(window, 0x7F, size, 0, 2, 60, out var icon) != 0 ? icon : 0;
+
         /// <summary>Since when it looks as if the application itself has stopped asking.</summary>
         public DateTime? Quiet { get; set; }
     }
@@ -278,11 +292,8 @@ internal sealed class MainDock
                 }
                 break;
             case drawn:
-                // Between two blinks, when the application stops it, for example because the message was read on a phone, and for a new title.
-                if (known is null || known.Window != which) break;
-                var title = Apps.Title(which);
-                if (title == known.Title) known.Quiet ??= DateTime.UtcNow;
-                known.Title = title;
+                // Between two blinks, when the application stops it, for example because the message was read on a phone, and for a new title or icon.
+                if (known?.Window == which && !known.Changed()) known.Quiet ??= DateTime.UtcNow;
                 break;
             default:
                 if (asking.Remove(h)) face.InvalidateVisual();
