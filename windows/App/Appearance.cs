@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
 namespace DeskKitty;
@@ -55,7 +58,10 @@ internal static class Contrast
     }
 }
 
-/// <summary>A picture of the whole screen, made and saved by Windows itself, as with the Windows key and Print Screen.</summary>
+/// <summary>
+/// A picture of the whole screen in the folder of Windows and in the clipboard. Windows itself needs seconds for it,
+/// so it is only asked when DeskKitty may not read the screen or write into the folder.
+/// </summary>
 internal static class Capture
 {
     private static string Folder
@@ -74,8 +80,73 @@ internal static class Capture
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; } // The first picture makes the folder.
     }
 
-    /// <returns>The new file, or null when none came because another application has these keys.</returns>
+    /// <returns>The new file, or null when there is none.</returns>
     public static async Task<string?> Take()
+    {
+        var picture = await Task.Run(() =>
+        {
+            Native.DwmFlush(); // What was just closed is gone.
+            Native.DwmFlush();
+            // All monitors together.
+            return Shot.Picture(Native.GetSystemMetrics(76), Native.GetSystemMetrics(77), Native.GetSystemMetrics(78), Native.GetSystemMetrics(79));
+        });
+        if (picture is null) return await Ask();
+        if (SystemParameters.ClientAreaAnimation) new Thread(Flash) { IsBackground = true }.Start();
+        var saved = new TaskCompletionSource<string?>();
+        var thread = new Thread(() =>
+        {
+            try { Clipboard.SetImage(picture); }
+            catch (ExternalException) { } // Another application keeps it. The file is still there.
+            saved.SetResult(Save(picture));
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return await saved.Task ?? await Ask();
+    }
+
+    private static string? Save(BitmapSource picture)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var name = Path.Combine(Folder, $"스크린샷 {DateTime.Now:yyyy-MM-dd HHmmss}");
+            var file = name + ".png";
+            for (var i = 2; File.Exists(file); i++) file = $"{name} ({i}).png";
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(picture));
+            using var to = new FileStream(file, FileMode.CreateNew);
+            png.Save(to);
+            return file;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or ExternalException) { return null; }
+    }
+
+    /// <summary>A short light on the main monitor tells that the picture was taken.</summary>
+    private static void Flash()
+    {
+        const double time = 200, strong = 110;
+        const long style = Native.WS_EX_TOPMOST | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TRANSPARENT | Native.WS_EX_NOACTIVATE | 0x80000;
+        const uint white = 6, popup = 0x80000000;
+        var window = Native.CreateWindowExW((uint)style, "Static", "DeskKitty", popup | white, 0, 0, Native.GetSystemMetrics(0), Native.GetSystemMetrics(1), 0, 0, 0, 0);
+        if (window == 0) return;
+        try
+        {
+            Native.SetLayeredWindowAttributes(window, 0, 0, 2);
+            Native.ShowWindow(window, 8);
+            Native.UpdateWindow(window);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.Elapsed.TotalMilliseconds is var now && now < time)
+            {
+                Native.SetLayeredWindowAttributes(window, 0, (byte)(strong * (1 - now / time)), 2);
+                Slide.Next();
+            }
+        }
+        finally { Native.DestroyWindow(window); }
+    }
+
+    /// <summary>Windows does it, as with the Windows key and Print Screen.</summary>
+    /// <returns>The new file, or null when none came because another application has these keys.</returns>
+    public static async Task<string?> Ask()
     {
         var before = await Task.Run(Files);
         const byte windows = 0x5B, print = 0x2C;

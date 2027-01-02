@@ -43,7 +43,22 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
     /// <summary>The same of a whole window, also where it is covered or outside of the screen.</summary>
     public static byte[]? Read(nint window, int w, int h) => Copy(w, h, (to, _) => Native.PrintWindow(window, to, 2));
 
-    private static byte[]? Copy(int w, int h, Func<nint, nint, bool> paint)
+    /// <summary>A sharp picture of a part of the screen.</summary>
+    public static BitmapSource? Picture(int x, int y, int w, int h) => Copy(w, h, (to, screen) => Native.BitBlt(to, 0, 0, w, h, screen, x, y, 0x00CC0020), bits =>
+    {
+        var picture = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, bits, w * h * 4, w * 4);
+        picture.Freeze();
+        return picture;
+    });
+
+    private static byte[]? Copy(int w, int h, Func<nint, nint, bool> paint) => Copy(w, h, paint, bits =>
+    {
+        var all = new byte[w * h * 4];
+        Marshal.Copy(bits, all, 0, all.Length);
+        return all;
+    });
+
+    private static T? Copy<T>(int w, int h, Func<nint, nint, bool> paint, Func<nint, T> use) where T : class
     {
         var info = new Native.BITMAPINFO { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
         nint screen = Native.GetDC(0), memory = 0, picture = 0, before = 0;
@@ -53,10 +68,7 @@ internal sealed record Shot(byte[] Bits, int W, int H, int X, int Y)
             picture = Native.CreateDIBSection(screen, ref info, 0, out var bits, 0, 0);
             if (memory == 0 || picture == 0) return null;
             before = Native.SelectObject(memory, picture);
-            if (!paint(memory, screen)) return null;
-            var all = new byte[w * h * 4];
-            Marshal.Copy(bits, all, 0, all.Length);
-            return all;
+            return paint(memory, screen) ? use(bits) : null;
         }
         finally
         {

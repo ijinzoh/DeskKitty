@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DeskKitty.Core;
 
 namespace DeskKitty;
@@ -135,15 +137,16 @@ internal sealed class TopBar : Tile
     /// </param>
     public void Look(bool covered, bool aside, Func<nint, string?> name)
     {
-        if (!on) return;
+        if (!on || sliding) return;
         var called = !covered && aside && Called();
         var shown = !covered && (!aside || called);
         if (!shown) panel.Close();
         if (raised != called)
         {
             raised = called;
-            Place();
             InvalidateVisual();
+            if (aside && !covered && window.IsVisible != raised && Glide()) return;
+            Place();
         }
         if (window.IsVisible != shown)
         {
@@ -171,6 +174,56 @@ internal sealed class TopBar : Tile
         Update();
     }
 
+    /// <summary>The bar comes or goes while a picture of the windows glides to their new place. Returns false when that is not possible.</summary>
+    private bool Glide()
+    {
+        if (!SystemParameters.ClientAreaAnimation) return false;
+        var (x, y, w, _) = screen.ToPixels(window.Frame);
+        var tall = (int)Box.Round(High * screen.Scale);
+        var (_, _, _, all) = screen.ToPixels(screen.Frame);
+        var desktop = Desk.Host;
+        var moved = Desk.Order().TakeWhile(h => h != desktop).Where(h => MainDock.Large(h) && Native.IsWindowVisible(h) && !Native.IsIconic(h)
+            && Native.GetWindowRect(h, out var r) && r.Left < x + w - 16 && r.Right > x + 16 && r.Top <= y + tall + 2 && r.Bottom > y + 4 * tall && !Apps.Cloaked(h)).ToList();
+        if (moved.Count == 0) return false;
+        Native.RECT area = new() { Left = x + w, Top = y, Right = x, Bottom = y };
+        foreach (var h in moved)
+        {
+            Native.GetWindowRect(h, out var r);
+            area.Left = Math.Min(area.Left, Math.Max(x, r.Left));
+            area.Right = Math.Max(area.Right, Math.Min(x + w, r.Right));
+            area.Bottom = Math.Max(area.Bottom, Math.Min(screen.ToPixels(screen.Frame).Y + all, r.Bottom));
+        }
+        if (Slide.Start(area, tall, raised, moved, Arrived) is not { } slide) return false;
+        sliding = true;
+        if (raised)
+        {
+            Update();
+            Judge();
+            window.SetVisible(true); // Below the picture, which came later.
+        }
+        // First the bar is drawn. Then Explorer is asked, which can take a moment.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            slide.Go();
+            Place();
+        });
+        return true;
+
+        void Arrived(Action done) => Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+        {
+            sliding = false;
+            if (!raised) window.SetVisible(false);
+            else if (window.IsVisible) window.Raise();
+            InvalidateVisual();
+            done();
+        });
+    }
+
+    /// <summary>The windows are on their way to their new place.</summary>
+    private bool sliding;
+#if DESKKITTY_TESTS
+    public bool Sliding => sliding;
+#endif
     /// <summary>It was called to a maximized window, which makes room for it.</summary>
     private bool raised;
     private DateTime released;
@@ -416,7 +469,7 @@ internal sealed class TopBar : Tile
         void Glass(Pane pane, Rect area) => pane.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(area.X, 3, area.Width, High - 6), 13, null,
             look.Dark ? GlassLook.Drop : GlassLook.Panel(known.Light) with { Edge = 8, Bend = 12 }, new(area.X - 8, 0, area.Width + 16, High));
         // Between the windows and the edge there can be others. The wallpaper looks the same there as on the desktop.
-        if (raised) wall.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(-40, -40, window.Frame.W + 80, High + 80), 0, null, new(1, 0, 0, 1, 0, 0), new(0, 0, window.Frame.W, High));
+        if (raised || sliding) wall.Draw(g, DockArt.Above, new(x, y), screen.Scale, new(-40, -40, window.Frame.W + 80, High + 80), 0, null, new(1, 0, 0, 1, 0, 0), new(0, 0, window.Frame.W, High));
         if (look.Plate) Glass(back, Items);
         for (var i = 0; i < parts.Count; i++)
         {

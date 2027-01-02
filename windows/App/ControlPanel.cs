@@ -203,8 +203,7 @@ internal sealed class ControlPanel : Tile
     private async void Photograph()
     {
         Close();
-        for (var i = 0; i < 40 && window.IsVisible; i++) await Task.Delay(25);
-        await Task.Delay(100);
+        if (window.IsVisible) Vanish();
         if (await Capture.Take() is { } file) Captured(file);
         else Native.Press(0x5B, 0x10, 0x53); // The other way of Windows, where the part of the screen is chosen.
     }
@@ -258,10 +257,8 @@ internal sealed class ControlPanel : Tile
     {
         if (!SystemParameters.ClientAreaAnimation)
         {
-            BeginAnimation(OpacityProperty, null);
-            slide.BeginAnimation(TranslateTransform.YProperty, null);
-            (Opacity, slide.Y) = (1, 0);
-            if (!comes) Gone();
+            if (comes) Still();
+            else Vanish();
             return;
         }
         var time = TimeSpan.FromMilliseconds(comes ? 260 : 220);
@@ -271,6 +268,21 @@ internal sealed class ControlPanel : Tile
         else fade.Completed += (_, _) => { if (!open) Gone(); };
         BeginAnimation(OpacityProperty, fade);
         slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(comes ? 0 : -8, time) { EasingFunction = ease, From = comes ? -8 : null });
+    }
+
+    private void Still()
+    {
+        BeginAnimation(OpacityProperty, null);
+        slide.BeginAnimation(TranslateTransform.YProperty, null);
+        (Opacity, slide.Y) = (1, 0);
+    }
+
+    /// <summary>Gone at once.</summary>
+    private void Vanish()
+    {
+        window.SetVisible(false);
+        Still();
+        Gone();
     }
 
     private void Gone()

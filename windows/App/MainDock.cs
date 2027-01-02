@@ -633,7 +633,7 @@ internal sealed class MainDock
         return found.Exists(h => order.IndexOf(h) is >= 0 and var i && (desktop < 0 || i < desktop));
     }
 
-    private static bool Large(nint h) => h != 0 && (Native.IsZoomed(h) || Arranged(h));
+    public static bool Large(nint h) => h != 0 && (Native.IsZoomed(h) || Arranged(h));
 
     private bool Reaches(nint h, bool top)
     {

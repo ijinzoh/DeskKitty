@@ -78,7 +78,7 @@ internal static partial class Native
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] public static extern nint WindowFromPoint(POINT point);
     [DllImport("user32.dll")] private static extern bool GetClipCursor(out RECT area);
-    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] private static extern bool GetCursorInfo(ref CURSORINFO info);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -437,6 +437,20 @@ internal static partial class Native
     [DllImport("gdi32.dll")] public static extern nint SelectObject(nint dc, nint thing);
     [DllImport("gdi32.dll")] public static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int fromX, int fromY, uint how);
     [DllImport("user32.dll")] public static extern bool PrintWindow(nint hwnd, nint dc, uint flags);
+
+    // Windows without WPF, for what moves over the whole screen for a moment
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MSG { public nint hwnd; public uint message; public nint wParam, lParam; public uint time; public POINT pt; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BLENDFUNCTION { public byte Operation, Flags, Alpha, Format; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint CreateWindowExW(uint more, string kind, string title, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint data);
+    [DllImport("user32.dll")] public static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32.dll")] public static extern bool UpdateWindow(nint hwnd);
+    [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(nint hwnd, nint screen, ref POINT place, ref SIZE size, nint from, ref POINT start, uint key, ref BLENDFUNCTION blend, uint how);
+    [DllImport("user32.dll")] public static extern bool PeekMessageW(out MSG message, nint hwnd, uint first, uint last, uint remove);
+    [DllImport("user32.dll")] public static extern nint DispatchMessageW(ref MSG message);
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     public static extern int AssocQueryStringW(uint flags, int str, string assoc, string? extra, StringBuilder? result, ref uint length);
 }

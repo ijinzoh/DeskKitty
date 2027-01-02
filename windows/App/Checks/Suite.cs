@@ -459,6 +459,50 @@ internal static class Suite
     }
 
     /// <summary>Watches a window every millisecond, because it can jump for less than a tenth of a second. Ends with the call of the result.</summary>
+    /// <summary>
+    /// Follows the upper edge of a white window on the screen while the top bar comes or goes, in lines from
+    /// <paramref name="y"/>, and how many times its middle was not white.
+    /// </summary>
+    private static Func<(List<(long At, int Line)> Edge, int Dark)> Follow(int x, int y, int middle)
+    {
+        var (edge, dark, stop) = (new List<(long, int)>(), 0, false);
+        var clock = Stopwatch.StartNew();
+        var watch = System.Threading.Tasks.Task.Run(() =>
+        {
+            const int tall = 60;
+            while (!System.Threading.Volatile.Read(ref stop))
+            {
+                if (Shot.Read(x, y, 1, tall) is { } bits)
+                {
+                    var line = 0;
+                    while (line < tall && Math.Min(bits[line * 4], Math.Min(bits[line * 4 + 1], bits[line * 4 + 2])) < 232) line++;
+                    if (edge.Count == 0 || edge[^1].Item2 != line) edge.Add((clock.ElapsedMilliseconds, line));
+                }
+                if (Shot.Read(x, middle, 1, 1) is { } one && one[0] < 240) dark++;
+                System.Threading.Thread.Sleep(3);
+            }
+        });
+        return () =>
+        {
+            System.Threading.Volatile.Write(ref stop, true);
+            watch.Wait();
+            return (edge, dark);
+        };
+    }
+
+    private static void Glides(string what, (List<(long At, int Line)> Edge, int Dark) seen, int from, int to)
+    {
+        var lines = seen.Edge.ConvertAll(e => e.Line);
+        Say($"  {what}: {string.Join(" ", seen.Edge.Select(e => $"{e.Line}@{e.At}"))}, middle dark {seen.Dark}");
+        if (!SystemParameters.ClientAreaAnimation) { Say("  not checked: animations are off"); return; }
+        Check(lines.Count > 0 && Math.Abs(lines[0] - from) <= 1 && Math.Abs(lines[^1] - to) <= 1, $"{what}: from {from} to {to}");
+        Check(lines.Zip(lines.Skip(1), (a, b) => (b - a) * Math.Sign(to - from)).All(d => d > 0), $"{what}: never back");
+        Check(lines.Count >= 6, $"{what}: in small steps, {lines.Count}");
+        Check(seen.Dark == 0, $"{what}: the window is always seen");
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool Animations(uint what, uint none, nint on, uint how);
+
     private static Func<string> Steady(nint window)
     {
         var seen = new List<string>();
@@ -2738,11 +2782,29 @@ internal static class Suite
         }
         var (made, done) = ("", panel.Captured);
         panel.Captured = file => made = file;
+        try { Clipboard.Clear(); } catch (ExternalException) { }
         Use(ControlPanel.Card.Capture);
+        var clock = Stopwatch.StartNew();
         Wait(8, () => made != "");
+        var (took, copied) = (clock.ElapsedMilliseconds, false);
+        try { copied = Clipboard.ContainsImage(); } catch (ExternalException) { }
         panel.Captured = done;
-        Say($"  captured “{made}”");
+        Say($"  captured “{made}” in {took} ms");
         Check(made != "", "a picture of the screen is saved");
+        Check(took < 2000, $"without waiting for Windows, {took} ms");
+        Check(copied, "and is in the clipboard");
+        if (made != "") using (var file = DockArt.Open(made))
+        {
+            var size = BitmapFrame.Create(file);
+            Check(size.PixelWidth == Native.GetSystemMetrics(78) && size.PixelHeight == Native.GetSystemMetrics(79), $"all of the screen, {size.PixelWidth} x {size.PixelHeight}");
+        }
+        // The way up to preview 43, which is still there for when the other one is not allowed.
+        var asked = System.Threading.Tasks.Task.Run(Capture.Ask);
+        clock.Restart();
+        Wait(8, () => asked.IsCompleted);
+        Say($"  Windows itself needs {clock.ElapsedMilliseconds} ms, {(asked.IsCompleted ? asked.Result : "no answer")}");
+        if (asked.IsCompleted && asked.Result is { } other) { Wait(1); try { File.Delete(other); } catch (IOException) { } }
+        else Key(0x1B);
         if (made != "")
         {
             Wait(1);
@@ -3109,9 +3171,14 @@ internal static class Suite
                 Rest();
                 Wait(0.6);
                 var (free, line) = (Displays.Primary.Work, y + (int)(TopBar.High * Displays.Primary.Scale));
+                Say($"  animations {SystemParameters.ClientAreaAnimation}");
+                Animations(0x1043, 0, 1, 2); // A server has them switched off.
+                Wait(1);
+                var glide = Follow(x + w / 4, y, y + h / 2);
                 SetCursorPos(x + w / 2, y);
-                Wait(1.5);
-                Check(bar.Window.IsVisible, "the pointer that stays at the upper edge brings it");
+                Wait(2);
+                Glides("the window makes room", glide(), 0, line - y);
+                Check(bar.Window.IsVisible && !bar.Sliding, "the pointer that stays at the upper edge brings it");
                 Native.GetWindowRect(window, out var below);
                 Check(below.Top >= line - 16 && below.Top <= line && below.Bottom == r.Bottom && Native.IsZoomed(window), $"the window begins below the bar meanwhile, {below.Top}-{below.Bottom}");
                 Check(At(new() { X = x + w - 20, Y = line + 10 }) == window, "the button that closes it is free");
@@ -3134,6 +3201,12 @@ internal static class Suite
                 Click(new() { X = x + w / 2, Y = y + h / 2 });
                 Wait(1.5);
                 Check(!bar.Panel.Open && !bar.Window.IsVisible, "it goes away after that");
+                SetCursorPos(x + w / 2, y);
+                Wait(2);
+                glide = Follow(x + w / 4, y, y + h / 2);
+                Rest();
+                Wait(1.8);
+                Glides("the window gets its place back", glide(), line - y, 0);
                 Native.GetWindowRect(window, out var whole);
                 Check(whole.Equals(r), $"the window has the whole screen again, {whole.Top}-{whole.Bottom}");
                 Displays.Refresh();
