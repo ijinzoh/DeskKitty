@@ -137,6 +137,9 @@ internal static partial class Native
 
     [DllImport("shell32.dll")] public static extern nint SHAppBarMessage(uint message, ref APPBARDATA data);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessageW(string name);
+    /// <summary>The window then hears what the taskbar hears, such as a window that asks for attention.</summary>
+    [DllImport("user32.dll")] public static extern bool RegisterShellHookWindow(nint hwnd);
+    [DllImport("user32.dll")] public static extern bool DeregisterShellHookWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(nint hwnd, int command);
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll")] public static extern void SwitchToThisWindow(nint hwnd, bool restore);

@@ -55,7 +55,9 @@ internal sealed class MainDock
     private readonly SystemStatus status = new();
     private readonly DispatcherTimer watch = new() { Interval = TimeSpan.FromMilliseconds(42) };
     private readonly DispatcherTimer scan = new() { Interval = TimeSpan.FromMilliseconds(700) };
-    private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated");
+    private readonly int explorerStarted = Native.RegisterWindowMessageW("TaskbarCreated"), shellTells = Native.RegisterWindowMessageW("SHELLHOOK");
+    /// <summary>Windows that asked for attention, such as a chat with a new message, and were not in front since.</summary>
+    private readonly HashSet<nint> asking = [];
     private readonly List<string> visitors = [];
     private List<string>? standard;
     private List<Item> items = [];
@@ -115,8 +117,9 @@ internal sealed class MainDock
             Ask = () => { if (Aimed is >= 0 and var i) OpenMenu(i, 0); },
         };
         files = new() { Closed = () => { asked = null; face.InvalidateVisual(); } };
-        HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
+        HwndSource.FromHwnd(window.Handle)!.AddHook((nint _, int message, nint what, nint which, ref bool _) =>
         {
+            if (message == shellTells) Told((int)what, which);
             if (message == explorerStarted && (running || alone))
             {
                 strip.Forget();
@@ -151,6 +154,7 @@ internal sealed class MainDock
                 Settings.Save();
             }
         }
+        if (!running) Native.RegisterShellHookWindow(window.Handle);
         running = true;
         screen = Displays.Primary;
         DockArt.Refresh(screen);
@@ -193,6 +197,8 @@ internal sealed class MainDock
         if (running)
         {
             running = false;
+            Native.DeregisterShellHookWindow(window.Handle);
+            asking.Clear();
             watch.Stop();
             scan.Stop();
             Animate(false);
@@ -242,8 +248,30 @@ internal sealed class MainDock
 
     public void Remove(string item) => Keep([.. Kept.Where(k => !Apps.Same(k, item))]);
 
+    private static nint Root(nint h) => Native.GetAncestor(h, 3);
+
+    /// <summary>What Windows also tells the taskbar. A window that blinks there gets a red dot here until it is in front.</summary>
+    private void Told(int what, nint which)
+    {
+        const int front = 4, blinks = 0x8006, high = 0x8000;
+        var changed = what switch
+        {
+            blinks => Root(which) is not 0 and var h && h != Root(Native.GetForegroundWindow()) && asking.Add(h),
+            front or front | high => asking.Remove(Root(which)),
+            _ => false,
+        };
+        if (changed) face.InvalidateVisual();
+    }
+
+    private bool Asks(Item item) => asking.Count > 0 && item.Windows.Exists(h => asking.Contains(Root(h)));
+
     private void Rebuild()
     {
+        if (asking.Count > 0)
+        {
+            var front = Root(Native.GetForegroundWindow());
+            asking.RemoveWhere(h => h == front || !Native.IsWindow(h));
+        }
         List<(nint Window, DockTarget App)> windows = Apps.Open();
         var next = new List<Item>
         {
@@ -283,7 +311,7 @@ internal sealed class MainDock
             binFull = full;
         }
         items = next;
-        var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}"))
+        var look = string.Join('|', items.Select(i => $"{i.Kind}{i.Start}{i.Windows.Count > 0}{Asks(i)}"))
             + $"{DateTime.Now:yyyyMMddHHmm}{binFull}{status.Network}{status.Muted}{status.Battery}{status.Charging}";
         if (look == drawn) return;
         drawn = look;
@@ -980,6 +1008,9 @@ internal sealed class MainDock
             foreach (var file in Programs(e)) dock.Add(file, at);
         }
 
+        /// <summary>The upper right corner of an icon, where a Mac has the number of new messages.</summary>
+        public static Point Dot(Rect icon) => new(icon.Right - icon.Width * 0.06, icon.Y + icon.Width * 0.06);
+
         /// <summary>It is pressed or its menu is open, so it is darker.</summary>
         private bool Down(int i, Item item) => Alike(dock.asked, item) || (held && !moved && hover == i && Alike(pressed, item));
 
@@ -1023,6 +1054,7 @@ internal sealed class MainDock
                     g.DrawRectangle(Paint.Brush(0x000000, 0.42), null, r);
                     if (icon is not null) g.Pop();
                 }
+                if (dock.Asks(item)) g.DrawEllipse(Paint.Brush(0xff3b30), null, Dot(r), w * 0.125, w * 0.125);
             }
             if (hover >= 0 && hover < slots.Length && !dock.list.Open) Bubble.Label(g, name, dock.behind, origin, scale, dock.Wide, dock.items[hover].Name, slots[hover].X + slots[hover].W / 2,
                 bottom - (dock.items[hover].Kind == Kind.Start ? Tall : Lift + slots[hover].W) - 3);
@@ -1032,6 +1064,17 @@ internal sealed class MainDock
     }
 
 #if DESKKITTY_TESTS
+    public bool Marked(int i) => Asks(items[i]);
+
+    /// <summary>The middle of the red dot of an item on the screen in pixels.</summary>
+    public Native.POINT Dot(int i)
+    {
+        var (x, w) = Slots[i];
+        var dot = Face.Dot(new(x, High - Below - Lift - w, w, w));
+        var p = face.PointToScreen(new(dot.X * scale, dot.Y * scale));
+        return new() { X = (int)p.X, Y = (int)p.Y };
+    }
+
     /// <summary>The middle of an item on the screen in pixels.</summary>
     public Native.POINT Middle(int i)
     {

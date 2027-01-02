@@ -1899,6 +1899,7 @@ internal static class Suite
         Native.SetWindowPos(window, 0, 200, 200, 0, 0, 1 | 0x40);
         try
         {
+            RedDot(dock, window);
             UseDock(kitty, dock, window);
             SeveralWindows(dock, window);
         }
@@ -3538,6 +3539,94 @@ internal static class Suite
             Wait(0.8);
             Check(!TaskbarShown, "the taskbar stays away after the Start menu");
         }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FLASHWINFO { public int Size; public nint Window; public int Flags, Count, Pause; }
+
+    [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FLASHWINFO info);
+
+    /// <summary>What chat programs do for a new message.</summary>
+    private static void Blink(nint window, int flags = 3, int count = 3)
+    {
+        var info = new FLASHWINFO { Size = Marshal.SizeOf<FLASHWINFO>(), Window = window, Flags = flags, Count = count };
+        FlashWindowEx(ref info);
+    }
+
+    /// <summary>A window that asks for attention has a red dot at its icon until it is in front.</summary>
+    private static void RedDot(MainDock dock, nint window)
+    {
+        int App() => dock.Items.ToList().FindIndex(i => i.Windows.Contains(window));
+        bool Marked() => App() is >= 0 and var i && dock.Marked(i);
+        bool Red()
+        {
+            var p = dock.Dot(App());
+            return Shot.Read(p.X, p.Y, 1, 1) is { } c && c[2] > 200 && c[1] < 110 && c[0] < 110;
+        }
+        var other = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h).Contains("DeskKitty-Check"));
+        bool Behind()
+        {
+            Apps.Show(other);
+            Wait(3, () => Native.GetForegroundWindow() == other);
+            return Native.GetForegroundWindow() == other;
+        }
+        SetCursorPos(900, 300);
+        Wait(5, () => App() >= 0);
+        if (!Behind())
+        {
+            Say($"  not checked: {ClassOf(Native.GetForegroundWindow())} stays in front");
+            return;
+        }
+        Wait(1);
+        Check(!Marked() && !Red(), "no red dot without a reason");
+        Screen("59-dock-dot-before");
+        var took = Stopwatch.StartNew();
+        Blink(window);
+        Wait(3, Marked);
+        Say($"  red dot after {took.Elapsed.TotalSeconds:0.00} s");
+        Check(Marked(), "a window that asks for attention has a red dot");
+        Wait(0.5);
+        Check(Red(), "the red dot is at the corner of the icon");
+        Screen("59-dock-dot");
+        Wait(4);
+        Check(Marked() && Red(), "the red dot stays after the blinking");
+        var at = dock.Middle(App());
+        SetCursorPos(at.X, at.Y);
+        Wait(0.8);
+        Check(Red(), "the red dot grows with the icon");
+        Screen("59-dock-dot-large");
+        Click(dock.Middle(App()));
+        Wait(3, () => !Marked());
+        Check(Native.GetForegroundWindow() == window && !Marked(), "the red dot is gone when the window is in front");
+        SetCursorPos(900, 300);
+        Wait(1);
+        Check(!Red());
+        Screen("59-dock-dot-seen");
+        Blink(window);
+        Wait(2);
+        Check(!Marked(), "no red dot for the window in front");
+
+        // Blinking until it is in front, and then another program brings it there.
+        if (!Behind()) return;
+        Blink(window, 14, 0);
+        Wait(3, Marked);
+        Check(Marked(), "a red dot again");
+        Apps.Show(window);
+        Wait(3, () => !Marked());
+        Check(!Marked(), "the red dot is gone without a click on the icon");
+
+        using var second = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "charmap.exe")) { UseShellExecute = true })!;
+        Wait(20, () => { second.Refresh(); return second.MainWindowHandle != IntPtr.Zero; });
+        Wait(4, () => dock.Items[App()].Windows.Count == 2);
+        var behind = Behind();
+        Blink(second.MainWindowHandle);
+        Wait(3, Marked);
+        Check(!behind || Marked(), "a red dot for the second window");
+        second.Kill();
+        Wait(4, () => !Marked());
+        Check(!Marked(), "the red dot is gone with its window");
+        Apps.Show(window);
+        Wait(1);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetWindowTextW(nint window, string text);
