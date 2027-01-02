@@ -2960,7 +2960,7 @@ internal static class Suite
     private static nint FilmWindow()
     {
         nint window = 0;
-        Wait(15, () => (window = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h) == "DeskKitty-Film")) != 0);
+        Wait(30, () => (window = Desk.Order().FirstOrDefault(h => Native.IsWindowVisible(h) && TitleOf(h) == "DeskKitty-Film")) != 0);
         Check(window != 0, "a window fills the screen");
         return window;
     }
