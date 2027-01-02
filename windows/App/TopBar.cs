@@ -177,7 +177,7 @@ internal sealed class TopBar : Tile
     /// <summary>The bar comes or goes while a picture of the windows glides to their new place. Returns false when that is not possible.</summary>
     private bool Glide()
     {
-        if (!SystemParameters.ClientAreaAnimation) return false;
+        if (!Animated) return false;
         var (x, y, w, _) = screen.ToPixels(window.Frame);
         var tall = (int)Box.Round(High * screen.Scale);
         var (_, _, _, all) = screen.ToPixels(screen.Frame);
@@ -223,6 +223,11 @@ internal sealed class TopBar : Tile
     private bool sliding;
 #if DESKKITTY_TESTS
     public bool Sliding => sliding;
+    /// <summary>The machines for the checks have animations switched off.</summary>
+    public static bool Always { get; set; }
+    private static bool Animated => Always || SystemParameters.ClientAreaAnimation;
+#else
+    private static bool Animated => SystemParameters.ClientAreaAnimation;
 #endif
     /// <summary>It was called to a maximized window, which makes room for it.</summary>
     private bool raised;

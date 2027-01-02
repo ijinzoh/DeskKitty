@@ -59,8 +59,8 @@ internal static class Contrast
 }
 
 /// <summary>
-/// A picture of the whole screen in the folder of Windows and in the clipboard. Windows itself needs seconds for it,
-/// so it is only asked when DeskKitty may not read the screen or write into the folder.
+/// A picture of the whole screen in the folder of Windows and in the clipboard. It is taken at once. Windows itself is
+/// slower, so it is only asked when DeskKitty may not read the screen or write into the folder.
 /// </summary>
 internal static class Capture
 {

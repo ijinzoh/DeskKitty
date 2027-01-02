@@ -494,14 +494,11 @@ internal static class Suite
     {
         var lines = seen.Edge.ConvertAll(e => e.Line);
         Say($"  {what}: {string.Join(" ", seen.Edge.Select(e => $"{e.Line}@{e.At}"))}, middle dark {seen.Dark}");
-        if (!SystemParameters.ClientAreaAnimation) { Say("  not checked: animations are off"); return; }
         Check(lines.Count > 0 && Math.Abs(lines[0] - from) <= 1 && Math.Abs(lines[^1] - to) <= 1, $"{what}: from {from} to {to}");
         Check(lines.Zip(lines.Skip(1), (a, b) => (b - a) * Math.Sign(to - from)).All(d => d > 0), $"{what}: never back");
         Check(lines.Count >= 6, $"{what}: in small steps, {lines.Count}");
         Check(seen.Dark == 0, $"{what}: the window is always seen");
     }
-
-    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool Animations(uint what, uint none, nint on, uint how);
 
     private static Func<string> Steady(nint window)
     {
@@ -2781,10 +2778,14 @@ internal static class Suite
             Click(Pixel(panel, panel.Center(card).X, panel.Center(card).Y));
         }
         var (made, done) = ("", panel.Captured);
-        panel.Captured = file => made = file;
         try { Clipboard.Clear(); } catch (ExternalException) { }
-        Use(ControlPanel.Card.Capture);
-        var clock = Stopwatch.StartNew();
+        var clock = new Stopwatch();
+        panel.Captured = file => { clock.Stop(); made = file; };
+        press();
+        Wait(0.6);
+        var button = Pixel(panel, panel.Center(ControlPanel.Card.Capture).X, panel.Center(ControlPanel.Card.Capture).Y);
+        clock.Start();
+        Click(button);
         Wait(8, () => made != "");
         var (took, copied) = (clock.ElapsedMilliseconds, false);
         try { copied = Clipboard.ContainsImage(); } catch (ExternalException) { }
@@ -3171,9 +3172,7 @@ internal static class Suite
                 Rest();
                 Wait(0.6);
                 var (free, line) = (Displays.Primary.Work, y + (int)(TopBar.High * Displays.Primary.Scale));
-                Say($"  animations {SystemParameters.ClientAreaAnimation}");
-                Animations(0x1043, 0, 1, 2); // A server has them switched off.
-                Wait(1);
+                TopBar.Always = true;
                 var glide = Follow(x + w / 4, y, y + h / 2);
                 SetCursorPos(x + w / 2, y);
                 Wait(2);
@@ -3303,6 +3302,7 @@ internal static class Suite
         {
             other.KillAll();
             Settings.Now.DockYield = Settings.Now.TopBarYield = true;
+            TopBar.Always = false;
             dock.Apply();
         }
         Wait(1);
