@@ -9,13 +9,13 @@ namespace DeskKitty;
 
 /// <summary>
 /// Lets windows move softly when the top bar takes its place or gives it back. Windows changes their size at once and
-/// every application then draws itself again, which looks like a jolt. So a picture of them glides to the new place,
-/// and is taken away when the windows below it are ready. Everything is on a thread of its own, because this one waits
+/// every application then draws itself again, which looks like a jolt. So that happens below a picture of them, which
+/// glides to the new place afterwards and is taken away there. Everything is on a thread of its own, because this one waits
 /// for Explorer meanwhile. Nothing of it exists at other times.
 /// </summary>
 internal sealed class Slide
 {
-    private const double Time = 240, Fade = 110, Calm = 90, Most = 800;
+    private const double Time = 240, Frame = 22, Fade = 110, Calm = 60, Most = 500;
     private readonly ManualResetEventSlim ready = new(), go = new(), done = new();
     private readonly Native.RECT area;
     private readonly int by;
@@ -69,7 +69,7 @@ internal sealed class Slide
 #if DESKKITTY_TESTS
         Log = [];
 #endif
-        nint screen = 0, memory = 0, picture = 0, before = 0, window = 0;
+        nint screen = 0, memory = 0, picture = 0, old = 0, window = 0;
         try
         {
             var info = new Native.BITMAPINFO { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
@@ -77,7 +77,7 @@ internal sealed class Slide
             memory = Native.CreateCompatibleDC(screen);
             picture = Native.CreateDIBSection(screen, ref info, 0, out _, 0, 0);
             if (memory == 0 || picture == 0) return;
-            before = Native.SelectObject(memory, picture);
+            old = Native.SelectObject(memory, picture);
             Native.DwmFlush(); // What was just closed is gone.
             if (!Native.BitBlt(memory, 0, 0, w, h, screen, area.Left, from, 0x00CC0020)) return;
             // Clicks go through it to the windows.
@@ -92,25 +92,29 @@ internal sealed class Slide
             for (var i = 0; i < 400 && !go.Wait(5); i++) Answer();
 
             Note("go");
+            // First the windows move below the picture, which stays where it is. Meanwhile the computer is busy with them.
             var clock = Stopwatch.StartNew();
             double last = 0;
             var tops = windows.ConvertAll(a => a.Top);
-            for (var at = from; ; )
+            while (clock.Elapsed.TotalMilliseconds is var now && (last > 0 ? now - last < Calm : now < Most))
+            {
+                Next();
+                var seen = windows.ConvertAll(a => Top(a.Window));
+                if (seen.SequenceEqual(tops)) continue;
+                (tops, last) = (seen, clock.Elapsed.TotalMilliseconds);
+                Note("windows moved");
+            }
+            // A frame that comes late makes it longer, but never lets it jump.
+            clock.Restart();
+            for (double part = 0, before = 0; part < 1;)
             {
                 Next();
                 var now = clock.Elapsed.TotalMilliseconds;
-                var rest = 1 - Math.Min(1, now / Time);
-                var next = to + (int)Math.Round((from - to) * rest * rest * rest);
-                if (next != at) Native.SetWindowPos(window, 0, area.Left, at = next, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+                part = Math.Min(1, part + Math.Min(now - before, Frame) / Time);
+                before = now;
+                var at = from + (int)Math.Round((to - from) * part * part * (3 - 2 * part));
+                Native.SetWindowPos(window, 0, area.Left, at, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
                 Note($"{at - area.Top}");
-                var seen = windows.ConvertAll(a => Top(a.Window));
-                if (!seen.SequenceEqual(tops))
-                {
-                    (tops, last) = (seen, now);
-                    Note("windows moved");
-                }
-                // An application can need a moment until it has drawn itself in its new size.
-                if (now >= Time && (last > 0 && now - last >= Calm || now >= Most)) break;
             }
             Note("there");
             Finish();
@@ -126,7 +130,7 @@ internal sealed class Slide
         {
             Note("end");
             if (window != 0) Native.DestroyWindow(window);
-            if (before != 0) Native.SelectObject(memory, before);
+            if (old != 0) Native.SelectObject(memory, old);
             if (picture != 0) Native.DeleteObject(picture);
             if (memory != 0) Native.DeleteDC(memory);
             if (screen != 0) Native.ReleaseDC(0, screen);
