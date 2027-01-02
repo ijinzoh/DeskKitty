@@ -92,16 +92,46 @@ internal static class Capture
         });
         if (picture is null) return await Ask();
         if (SystemParameters.ClientAreaAnimation) new Thread(Flash) { IsBackground = true }.Start();
-        var saved = new TaskCompletionSource<string?>();
-        var thread = new Thread(() =>
+        // Neither waits for the other. Another application can keep the clipboard for seconds.
+        new Thread(() => Copy(picture)) { IsBackground = true }.Start();
+        return await Task.Run(() => Save(picture)) ?? await Ask();
+    }
+
+    /// <summary>
+    /// Puts the whole picture into the clipboard. WPF would only promise it at first, and then it has to wait for
+    /// everybody who asks for it at once, as the clipboard history of Windows does.
+    /// </summary>
+    private static void Copy(BitmapSource picture)
+    {
+        const int head = 40;
+        const uint movable = 2, bitmap = 8;
+        // Without the fourth byte, which some applications would take for how clear a pixel is.
+        var plain = new FormatConvertedBitmap(picture, System.Windows.Media.PixelFormats.Bgr24, null, 0);
+        int w = plain.PixelWidth, h = plain.PixelHeight, row = (w * 3 + 3) / 4 * 4;
+        var memory = Native.GlobalAlloc(movable, (nuint)(head + (long)row * h));
+        if (memory == 0) return;
+        nint owner = 0;
+        try
         {
-            try { Clipboard.SetImage(picture); }
-            catch (ExternalException) { } // Another application keeps it. The file is still there.
-            saved.SetResult(Save(picture));
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return await saved.Task ?? await Ask();
+            var to = Native.GlobalLock(memory);
+            if (to == 0) return;
+            Marshal.StructureToPtr(new Native.BITMAPINFO { biSize = head, biWidth = w, biHeight = h, biPlanes = 1, biBitCount = 24 }, to, false);
+            for (var y = 0; y < h; y++) plain.CopyPixels(new(0, h - 1 - y, w, 1), to + head + (nint)row * y, row, row); // The lowest line is the first one.
+            Native.GlobalUnlock(memory);
+            owner = Native.CreateWindowExW(0, "Static", "DeskKitty", 0, 0, 0, 0, 0, -3, 0, 0, 0); // It needs an owner, which nobody sees.
+            for (var i = 0; i < 60; i++, Thread.Sleep(50), Answer())
+            {
+                if (!Native.OpenClipboard(owner)) continue;
+                if (Native.EmptyClipboard() && Native.SetClipboardData(bitmap, memory) != 0) memory = 0; // It belongs to Windows now.
+                Native.CloseClipboard();
+                break;
+            }
+        }
+        finally
+        {
+            if (owner != 0) Native.DestroyWindow(owner);
+            if (memory != 0) Native.GlobalFree(memory);
+        }
     }
 
     private static string? Save(BitmapSource picture)

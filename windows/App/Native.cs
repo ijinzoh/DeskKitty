@@ -448,6 +448,17 @@ internal static partial class Native
     [DllImport("user32.dll")] public static extern bool UpdateWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool PeekMessageW(out MSG message, nint hwnd, uint first, uint last, uint remove);
     [DllImport("user32.dll")] public static extern nint DispatchMessageW(ref MSG message);
+
+    // The clipboard
+
+    [DllImport("user32.dll")] public static extern bool OpenClipboard(nint owner);
+    [DllImport("user32.dll")] public static extern bool EmptyClipboard();
+    [DllImport("user32.dll")] public static extern nint SetClipboardData(uint format, nint memory);
+    [DllImport("user32.dll")] public static extern bool CloseClipboard();
+    [DllImport("kernel32.dll")] public static extern nint GlobalAlloc(uint flags, nuint size);
+    [DllImport("kernel32.dll")] public static extern nint GlobalLock(nint memory);
+    [DllImport("kernel32.dll")] public static extern bool GlobalUnlock(nint memory);
+    [DllImport("kernel32.dll")] public static extern nint GlobalFree(nint memory);
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     public static extern int AssocQueryStringW(uint flags, int str, string assoc, string? extra, StringBuilder? result, ref uint length);
 }

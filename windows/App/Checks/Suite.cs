@@ -2094,7 +2094,16 @@ internal static class Suite
             SetCursorPos(900, 0);
             Wait(1, () => bar.Lit);
             Check(bar.Lit, "with its items for the pointer");
+            // The strip comes below a pointer that is already there and does not move.
+            Native.ShowWindow(window, 9);
+            Wait(3, () => !bar.Black);
+            Native.ShowWindow(window, 3);
+            Wait(3, () => bar.Black);
+            Wait(0.8);
+            Check(bar.Black && bar.Lit, "also for one that was there before");
             SetCursorPos(900, 500);
+            Wait(2, () => !bar.Lit);
+            Check(!bar.Lit, "and without them when it leaves");
             Native.ShowWindow(window, 9);
             Wait(3, () => !bar.Black);
             Check(!bar.Black && bar.Lit, "it is clear again");
@@ -2741,7 +2750,9 @@ internal static class Suite
         Click(button);
         Wait(8, () => made != "");
         var (took, copied) = (clock.ElapsedMilliseconds, false);
-        try { copied = Clipboard.ContainsImage(); } catch (ExternalException) { }
+        var since = Stopwatch.StartNew();
+        Wait(3, () => { try { return copied = Clipboard.GetImage() is { } image && image.PixelWidth == Native.GetSystemMetrics(78); } catch (ExternalException) { return false; } });
+        Say($"  in the clipboard {since.ElapsedMilliseconds} ms later: {copied}");
         panel.Captured = done;
         Say($"  captured “{made}” in {took} ms");
         Check(made != "", "a picture of the screen is saved");

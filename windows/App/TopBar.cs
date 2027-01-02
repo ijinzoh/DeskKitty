@@ -136,9 +136,10 @@ internal sealed class TopBar : Tile
             Judge();
             InvalidateVisual();
         }
-        else if (full && items.On && !Used && (DateTime.UtcNow - used).TotalSeconds > 0.3)
+        // The strip can also appear below a pointer that does not move.
+        else if (full && items.On != (Used || (DateTime.UtcNow - used).TotalSeconds < 0.3))
         {
-            items.Set(false);
+            items.Set(!items.On);
             InvalidateVisual();
         }
         var now = Native.GetForegroundWindow();
@@ -191,7 +192,9 @@ internal sealed class TopBar : Tile
     {
         get
         {
-            var now = IsMouseOver || panel.Open || menu?.IsOpen == true || options?.IsOpen == true || HiddenIcons.Open;
+            Native.GetCursorPos(out var p);
+            var (x, y, w, h) = screen.ToPixels(window.Frame);
+            var now = p.X >= x && p.X < x + w && p.Y >= y && p.Y < y + h || panel.Open || menu?.IsOpen == true || options?.IsOpen == true || HiddenIcons.Open;
             if (now) used = DateTime.UtcNow;
             return now;
         }
